@@ -2,9 +2,8 @@ import CIL
 import CIL.Safety.LoopScaffold
 import UInt256.Safety.ShiftMethodContract
 
-/-! Tactics that step an extraction's shift methods against the LeanCIL shift contracts. Each
-    expands in the proof that binds `entry` to the extraction's `Lsh`/`Rsh` body and names its
-    `SetLimbs` contract `word_holds`. -/
+/-! Tactics that step an extraction's shift methods against the LeanCIL shift contracts; each
+    expects `entry` bound to the `Lsh`/`Rsh` body and the `SetLimbs` contract named `word_holds`. -/
 
 namespace UInt256Model.Safety
 open CIL.Safety
