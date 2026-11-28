@@ -91,20 +91,6 @@ def wrappingBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) (progr
   post input initial final _ := read final input.output 32 1 =
     .ok (numberBytes (operation (inputValue initial input.left) (inputValue initial input.right)).toNat 32)
 
-/-- The contract is at least as strong as `WrappingBinaryContract`. -/
-theorem wrappingBinary_contract {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
-    {method : Nat} (holds : (wrappingBinary operation program).Holds program method) :
-    WrappingBinaryContract operation program method := by
-  intro memory left right output call
-  obtain ⟨final, _, result⟩ := holds.result ⟨left, right, output⟩ call
-  obtain ⟨fuel, invoked⟩ := result.invoked
-  have writable : access memory output 32 1 true = .ok () := call.1.writable ⟨output, 32⟩ (by simp [wordView])
-  refine ⟨fuel, final, InvocationCertificate.of_invoke call.1.wellFormed call.2 invoked,
-    inputValue_of_encoded_read result.post,
-    (result.framed.access_write _ (call.1.wellFormed.access_bound writable) 32 1).trans writable, ?_⟩
-  intro id old offset outside
-  exact result.framed.cells id old offset (by simpa [wrappingBinary, OutsideOutput] using outside)
-
 /-- A run whose output denotes another value refutes the contract. -/
 theorem wrappingBinary_refuted {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
     {method : Nat} (fuel : Nat) (memory : Memory) (left right output : Reference) (actual : BitVec 256)
