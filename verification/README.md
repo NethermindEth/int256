@@ -71,7 +71,9 @@ shared proofs require recertification against the final source snapshot.
 
 ## Run
 
-Install .NET SDK 10.0.402 or a compatible newer SDK, PowerShell 7, Git, and elan.
+Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan. LeanCIL admits only
+assemblies built for net11.0, so `prepare.ps1` and the fixtures build a net11.0 copy of the library
+under `artifacts/production/`; the package itself still targets net10.0.
 Lake selects Lean 4.35.0 using `lean-toolchain`.
 
 ```powershell

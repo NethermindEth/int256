@@ -5,7 +5,9 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- Verification builds with Int256TargetFramework=net11.0, the only framework LeanCIL admits. -->
+    <Int256TargetFramework Condition="'$(Int256TargetFramework)' == ''">net10.0</Int256TargetFramework>
+    <TargetFramework>$(Int256TargetFramework)</TargetFramework>
     <UseArtifactsOutput>true</UseArtifactsOutput>
   </PropertyGroup>
 

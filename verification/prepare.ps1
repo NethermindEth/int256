@@ -16,10 +16,13 @@ Push-Location $PSScriptRoot
 try {
     Invoke 'Dependency resolution failed' @('lake', 'update')
     Invoke 'LeanCIL build failed' @('dotnet', 'build', '.lake/packages/leancil/Extractor', '-c', 'Release')
+    # LeanCIL admits only net11.0 assemblies; the package ships net10.0, so verification certifies a net11.0 build
+    # of the same source in its own artifacts root.
     Invoke 'Production build failed' @('dotnet', 'build', '../src/Nethermind.Int256/Nethermind.Int256.csproj',
-        '-c', 'Release', '-p:GenerateDocumentationFile=true', '-p:WarningsNotAsErrors=CS1591', '-nowarn:CS1591')
+        '-c', 'Release', '-p:Int256TargetFramework=net11.0', "-p:ArtifactsPath=$PSScriptRoot/artifacts/production",
+        '-p:GenerateDocumentationFile=true', '-p:WarningsNotAsErrors=CS1591', '-nowarn:CS1591')
     $tool = '.lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll'
-    $assembly = '../src/artifacts/bin/Nethermind.Int256/release/Nethermind.Int256.dll'
+    $assembly = 'artifacts/production/bin/Nethermind.Int256/release/Nethermind.Int256.dll'
     $value = 'Nethermind.Int256.UInt256'
     $reference = "$value&"
     $vector = 'System.Runtime.Intrinsics.Vector256`1<ulong>&'
