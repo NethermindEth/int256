@@ -1,5 +1,5 @@
 import Extracted
-import UInt256.Methods.Shift.SafetyRefutation
+import UInt256.Safety.ShiftMethodContract
 namespace ShiftWitness
 open CIL.Safety UInt256Model.Safety
 set_option maxRecDepth 8192
@@ -33,10 +33,7 @@ theorem call : CallingConditions Extracted.program memory [⟨0,0⟩] [] := by
     exact empty_static_world_valid [] memory (by decide) (by decide) rfl
 
 
-theorem refuted : ¬ UInt256Model.Safety.ReadOnlyScalarContract CIL.Value.i32
-    (fun input count => .aggregate (numberBytes (UInt256Proof.Shift.result .@DIRECTION@ input count).toNat 32)) Extracted.program 0 := by
-  apply UInt256Proof.Shift.checked_operator_refuted Extracted.program 0 256 .@DIRECTION@ memory ⟨0,0⟩ @COUNT@
-    (.aggregate (numberBytes @ACTUAL@ 32)) call
-  · rfl
-  · decide
+/-- The witness run returns another value than the shift of its operand. -/
+theorem refuted : (shiftValue .@DIRECTION@ Extracted.program).Refuted Extracted.program 0 :=
+  shiftValue_refuted 256 memory ⟨0,0⟩ @COUNT@ (.aggregate (numberBytes @ACTUAL@ 32)) call (by rfl) (by decide)
 end ShiftWitness

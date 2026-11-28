@@ -51,13 +51,13 @@ import UInt256.StorageLemmas
 import UInt256.VectorRepresentation
 import UInt256.Methods.Equality.SignedPrimitive
 import UInt256.Methods.Equality.PrimitiveOperator
-import UInt256.Methods.Shift.ScalarContract
+import UInt256.Safety.ShiftMethodContract
+import UInt256.Methods.Shift.MethodSteps
 import UInt256.Methods.Shift.SafetyCountMath
 import UInt256.Methods.Multiply.ProductStorage
 import UInt256.Methods.Equality.ValueScalar
 import UInt256.Methods.Compare.PrimitiveValue
 import UInt256.Methods.Compare.ThreeWayValue
-import UInt256.Methods.Shift.ScalarOperator
 import UInt256.Methods.Multiply.CountSafety
 import UInt256.Methods.Bitwise.VectorReturn
 import UInt256.Methods.Equality.VectorPrimitiveWrapper
@@ -65,10 +65,7 @@ import UInt256.Methods.Equality.ReferenceVectorWrapper
 import UInt256.Methods.Equality.ReferenceOperator
 import UInt256.Methods.Equality.ReferenceSseWrapper
 import UInt256.Methods.StorageVector
-import UInt256.Methods.Shift.SafetyRefutation
 import UInt256.Methods.StorageFlow
-import UInt256.Methods.Shift.LeftFlow
-import UInt256.Methods.Shift.HelperVariant
 import UInt256.Methods.Multiply.LeftTwoSafety
 import UInt256.Methods.Multiply.FullSafety
 import UInt256.Methods.Multiply.ScalarSafety
