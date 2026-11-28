@@ -1,25 +1,80 @@
-import UInt256.Methods.Storage@storage@
 import Extracted
-import UInt256.Methods.Shift.ScalarOperator
+import UInt256.Methods.Shift.MethodSteps
+import CIL.Safety.Forwarders
 
 namespace UInt256Proof.Operator@short@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
 
-theorem @family@_correctness : UInt256Model.Safety.ReadOnlyScalarContract CIL.Value.i32
-    (fun input count => .aggregate (CIL.Safety.numberBytes (UInt256Proof.Shift.result .@direction@ input count).toNat 32))
-    Extracted.program 0 :=
-  UInt256Proof.Shift.Safety.operator_correctness Extracted.profile .@direction@ Extracted.program 0 1 (by rfl)
-    (UInt256Proof.Shift.Safety.wrapper_correctness Extracted.profile .@direction@ Extracted.program 1 2 (by rfl)
-      (UInt256Proof.Shift.Safety.scalar_correctness (profile := Extracted.profile) (direction := .@direction@)
-        (storage := 3) (by rfl) (UInt256Proof.Storage@storage@.store_limbs_readable_contract Extracted.profile (by rfl) _ _ (by rfl))))
+theorem word_holds : wordContract.Holds Extracted.program 3 := by
+  shift_store_@family@
+
+bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
+    (wellFormed : memory.WellFormed) := Extracted.method2
+  with [.reference (.address input), .scalar (.i32 count), .reference (.address output)] from memory
+  allocating wellFormed
+
+theorem shift_holds : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 2 := by
+  shift_out_steps .@direction@
+
+theorem wrapper_holds : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 1 :=
+  shift_holds.forward (forwarded := (shiftOut .@direction@ Extracted.program).args) (loads := [0, 1, 2]) rfl rfl
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun _ => rfl) (fun _ _ _ => plainLoads_unchanged (by decide) _)
+    (fun _ _ _ _ member => .inl member) (fun _ _ _ => rfl) (fun _ _ _ _ _ => trivial)
+
+bind_entry operatorEntry (memory : Memory) (input : Reference) (count : BitVec 32)
+    (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address input), .scalar (.i32 count)] from memory allocating wellFormed
+
+theorem @family@_correctness : (shiftValue .@direction@ Extracted.program).Holds Extracted.program 0 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  obtain ⟨home, entered, enter⟩ := operatorEntry.checked memory input.input input.count valid.wellFormed
+  have context := enter.frame []
+  have formedInput := valid.input_formed ⟨input.input, 32⟩ (by simp)
+  have checked : [Value.reference (.address input.input), .scalar (.i32 input.count)].mapM (checkedValue memory) =
+      .ok [.reference (.address input.input), .scalar (.i32 input.count)] := by
+    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · exact formedInput
+    · first | trivial | rfl | simp [Value.Valid]
+  dsimp only [shiftValue]
+  apply WP.enter (by rfl) checked enter.setup
+  have validEntered := valid.after_enterFrame enter.setup
+  have enteredInput := validEntered.input_formed ⟨input.input, 32⟩ (by simp)
+  have same := shift_inputValue_below enter.entryMemory.kept input.input
+    (valid.input_bound (input := ⟨input.input, 32⟩) (by simp))
+  have permitted : (shiftOut .@direction@ Extracted.program).pre ⟨input.input, input.count, home⟩ entered :=
+    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by
+        simp only [List.map, wordView, List.mem_singleton] at member
+        subst member
+        exact context.homes.writable_at (index := 0) rfl⟩,
+      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
+  cil_contract_steps [operatorEntry.frame, enteredInput]
+  apply WP.exists_execution
+  apply WP.local_call context wrapper_holds ⟨input.input, input.count, home⟩ rfl rfl
+    (by cil_checked_step [operatorEntry.frame, context.form_home 0 (by rfl), enteredInput])
+    permitted 0 (.aggregate 32) home rfl rfl
+    (fun _ => .aggregate (numberBytes (UInt256Proof.Shift.result .@direction@ (inputValue memory input.input) input.count).toNat 32))
+    (fun _ => (UInt256Proof.Shift.result .@direction@ (inputValue memory input.input) input.count).toNat)
+    (fun _ => shift_localNumber _)
+    (fun _ _ post => by simp only [shiftOut, same] at post; exact post)
+  intro final output returned updated
+  have loaded := updated.snapshots.load (index := 0)
+    (.aggregate (numberBytes (UInt256Proof.Shift.result .@direction@ (inputValue memory input.input) input.count).toNat 32)) rfl
+    (body := Extracted.method0) (pc := 4)
+    (args := [.reference (.address input.input), .scalar (.i32 input.count)]) (stack := [])
+  cil_contract_steps [loaded, operatorEntry.frame]
+  exact ⟨(updated.leave enter.setup).1, _, rfl, rfl⟩
 
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
-    (storageProfile : profile.vector256Accelerated = @accelerated@) : UInt256Model.Safety.ReadOnlyScalarContract CIL.Value.i32
-    (fun input count => .aggregate (CIL.Safety.numberBytes (UInt256Proof.Shift.result .@direction@ input count).toNat 32))
-    (CIL.reprofile Extracted.program profile) 0 :=
-  UInt256Proof.Shift.Safety.operator_correctness profile .@direction@ (CIL.reprofile Extracted.program profile) 0 1 (by rfl)
-    (UInt256Proof.Shift.Safety.wrapper_correctness profile .@direction@ (CIL.reprofile Extracted.program profile) 1 2 (by rfl)
-      (UInt256Proof.Shift.Safety.scalar_correctness (profile := profile) (direction := .@direction@)
-        (storage := 3) (by rfl) (UInt256Proof.Storage@storage@.store_limbs_readable_contract profile storageProfile _ _ (by rfl))))
-
+    (storageProfile : profile.vector256Accelerated = @accelerated@) :
+    (shiftValue .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
+  refine shiftValue_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) @family@_correctness
+  simp only [reads, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, storageProfile]
 
 end UInt256Proof.Operator@short@

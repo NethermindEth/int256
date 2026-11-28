@@ -1,17 +1,28 @@
-import UInt256.Methods.Storage@storage@
 import Extracted
-import UInt256.Methods.Shift.ScalarContract
+import UInt256.Methods.Shift.MethodSteps
 
 namespace UInt256Proof.@short@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
 
-theorem @family@_correctness : UInt256Model.Safety.ShiftContract .@direction@ Extracted.program 0 :=
-  UInt256Proof.Shift.Safety.scalar_correctness (profile := Extracted.profile) (direction := .@direction@)
-    (storage := 1) (by rfl) (UInt256Proof.Storage@storage@.store_limbs_readable_contract Extracted.profile (by rfl) _ _ (by rfl))
+theorem word_holds : wordContract.Holds Extracted.program 1 := by
+  shift_store_@family@
+
+bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
+    (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address input), .scalar (.i32 count), .reference (.address output)] from memory
+  allocating wellFormed
+
+theorem @family@_correctness : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 0 := by
+  shift_out_steps .@direction@
 
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
-    (storageProfile : profile.vector256Accelerated = @accelerated@) : UInt256Model.Safety.ShiftContract .@direction@ (CIL.reprofile Extracted.program profile) 0 :=
-  UInt256Proof.Shift.Safety.scalar_correctness (profile := profile) (direction := .@direction@)
-    (storage := 1) (by rfl) (UInt256Proof.Storage@storage@.store_limbs_readable_contract profile storageProfile _ _ (by rfl))
-
+    (storageProfile : profile.vector256Accelerated = @accelerated@) :
+    (shiftOut .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
+  refine shiftOut_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) @family@_correctness
+  simp only [reads, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, storageProfile]
 
 end UInt256Proof.@short@
