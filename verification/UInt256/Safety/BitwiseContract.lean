@@ -35,4 +35,45 @@ theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
   simp only [words]; rw [BitVec.not_append, BitVec.not_append, BitVec.not_append]
 
+/-- The operand and output references of a unary UInt256 method. -/
+structure UnaryInput where
+  input : Reference
+  output : Reference
+
+/-- `WrappingUnaryContract` as a LeanCIL contract: from `CallingConditions` (overlap allowed) the
+    method returns, writes only the output, which reads back `operation` of the initial operand. -/
+def wrappingUnary (operation : BitVec 256 → BitVec 256) (program : CIL.Program) :
+    MethodContract UnaryInput Unit where
+  args input := [.reference (.address input.input), .reference (.address input.output)]
+  results _ := []
+  pre input memory := CallingConditions program memory [input.input] [input.output]
+  footprint input := [(input.output, 32)]
+  post input initial final _ := read final input.output 32 1 =
+    .ok (numberBytes (operation (inputValue initial input.input)).toNat 32)
+
+/-- A run whose output denotes another value refutes the contract. -/
+theorem wrappingUnary_refuted {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} (fuel : Nat) (memory : Memory) (input output : Reference) (actual : BitVec 256)
+    (call : CallingConditions program memory [input] [output])
+    (observed : (invoke program fuel method [.reference (.address input), .reference (.address output)] memory).map
+      (fun outcome => inputValue outcome.1 output) = .ok actual)
+    (different : actual ≠ operation (inputValue memory input)) :
+    (wrappingUnary operation program).Refuted program method := by
+  cases ran : invoke program fuel method [.reference (.address input), .reference (.address output)] memory with
+  | error _ => simp [ran, Except.map] at observed
+  | ok outcome =>
+    simp only [ran, Except.map, Except.ok.injEq] at observed
+    exact .of_return (input := ⟨input, output⟩) call ran
+      fun ⟨_, _, _, post⟩ => different (observed ▸ inputValue_of_encoded_read post)
+
+/-- The contract reads the program only through its static descriptors. -/
+theorem wrappingUnary_reprofile {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
+    (agreement : program.ProfileAgreement p q) (holds : (wrappingUnary operation program).Holds program method) :
+    (wrappingUnary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
+  have same : wrappingUnary operation (CIL.reprofile program q) = wrappingUnary operation program := by
+    simp only [wrappingUnary, CallingConditions, programStaticDescriptors_reprofile]
+  rw [same]
+  exact holds.reprofile p uniform agreement
+
 end UInt256Model.Safety
