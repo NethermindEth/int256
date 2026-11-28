@@ -94,9 +94,8 @@ structure OperandPair where
   left : Reference
   right : Reference
 
-/-- `AggregateReturn.BinaryContract` as a LeanCIL contract: from `CallingConditions` (operands may
-    overlap) the operator returns the bytes of `operation` of the initial operands and changes no
-    caller memory. -/
+/-- `AggregateReturn.BinaryContract` as a LeanCIL contract: from `CallingConditions` the operator returns
+    the bytes of `operation` of the initial operands and changes no caller memory. -/
 def returningBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) (program : CIL.Program) :
     MethodContract OperandPair (BitVec 256) where
   args input := [.reference (.address input.left), .reference (.address input.right)]
