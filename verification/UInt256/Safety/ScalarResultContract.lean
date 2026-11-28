@@ -28,14 +28,11 @@ structure ScalarInput (α : Type) where
   input : Reference
   scalar : α
 
-/-- The reference and the encoded scalar in declared order. -/
-def orderedArguments (scalarFirst : Bool) (input : Reference) (scalar : CIL.Value) : List Value :=
-  if scalarFirst then [.scalar scalar, .reference (.address input)] else [.reference (.address input), .scalar scalar]
-
 /-- As `readOnlyPair` with one operand passed as the encoded scalar; argument order is part of the contract. -/
 def readOnlyScalar {α : Type} (scalarFirst : Bool) (encode : α → CIL.Value)
     (operation : BitVec 256 → α → CIL.Value) (program : CIL.Program) : MethodContract (ScalarInput α) CIL.Value where
-  args input := orderedArguments scalarFirst input.input (encode input.scalar)
+  args input := if scalarFirst then [.scalar (encode input.scalar), .reference (.address input.input)]
+    else [.reference (.address input.input), .scalar (encode input.scalar)]
   results value := [.scalar value]
   pre input memory := CallingConditions program memory [input.input] []
   footprint _ := []
@@ -73,11 +70,13 @@ theorem readOnlyScalar_refuted {α : Type} {scalarFirst : Bool} {encode : α →
     {operation : BitVec 256 → α → CIL.Value} {program : CIL.Program} {method : Nat} (fuel : Nat)
     (memory : Memory) (input : Reference) (scalar : α) (actual : CIL.Value)
     (call : CallingConditions program memory [input] [])
-    (observed : (invoke program fuel method (orderedArguments scalarFirst input (encode scalar)) memory).map
+    (observed : (invoke program fuel method (if scalarFirst then [.scalar (encode scalar), .reference (.address input)]
+      else [.reference (.address input), .scalar (encode scalar)]) memory).map
       Prod.snd = .ok [.scalar actual])
     (different : actual ≠ operation (inputValue memory input) scalar) :
     (readOnlyScalar scalarFirst encode operation program).Refuted program method := by
-  cases ran : invoke program fuel method (orderedArguments scalarFirst input (encode scalar)) memory with
+  cases ran : invoke program fuel method (if scalarFirst then [.scalar (encode scalar), .reference (.address input)]
+      else [.reference (.address input), .scalar (encode scalar)]) memory with
   | error _ => simp [ran, Except.map] at observed
   | ok outcome =>
     simp only [ran, Except.map, Except.ok.injEq] at observed
@@ -143,11 +142,61 @@ theorem extend_flag (p : Prop) [Decidable p] :
     CIL.NarrowKind.unsigned8.extend (if p then (1 : BitVec 32) else 0) = if p then 1 else 0 := by
   split <;> rfl
 
+theorem extend_flag' (p : Prop) [Decidable p] :
+    CIL.NarrowKind.unsigned8.extend (if p then 1#32 else 0#32) = if p then 1 else 0 := by
+  split <;> rfl
+
+/-- Limbwise equality is equality of the four-limb value. -/
+theorem words_eq_iff (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
+    words a0 a1 a2 a3 = words b0 b1 b2 b3 ↔ a0 = b0 ∧ a1 = b1 ∧ a2 = b2 ∧ a3 = b3 := by
+  have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt
+  have := b0.isLt; have := b1.isLt; have := b2.isLt; have := b3.isLt
+  rw [← BitVec.toNat_inj, words_toNat, words_toNat]
+  simp only [← BitVec.toNat_inj]
+  omega
+
 /-- Calling conditions do not depend on the order of the inputs. -/
 theorem CallingConditions.swap {program : CIL.Program} {memory : Memory} {a b : Reference}
     (call : CallingConditions program memory [a, b] []) : CallingConditions program memory [b, a] [] :=
   ⟨call.1.mono (fun view member => by
     simp only [List.map, List.mem_cons, List.not_mem_nil, or_false] at member ⊢
     exact member.symm) (by simp), call.2⟩
+
+/-- conv.i8 of an int32 word, in the form the stepper leaves it. -/
+theorem sext_struct (x : BitVec 32) :
+    ({ toFin := Fin.ofNat (2 ^ 64) (x.toInt % Int.ofNat (2 ^ 64)).toNat } : BitVec 64) = x.signExtend 64 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.signExtend, BitVec.toNat_ofInt]
+  apply Nat.mod_eq_of_lt
+  have literal : Int.ofNat (2 ^ 64) = 18446744073709551616 := rfl
+  have h := Int.emod_lt_of_pos x.toInt (b := Int.ofNat (2 ^ 64)) (by decide)
+  have h2 := Int.emod_nonneg x.toInt (b := Int.ofNat (2 ^ 64)) (by decide)
+  rw [literal] at h h2 ⊢
+  omega
+
+/-- conv.u8 of a uint32 word, in the form the stepper leaves it. -/
+theorem zext_struct (x : BitVec 32) :
+    ({ toFin := Fin.ofNat (2 ^ 64) x.toNat } : BitVec 64) = x.setWidth 64 := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Fin.val_ofNat]
+
+theorem signExtend64_toInt (x : BitVec 32) : (x.signExtend 64).toInt = x.toInt :=
+  BitVec.toInt_signExtend_of_le (by decide)
+
+/-- A zero-extended uint32 is a non-negative int64. -/
+theorem setWidth64_toInt (x : BitVec 32) : (x.setWidth 64).toInt = (x.toNat : Int) := by
+  have := x.isLt
+  rw [BitVec.toInt_eq_toNat_cond, BitVec.toNat_setWidth, Nat.mod_eq_of_lt (by omega)]
+  split <;> omega
+
+theorem flag_eq_zero (p : Prop) [Decidable p] : ((if p then (1 : BitVec 32) else 0) = 0) ↔ ¬p := by
+  split <;> simp_all
+
+/-- Caller bytes, and so input values, survive storage changes that keep their allocation. -/
+theorem inputValue_below {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
+    {reference : Reference} (old : reference.allocation < watermark) :
+    inputValue after reference = inputValue before reference := by
+  unfold inputValue
+  simp only [below.cells _ old]
 
 end UInt256Model.Safety
