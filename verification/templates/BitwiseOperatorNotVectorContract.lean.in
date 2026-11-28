@@ -1,0 +1,80 @@
+import Extracted
+import CIL.Safety.LoopScaffold
+import UInt256.Safety.BitwiseContract
+import UInt256.Methods.Bitwise.Contract
+
+namespace UInt256Proof.Operator@op@
+open CIL.Safety UInt256Model.Safety
+
+theorem leaf_holds : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.program 2 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  have inputRead := valid.input_snapshot ⟨input.input, 32⟩ (by simp)
+  cil_contract_steps [inputRead]
+  simp only [snapshotValue_known, map_known]
+  generalize stack : numberBytes _ 32 = bytes
+  have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
+  obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))
+  cil_contract_steps [written, length]
+  refine ⟨framed, (), rfl, ?_⟩
+  dsimp only [wrappingUnary]
+  rw [readback, ← stack, inputValue_bytes memory input.input]
+
+theorem inner_holds : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.program 1 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  cil_contract_steps [leaf_holds]
+  exact MethodContract.Holds.returns call.framed call.post
+
+bind_entry entry (memory : Memory) (input : Reference) (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address input)] from memory allocating wellFormed
+
+theorem vector_correctness : (returningUnary (~~~·) Extracted.program).Holds Extracted.program 0 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  obtain ⟨home, entered, enter⟩ := entry.checked memory input valid.wellFormed
+  have context := enter.frame []
+  have formed := valid.input_formed ⟨input, 32⟩ (by simp)
+  have checked : [Value.reference (.address input)].mapM (checkedValue memory) = .ok [.reference (.address input)] := by
+    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])
+    simp only [List.mem_singleton] at member
+    subst member
+    exact formed
+  dsimp only [returningUnary]
+  apply WP.enter (by rfl) checked enter.setup
+  have validEntered := valid.after_enterFrame enter.setup
+  have enteredInput := validEntered.input_formed ⟨input, 32⟩ (by simp)
+  have same := inputValue_below enter.entryMemory.kept input (valid.input_bound (input := ⟨input, 32⟩) (by simp))
+  have permitted : (wrappingUnary (~~~·) Extracted.program).pre ⟨input, home⟩ entered :=
+    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by
+        simp only [List.map, wordView, List.mem_singleton] at member
+        subst member
+        exact context.homes.writable_at (index := 0) rfl⟩,
+      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
+  cil_contract_steps [entry.frame, enteredInput]
+  apply WP.exists_execution
+  apply WP.local_call context inner_holds ⟨input, home⟩ rfl rfl
+    (by cil_checked_step [entry.frame, context.form_home 0 (by rfl), enteredInput])
+    permitted 0 (.aggregate 32) home rfl rfl
+    (fun _ => .aggregate (numberBytes (~~~inputValue memory input).toNat 32))
+    (fun _ => (~~~inputValue memory input).toNat)
+    (fun _ => localNumber_numberBytes _)
+    (fun _ _ post => by simp only [wrappingUnary, same] at post; exact post)
+  intro final output result updated
+  have loaded := updated.snapshots.load (index := 0)
+    (.aggregate (numberBytes (~~~inputValue memory input).toNat 32)) rfl
+    (body := Extracted.method0) (pc := 3) (args := [.reference (.address input)]) (stack := [])
+  cil_contract_steps [loaded, entry.frame]
+  exact ⟨(updated.leave enter.setup).1, _, rfl, rfl⟩
+
+theorem vector_family_correctness (profile : CIL.FeatureProfile) (enabled : profile.vector256Accelerated = true) :
+    (returningUnary (~~~·) (CIL.reprofile Extracted.program profile)).Holds
+      (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
+  refine returningUnary_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) vector_correctness
+  simp only [reads, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, enabled]
+
+end UInt256Proof.Operator@op@

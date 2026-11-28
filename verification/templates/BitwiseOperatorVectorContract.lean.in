@@ -1,0 +1,95 @@
+import Extracted
+import CIL.Safety.LoopScaffold
+import UInt256.Safety.BitwiseContract
+import UInt256.Methods.Bitwise.Contract
+
+namespace UInt256Proof.Operator@op@
+open CIL.Safety UInt256Model.Safety
+
+theorem leaf_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operation@) Extracted.program).Holds
+    Extracted.program 2 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  have leftRead := valid.input_snapshot ⟨input.left, 32⟩ (by simp)
+  have rightRead := valid.input_snapshot ⟨input.right, 32⟩ (by simp)
+  cil_contract_steps [binaryArguments, leftRead, rightRead]
+  simp only [snapshotValue_known, map_known]
+  generalize stack : numberBytes _ 32 = bytes
+  have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
+  obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))
+  cil_contract_steps [written, length]
+  refine ⟨framed, (), rfl, ?_⟩
+  dsimp only [wrappingBinary]
+  rw [readback, ← stack, inputValue_bytes memory input.left, inputValue_bytes memory input.right]
+  rfl
+
+theorem inner_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operation@) Extracted.program).Holds
+    Extracted.program 1 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  cil_contract_steps [binaryArguments, leaf_holds]
+  exact MethodContract.Holds.returns call.framed call.post
+
+bind_entry entry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed
+
+theorem vector_correctness : (returningBinary (UInt256Model.Bitwise.applyBinary .@operation@) Extracted.program).Holds
+    Extracted.program 0 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  obtain ⟨home, entered, enter⟩ := entry.checked memory input.left input.right valid.wellFormed
+  have context := enter.frame []
+  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)
+  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)
+  have checked : [Value.reference (.address input.left), .reference (.address input.right)].mapM (checkedValue memory) =
+      .ok [.reference (.address input.left), .reference (.address input.right)] := by
+    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · exact formedLeft
+    · exact formedRight
+  dsimp only [returningBinary]
+  apply WP.enter (by rfl) checked enter.setup
+  have validEntered := valid.after_enterFrame enter.setup
+  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)
+  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)
+  have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))
+  have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))
+  have permitted : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operation@) Extracted.program).pre
+      ⟨input.left, input.right, home⟩ entered :=
+    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by
+        simp only [List.map, wordView, List.mem_singleton] at member
+        subst member
+        exact context.homes.writable_at (index := 0) rfl⟩,
+      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
+  cil_contract_steps [entry.frame, enteredLeft, enteredRight]
+  apply WP.exists_execution
+  apply WP.local_call context inner_holds ⟨input.left, input.right, home⟩ rfl rfl
+    (by cil_checked_step [entry.frame, context.form_home 0 (by rfl), enteredLeft, enteredRight])
+    permitted 0 (.aggregate 32) home rfl rfl
+    (fun _ => .aggregate (numberBytes (UInt256Model.Bitwise.applyBinary .@operation@
+      (inputValue memory input.left) (inputValue memory input.right)).toNat 32))
+    (fun _ => (UInt256Model.Bitwise.applyBinary .@operation@
+      (inputValue memory input.left) (inputValue memory input.right)).toNat)
+    (fun _ => localNumber_numberBytes _)
+    (fun _ _ post => by simp only [wrappingBinary, sameLeft, sameRight] at post; exact post)
+  intro final output result updated
+  have loaded := updated.snapshots.load (index := 0)
+    (.aggregate (numberBytes (UInt256Model.Bitwise.applyBinary .@operation@
+      (inputValue memory input.left) (inputValue memory input.right)).toNat 32)) rfl
+    (body := Extracted.method0) (pc := 4)
+    (args := [.reference (.address input.left), .reference (.address input.right)]) (stack := [])
+  cil_contract_steps [loaded, entry.frame]
+  exact ⟨(updated.leave enter.setup).1, _, rfl, rfl⟩
+
+theorem vector_family_correctness (profile : CIL.FeatureProfile) (enabled : profile.vector256Accelerated = true) :
+    (returningBinary (UInt256Model.Bitwise.applyBinary .@operation@) (CIL.reprofile Extracted.program profile)).Holds
+      (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
+  refine returningBinary_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) vector_correctness
+  simp only [reads, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, enabled]
+
+end UInt256Proof.Operator@op@

@@ -202,67 +202,42 @@
       }
     },
     {
-      "template": "templates/BitwiseScalar.lean.in",
+      "template": "templates/BitwiseOperatorVectorContract.lean.in",
       "dimensions": [
         [
-          {
-            "op": "Not", "argument": "", "applied": "UnaryContract (~~~·)", "contractBreak": " ",
-            "module": "NotReturn", "head": "ReturnSafety.unary_correctness ",
-            "call": "op_OnesComplement(Nethermind.Int256.UInt256&)"
-          }
-        ],
-        [
-          {
-            "prefix": "Operator", "contractRoot": "UInt256Proof.Bitwise.ReturnSafety.",
-            "indices": "0 1 2 (by rfl) (by rfl) (by rfl)"
-          }
+          { "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
+          { "op": "Or", "operation": "or", "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
+          { "op": "Xor", "operation": "xor", "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }
         ]
       ],
       "gate": {
-        "name": "@prefix@@op@-scalar",
+        "name": "Operator@op@-x64-v3",
         "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "@prefix@@op@Scalar.lean",
-        "theorem": "UInt256Proof.@prefix@@op@.scalar_correctness"
+        "profiles": ["x64-v3"],
+        "proof": "Operator@op@Vector.lean",
+        "theorem": "UInt256Proof.Operator@op@.vector_correctness"
       }
     },
     {
-      "template": "templates/BitwiseVector.lean.in",
-      "dimensions": [
-        [
-          {
-            "op": "And", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .and)",
-            "head": "VectorReturn.binary_correctness .and ",
-            "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Or", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
-            "head": "VectorReturn.binary_correctness .or ",
-            "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .xor)",
-            "head": "VectorReturn.binary_correctness .xor ",
-            "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Not", "applied": "UnaryContract (~~~·)", "head": "VectorReturn.unary_correctness ",
-            "call": "op_OnesComplement(Nethermind.Int256.UInt256&)"
-          }
-        ],
-        [
-          {
-            "prefix": "Operator", "contractRoot": "UInt256Proof.Bitwise.ReturnSafety.", "module": "VectorReturn",
-            "vectorArgument": "", "indices": "0 1 2 (by rfl) (by rfl) (by rfl)"
-          }
-        ]
-      ],
+      "template": "templates/BitwiseOperatorNotScalarContract.lean.in",
+      "dimensions": [[{ "op": "Not", "call": "op_OnesComplement(Nethermind.Int256.UInt256&)" }]],
       "gate": {
-        "name": "@prefix@@op@-x64-v3",
+        "name": "Operator@op@-scalar",
+        "method": "UInt256::@call@",
+        "profiles": ["scalar"],
+        "proof": "Operator@op@Scalar.lean",
+        "theorem": "UInt256Proof.Operator@op@.scalar_correctness"
+      }
+    },
+    {
+      "template": "templates/BitwiseOperatorNotVectorContract.lean.in",
+      "dimensions": [[{ "op": "Not", "call": "op_OnesComplement(Nethermind.Int256.UInt256&)" }]],
+      "gate": {
+        "name": "Operator@op@-x64-v3",
         "method": "UInt256::@call@",
         "profiles": ["x64-v3"],
-        "proof": "@prefix@@op@Vector.lean",
-        "theorem": "UInt256Proof.@prefix@@op@.vector_correctness"
+        "proof": "Operator@op@Vector.lean",
+        "theorem": "UInt256Proof.Operator@op@.vector_correctness"
       }
     },
     {
