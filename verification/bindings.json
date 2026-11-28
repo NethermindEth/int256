@@ -111,14 +111,27 @@
       }
     },
     {
-      "template": "templates/BitwiseScalar.lean.in",
+      "template": "templates/BitwiseScalarContract.lean.in",
       "dimensions": [
         [
           {
-            "op": "And", "argument": ".and ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .and)",
-            "contractBreak": "\n      ", "module": "ScalarSafetyContract", "head": "scalar_correctness ",
+            "op": "And", "operation": "and",
             "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@op@-scalar",
+        "method": "UInt256::@call@",
+        "profiles": ["scalar"],
+        "proof": "@op@Scalar.lean",
+        "theorem": "UInt256Proof.@op@.scalar_correctness"
+      }
+    },
+    {
+      "template": "templates/BitwiseScalar.lean.in",
+      "dimensions": [
+        [
           {
             "op": "Or", "argument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
             "contractBreak": "\n      ", "module": "ScalarSafetyContract", "head": "scalar_correctness ",
