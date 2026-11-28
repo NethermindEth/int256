@@ -129,6 +129,24 @@
       }
     },
     {
+      "template": "templates/BitwiseVectorContract.lean.in",
+      "dimensions": [
+        [
+          {
+            "op": "And", "operation": "and",
+            "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@op@-x64-v3",
+        "method": "UInt256::@call@",
+        "profiles": ["x64-v3"],
+        "proof": "@op@Vector.lean",
+        "theorem": "UInt256Proof.@op@.vector_correctness"
+      }
+    },
+    {
       "template": "templates/BitwiseScalar.lean.in",
       "dimensions": [
         [
@@ -202,11 +220,6 @@
       "template": "templates/BitwiseVector.lean.in",
       "dimensions": [
         [
-          {
-            "op": "And", "vectorArgument": ".and ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .and)",
-            "module": "VectorSafety", "head": "VectorSafety.correctness ",
-            "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
           {
             "op": "Or", "vectorArgument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
             "module": "VectorSafety", "head": "VectorSafety.correctness ",
