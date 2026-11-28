@@ -33,4 +33,14 @@ theorem scalar_correctness : (wrappingBinary (UInt256Model.Bitwise.applyBinary .
   rw [readback, ← stack, limbBytes, inputValue_words memory input.left, inputValue_words memory input.right]
   simp only [UInt256Model.Bitwise.applyBinary, words_@operation@]
 
+theorem scalar_family_correctness (profile : CIL.FeatureProfile) (disabled : profile.vector256Accelerated = false) :
+    (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operation@) (CIL.reprofile Extracted.program profile)).Holds
+      (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
+  refine wrappingBinary_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) scalar_correctness
+  simp only [reads, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, disabled]
+
 end UInt256Proof.@op@
