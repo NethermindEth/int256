@@ -1,6 +1,5 @@
 import Extracted
-import UInt256.Methods.Bindings
-import UInt256.Safety.ReadOnlyRefutation
+import UInt256.Safety.ScalarResultContract
 import UInt256.Methods.Compare.Contract
 namespace CompareWitness
 open CIL.Safety UInt256Model.Safety
@@ -32,8 +31,7 @@ theorem call : CallingConditions Extracted.program memory @INPUTS@ [] := by
     simp only [List.map_nil, List.not_mem_nil] at member
   · change StaticWorldValid [] memory
     exact empty_static_world_valid [] memory (by decide) (by decide) rfl
-theorem refuted : ¬ (@STATEMENT@) := by
-  apply UInt256Model.Safety.ContractRefutation.@LEMMA@
-  · rfl
-  · decide
+-- The fixture's return differs from the production contract's result on this caller memory.
+theorem refuted : (@CONTRACT@ Extracted.program).Refuted Extracted.program 0 :=
+  @REFUTATION@ 1024 memory @REFERENCES@ @ACTUAL@ call (by decide +kernel) (by decide)
 end CompareWitness

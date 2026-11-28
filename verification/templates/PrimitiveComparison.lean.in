@@ -1,22 +1,61 @@
-import UInt256.Methods.Compare.PrimitiveSafetyWrapper@width@
-import UInt256.Safety.ScalarOperatorResult
+import Extracted
+import UInt256.Safety.ScalarResultContract
 
 namespace UInt256Proof.Compare.@name@@pre@@prim@@width@@post@
-open UInt256Model.Safety UInt256Proof.Compare.PrimitiveSafety
+open CIL.Safety UInt256Model.Safety
 
-/-- Exact comparison of the initial UInt256 and scalar values, with checked
-    finite return and preservation of caller memory. -/
-theorem scalar_correctness : ScalarOperatorContract @first@ false CIL.Value.i@width@
-    (fun input word => decide (@left@ @operation@ @right@))
-    Extracted.program Extracted.entryIndex := by
-  have meaning (input : BitVec 256) (word : BitVec @width@) :
-      (predicate leafSigned leafScalarFirst input @widened@ != wrapperNegate) =
-        decide (@left@ @operation@ @right@) := by
-    simp [show leafSigned = @leafSigned@ from rfl,
-      show leafScalarFirst = @leafFirst@ from rfl,
-      show wrapperNegate = @negated@ from rfl, predicate@widenProof@]
-    <;> (by_cases ordered : @left@ @operation@ @right@ <;> simp_all <;> omega)
-  simpa only [show wrapperScalarFirst = @first@ from rfl] using
-    ScalarOperatorContract.result_congr meaning checked@width@
+/-- The leaf's view of its 64-bit operand: signed for the int64 overload. -/
+abbrev leafOperand (word : BitVec 64) : Int := @leafWord@
+
+/-- The int64 or uint64 leaf compares exactly and leaves caller memory unchanged. -/
+theorem leaf_correctness : (readOnlyScalar @leafFirst@ CIL.Value.i64
+    (fun input word => .i32 (if @leafLeft@ < @leafRight@ then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  cil_contract_steps []
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals
+    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
+    show _ = _
+    rw [inputValue_words memory input.input]
+    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 0 = a0 at *
+    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 8 = a1 at *
+    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 16 = a2 at *
+    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 24 = a3 at *
+    generalize input.scalar = w at *
+    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt; have := w.isLt
+    rcases Nat.lt_or_ge (2 * w.toNat) (2 ^ 64) with sign | sign <;>
+    simp only [leafOperand, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
+      BitVec.toInt_eq_toNat_cond, sign, Nat.zero_mod, Nat.not_lt, ↓reduceIte] at * <;>
+    (repeat' split) <;> first | rfl | (exfalso; omega)
+
+/-- Exact comparison of the initial UInt256 and the primitive operand in declared argument order,
+    with finite return and caller memory unchanged. -/
+theorem scalar_correctness : (readOnlyScalar @first@ CIL.Value.i@width@
+    (fun input word => .i32 (if @left@ @operation@ @right@ then 1 else 0)) Extracted.program).Holds
+    Extracted.program 0 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  cil_contract_steps [leaf_correctness]
+  have post := call.post
+  simp only [readOnlyScalar] at post
+  subst post
+  cil_contract_steps []
+  refine ⟨call.framed, _, rfl, ?_⟩
+  show _ = _
+  try simp only [@widen@]
+  all_goals
+    generalize inputValue memory input.input = v at *
+    generalize input.scalar = w at *
+    have := v.isLt; have := w.isLt
+    rcases Nat.lt_or_ge (2 * w.toNat) (2 ^ @width@) with sign | sign <;>
+    simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, BitVec.toInt_eq_toNat_cond, sign,
+      Nat.not_lt, ↓reduceIte] at * <;>
+    (repeat' split) <;> first | rfl | (exfalso; omega)
 
 end UInt256Proof.Compare.@name@@pre@@prim@@width@@post@

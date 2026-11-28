@@ -1,147 +1,104 @@
-import UInt256.Methods.Compare.Lemmas
-import UInt256.Methods.Compare.WrapperSafetyContract
-import UInt256.Safety.LimbAccess
-import UInt256.Safety.ProfileContracts
-import UInt256.Safety.ReadOnlyExecution
-import CIL.Safety.SymbolicExecution
+import Extracted
+import CIL.Safety.LoopScaffold
+import UInt256.Safety.ScalarResultContract
 
 namespace CompareFixture
-open CIL.Safety UInt256Model.Safety UInt256Proof.Compare.Safety
+open CIL.Safety UInt256Model.Safety
 
-/-- Result of the ladder that decides each limb with a strict-less then a strict-greater branch. -/
-def ladderResult (memory : Memory) (left right : Reference) : BitVec 32 :=
-  if inputLimb memory left 3 < inputLimb memory right 3 then 1
-  else if inputLimb memory right 3 < inputLimb memory left 3 then 0
-  else if inputLimb memory left 2 < inputLimb memory right 2 then 1
-  else if inputLimb memory right 2 < inputLimb memory left 2 then 0
-  else if inputLimb memory left 1 < inputLimb memory right 1 then 1
-  else if inputLimb memory right 1 < inputLimb memory left 1 then 0
-  else if inputLimb memory left 0 < inputLimb memory right 0 then 1 else 0
+/-- The strict-less then strict-greater limb ladder is unsigned 256-bit less-than. -/
+theorem method3_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 3 := by
+  intro input memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  cil_contract_steps []
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals (try (split <;> cil_contract_steps []))
+  all_goals
+    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
+    show _ = _
+    rw [inputValue_words memory input.left, inputValue_words memory input.right]
+    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 0 = a0 at *
+    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 8 = a1 at *
+    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 16 = a2 at *
+    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 24 = a3 at *
+    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 0 = b0 at *
+    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 8 = b1 at *
+    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 16 = b2 at *
+    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 24 = b3 at *
+    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt
+    have := b0.isLt; have := b1.isLt; have := b2.isLt; have := b3.isLt
+    simp only [extend_flag, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, BitVec.le_def, ← BitVec.toNat_inj] at *
+    (repeat' split) <;> first | rfl | (exfalso; omega)
 
-macro "ladder_steps" count:num "with" facts:term,* : tactic =>
-  `(tactic| cil_checked_steps $count [readOnlyArguments, $facts:term,*])
+theorem method2_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 2 := by
+  intro input memory call
+  have swapped := CallingConditions.swap call
+  obtain ⟨valid, world⟩ := call
+  simp only [List.map, wordView] at valid
+  cil_contract_steps [method3_correctness, swapped]
+  have post := call.post
+  simp only [readOnlyPair] at post
+  subst post
+  cil_contract_steps []
+  exact ⟨call.framed, _, rfl, by simp only [extend_flag, readOnlyPair]⟩
 
-theorem ladder_run (memory : Memory) (left right : Reference) (frame : Frame)
-    (call : CallingConditions Extracted.program memory [left, right] []) :
-    ∃ fuel, run Extracted.program fuel wrapperLeafIndex 0
-      (readOnlyArguments [left, right]) frame [] memory =
-      .ok (leaveFrame frame memory, [.scalar (.i32 (ladderResult memory left right))]) := by
-  have fl := call.input_formed (reference := left) (by simp)
-  have fr := call.input_formed (reference := right) (by simp)
-  have hl := fun index rest => call.input_field_instruction (reference := left) (by simp) index rest
-  have hr := fun index rest => call.input_field_instruction (reference := right) (by simp) index rest
-  have hl0 := hl (0 : Fin 4)
-  have hl1 := hl (1 : Fin 4)
-  have hl2 := hl (2 : Fin 4)
-  have hl3 := hl (3 : Fin 4)
-  have hr0 := hr (0 : Fin 4)
-  have hr1 := hr (1 : Fin 4)
-  have hr2 := hr (2 : Fin 4)
-  have hr3 := hr (3 : Fin 4)
-  simp only [Fin.val_zero, Fin.val_one, Fin.val_two, CIL.fin_val_three, Nat.reduceMul] at hl0 hl1 hl2 hl3 hr0 hr1 hr2 hr3
-  have k0 : instruction (.const32 0#32) [] memory = .ok (memory, [.scalar (.i32 0#32)]) := rfl
-  have k1 : instruction (.const32 1#32) [] memory = .ok (memory, [.scalar (.i32 1#32)]) := rfl
-  conv in wrapperLeafIndex => cbv
-  refine ⟨48, ?_⟩
-  by_cases a3 : inputLimb memory left 3 < inputLimb memory right 3
-  · have a3c := BitVec.not_le.mpr a3
-    rw [show ladderResult memory left right = 1 by simp [ladderResult, a3]]
-    ladder_steps 6 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c
-    simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-      Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-  · have a3c := BitVec.not_lt.mp a3
-    by_cases b3 : inputLimb memory right 3 < inputLimb memory left 3
-    · have b3c := BitVec.not_le.mpr b3
-      rw [show ladderResult memory left right = 0 by simp [ladderResult, a3, b3]]
-      ladder_steps 11 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c
-      simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-        Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-    · have b3c := BitVec.not_lt.mp b3
-      by_cases a2 : inputLimb memory left 2 < inputLimb memory right 2
-      · have a2c := BitVec.not_le.mpr a2
-        rw [show ladderResult memory left right = 1 by simp [ladderResult, a3, b3, a2]]
-        ladder_steps 16 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c, a2, a2c
-        simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-          Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-      · have a2c := BitVec.not_lt.mp a2
-        by_cases b2 : inputLimb memory right 2 < inputLimb memory left 2
-        · have b2c := BitVec.not_le.mpr b2
-          rw [show ladderResult memory left right = 0 by simp [ladderResult, a3, b3, a2, b2]]
-          ladder_steps 21 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c, a2, a2c, b2, b2c
-          simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-            Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-        · have b2c := BitVec.not_lt.mp b2
-          by_cases a1 : inputLimb memory left 1 < inputLimb memory right 1
-          · have a1c := BitVec.not_le.mpr a1
-            rw [show ladderResult memory left right = 1 by simp [ladderResult, a3, b3, a2, b2, a1]]
-            ladder_steps 26 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c, a2, a2c, b2, b2c, a1, a1c
-            simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-              Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-          · have a1c := BitVec.not_lt.mp a1
-            by_cases b1 : inputLimb memory right 1 < inputLimb memory left 1
-            · have b1c := BitVec.not_le.mpr b1
-              rw [show ladderResult memory left right = 0 by simp [ladderResult, a3, b3, a2, b2, a1, b1]]
-              ladder_steps 31 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c, a2, a2c, b2, b2c, a1, a1c, b1, b1c
-              simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-                Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-            · have b1c := BitVec.not_lt.mp b1
-              rw [show ladderResult memory left right = (if inputLimb memory left 0 < inputLimb memory right 0 then 1 else 0) by simp [ladderResult, a3, b3, a2, b2, a1, b1]]
-              ladder_steps 35 with k0, k1, fl, fr, hl0, hl1, hl2, hl3, hr0, hr1, hr2, hr3, a3, a3c, b3, b3c, a2, a2c, b2, b2c, a1, a1c, b1, b1c
-              simp [run, cil_code, step, cil_guard, observerCount, checkedValue, numericValue, CIL.NarrowKind.extend,
-                Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure] <;> try (split <;> rfl)
+bind_entry helperEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method1 with [.reference (.address left), .reference (.address right)] from memory allocating formed
 
-theorem limb_ladder {α : Type} (x y : BitVec 64) (less greater equal : α) :
-    (if x < y then less else if y < x then greater else equal) =
-      if x = y then equal else if x < y then less else greater := by
-  by_cases same : x = y
-  · subst same
-    simp
-  · have distinct : x.toNat ≠ y.toNat := fun h => same (BitVec.eq_of_toNat_eq h)
-    by_cases below : x < y
-    · simp [same, below]
-    · have above : y < x := by simp only [BitVec.lt_def] at *; omega
-      simp [same, below, above]
+/-- The helper's vector locals are allocated and retired, so caller memory is unchanged. -/
+theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if b.toNat < a.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  intro input memory call
+  obtain ⟨valid, world⟩ := call
+  obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
+  have enteredCall : CallingConditions Extracted.program entered [input.left, input.right] [] :=
+    ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
+  have enteredSwapped := CallingConditions.swap enteredCall
+  have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
+  have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)
+  have el : form entered input.left = .ok input.left := enteredCall.input_formed (by simp)
+  have er : form entered input.right = .ok input.right := enteredCall.input_formed (by simp)
+  apply WP.enter (by rfl)
+    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
+    enter.setup
+  cil_contract_steps [method2_correctness, enteredCall, enteredSwapped, helperEntry.frame, el, er] with middle value called
+  have post := called.post
+  simp only [readOnlyPair] at post
+  subst post
+  cil_contract_steps []
+  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
+  refine ⟨Confined.frame_round_trip enter.setup
+    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
+  show _ = _
+  have l : inputValue entered input.left = inputValue memory input.left :=
+    inputValue_below below (valid.input_bound (input := wordView input.left) (by simp))
+  have r : inputValue entered input.right = inputValue memory input.right :=
+    inputValue_below below (valid.input_bound (input := wordView input.right) (by simp))
+  simp only [l, r]
+  generalize inputValue memory input.left = a at *
+  generalize inputValue memory input.right = b at *
+  try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
+  all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
 
-theorem ladder_result_math (memory : Memory) (left right : Reference) :
-    ladderResult memory left right =
-      if (inputValue memory left).toNat < (inputValue memory right).toNat then 1 else 0 := by
-  have leftValue : UInt256Model.value (inputLimb memory left) = inputValue memory left :=
-    UInt256Proof.input_value (fun offset => (memory.cells left.allocation offset).bits) left.offset
-  have rightValue : UInt256Model.value (inputLimb memory right) = inputValue memory right :=
-    UInt256Proof.input_value (fun offset => (memory.cells right.allocation offset).bits) right.offset
-  rw [← leftValue, ← rightValue]
-  clear leftValue rightValue
-  simp only [UInt256Proof.Compare.value_lt_descending]
-  unfold ladderResult
-  simp only [limb_ladder]
-  by_cases h3 : inputLimb memory left 3 = inputLimb memory right 3 <;>
-    by_cases h2 : inputLimb memory left 2 = inputLimb memory right 2 <;>
-    by_cases h1 : inputLimb memory left 1 = inputLimb memory right 1 <;>
-    simp [h3, h2, h1]
-
-def ladderBody : CIL.Method := Extracted.program[wrapperLeafIndex]?.getD
-  { code := [], locals := [], returnsValue := false }
-
-theorem ladder_checked : BinaryReadOnlyInvocation lessValue Extracted.program wrapperLeafIndex := by
-  intro memory left right call
-  exact certify_readOnly_binary Extracted.program wrapperLeafIndex ladderBody
-    (fun left right => .i32 (if left.toNat < right.toNat then 1 else 0)) (by rfl)
-    (by
-      intro left right
-      conv in ladderBody => cbv
-      simp [FrameSetupFits, InitializersFit, AggregateArgumentsFit, ParameterArgumentsFit])
-    (fun memory left right frame call => by
-      simpa only [ladder_result_math] using ladder_run memory left right frame call)
-    memory left right call
+/-- The production contract holds for the alternative ladder: unsigned less-than, finite return, caller memory unchanged. -/
+theorem correct : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 0 := by
+  intro input memory call
+  have swapped := CallingConditions.swap call
+  obtain ⟨valid, world⟩ := call
+  simp only [List.map, wordView] at valid
+  cil_contract_steps [method1_correctness, swapped]
+  have post := call.post
+  simp only [readOnlyPair] at post
+  subst post
+  cil_contract_steps []
+  exact ⟨call.framed, _, rfl, by simp only [extend_flag, readOnlyPair]⟩
 
 end CompareFixture
-
-open UInt256Model.Safety UInt256Proof.Compare.Safety in
-/-- Scalar-path comparison decided by a strict-less then strict-greater branch per limb. -/
-theorem CompareFixture.correct :
-    UInt256Model.Safety.ReadOnlyContract
-      (fun values => .i32 (if (values[0]?.getD 0).toNat < (values[1]?.getD 0).toNat then 1 else 0))
-      Extracted.program Extracted.entryIndex 2 := by
-  have entry : BinaryReadOnlyInvocation lessValue Extracted.program Extracted.entryIndex :=
-    entry_checked CompareFixture.ladder_checked
-  simpa only [lessValue] using entry.to_contract

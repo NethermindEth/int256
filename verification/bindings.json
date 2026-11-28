@@ -63,40 +63,28 @@
       "template": "templates/PrimitiveComparison.lean.in",
       "dimensions": [
         [
-          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "negated": "false", "swap": "false" },
-          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "negated": "true", "swap": "true" },
-          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "negated": "false", "swap": "true" },
-          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "negated": "true", "swap": "false" }
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "swap": "false" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "swap": "true" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "swap": "true" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "swap": "false" }
         ],
         [
           { "pre": "UInt256", "post": "", "first": "false", "before": "Nethermind.Int256.UInt256&,", "after": "" },
           { "pre": "", "post": "UInt256", "first": "true", "before": "", "after": ",Nethermind.Int256.UInt256&" }
         ],
         [{ "prim": "UInt" }, { "prim": "Int" }],
-        [{ "width": "32", "widened": "(widen32 word)" }, { "width": "64", "widened": "word" }]
+        [{ "width": "32" }, { "width": "64" }]
       ],
       "exclude": [{ "name": "Le", "first": "true", "prim": "UInt", "width": "64" }],
       "assign": [
-        {
-          "match": { "prim": "UInt", "width": "32" },
-          "set": {
-            "type": "uint", "leafSigned": "true",
-            "widenProof": ", show wrapperSigned32 = false from rfl, widen32, UInt256Proof.Compare.zeroExtend32_toInt"
-          }
-        },
-        { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong", "leafSigned": "false", "widenProof": "" } },
-        {
-          "match": { "prim": "Int", "width": "32" },
-          "set": {
-            "type": "int", "leafSigned": "true",
-            "widenProof": ", show wrapperSigned32 = true from rfl, widen32, BitVec.toInt_signExtend_of_le (by decide : 32 ≤ 64)"
-          }
-        },
-        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long", "leafSigned": "true", "widenProof": "" } },
-        { "match": { "swap": "false", "first": "false" }, "set": { "leafFirst": "false" } },
-        { "match": { "swap": "false", "first": "true" }, "set": { "leafFirst": "true" } },
-        { "match": { "swap": "true", "first": "false" }, "set": { "leafFirst": "true" } },
-        { "match": { "swap": "true", "first": "true" }, "set": { "leafFirst": "false" } },
+        { "match": { "prim": "UInt", "width": "32" }, "set": { "type": "uint", "leafWord": "word.toInt", "widen": "zext_struct, setWidth64_toInt" } },
+        { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong", "leafWord": "(word.toNat : Int)", "widen": "extend_flag" } },
+        { "match": { "prim": "Int", "width": "32" }, "set": { "type": "int", "leafWord": "word.toInt", "widen": "sext_struct, signExtend64_toInt" } },
+        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long", "leafWord": "word.toInt", "widen": "extend_flag" } },
+        { "match": { "swap": "false", "first": "false" }, "set": { "leafFirst": "false", "leafLeft": "(input.toNat : Int)", "leafRight": "leafOperand word" } },
+        { "match": { "swap": "false", "first": "true" }, "set": { "leafFirst": "true", "leafLeft": "leafOperand word", "leafRight": "(input.toNat : Int)" } },
+        { "match": { "swap": "true", "first": "false" }, "set": { "leafFirst": "true", "leafLeft": "leafOperand word", "leafRight": "(input.toNat : Int)" } },
+        { "match": { "swap": "true", "first": "true" }, "set": { "leafFirst": "false", "leafLeft": "(input.toNat : Int)", "leafRight": "leafOperand word" } },
         { "match": { "first": "false", "prim": "UInt" }, "set": { "left": "(input.toNat : Int)", "right": "(word.toNat : Int)" } },
         { "match": { "first": "false", "prim": "Int" }, "set": { "left": "(input.toNat : Int)", "right": "word.toInt" } },
         { "match": { "first": "true", "prim": "UInt" }, "set": { "left": "(word.toNat : Int)", "right": "(input.toNat : Int)" } },
@@ -371,13 +359,10 @@
       "template": "templates/FullComparison.lean.in",
       "dimensions": [
         [
-          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "audit": "", "binding": "less" },
-          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "audit": "LessEqual", "binding": "less_equal" },
-          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "audit": "Greater", "binding": "greater" },
-          {
-            "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "audit": "GreaterEqual",
-            "binding": "greater_equal"
-          }
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "helper": "b.toNat < a.toNat" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "helper": "b.toNat ≤ a.toNat" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "helper": "a.toNat < b.toNat" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "helper": "a.toNat ≤ b.toNat" }
         ],
         [
           { "profile": "scalar", "family": "scalar", "suffix": "Scalar" },
