@@ -31,6 +31,19 @@ theorem store_output {memory : Memory} {output : Reference} {bytes : List (BitVe
   rw [length] at readback
   exact ⟨stored, written, Confined.write written (by simp [length]), readback⟩
 
+/-- A caller operand below the watermark of kept memory denotes the same value. -/
+theorem inputValue_below {before after : Memory} {watermark : Nat} (kept : MemoryBelow watermark before after)
+    (reference : Reference) (old : reference.allocation < watermark) :
+    inputValue after reference = inputValue before reference := by
+  rw [inputValue_bytes, inputValue_bytes, ArgumentView.bytes_below kept ⟨reference, 32⟩ old]
+
+/-- A 32-byte local holding the encoding of a word denotes that word. -/
+theorem localNumber_numberBytes (value : BitVec 256) :
+    localNumber (.aggregate 32) (.aggregate (numberBytes value.toNat 32)) = .ok value.toNat := by
+  have small : value.toNat < 256 ^ 32 := by simpa using value.isLt
+  simp [localNumber, CIL.Value.hasUnspecified, numberBytes_length, byteNumber_numberBytes, Nat.mod_eq_of_lt small]
+  rfl
+
 theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
   simp only [words]; rw [BitVec.not_append, BitVec.not_append, BitVec.not_append]
@@ -73,6 +86,88 @@ theorem wrappingUnary_reprofile {operation : BitVec 256 → BitVec 256} {program
     (wrappingUnary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
   have same : wrappingUnary operation (CIL.reprofile program q) = wrappingUnary operation program := by
     simp only [wrappingUnary, CallingConditions, programStaticDescriptors_reprofile]
+  rw [same]
+  exact holds.reprofile p uniform agreement
+
+/-- The operand references of a binary UInt256 operator. -/
+structure OperandPair where
+  left : Reference
+  right : Reference
+
+/-- `AggregateReturn.BinaryContract` as a LeanCIL contract: from `CallingConditions` (operands may
+    overlap) the operator returns the bytes of `operation` of the initial operands and changes no
+    caller memory. -/
+def returningBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) (program : CIL.Program) :
+    MethodContract OperandPair (BitVec 256) where
+  args input := [.reference (.address input.left), .reference (.address input.right)]
+  results value := [.scalar (.aggregate (numberBytes value.toNat 32))]
+  pre input memory := CallingConditions program memory [input.left, input.right] []
+  footprint _ := []
+  post input initial _ value := value = operation (inputValue initial input.left) (inputValue initial input.right)
+
+/-- A run returning other bytes refutes the contract. -/
+theorem returningBinary_refuted {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} (fuel : Nat) (memory : Memory) (left right : Reference) (actual : List (BitVec 8))
+    (call : CallingConditions program memory [left, right] [])
+    (observed : (invoke program fuel method [.reference (.address left), .reference (.address right)] memory).map
+      (fun outcome => outcome.2) = .ok [.scalar (.aggregate actual)])
+    (different : actual ≠ numberBytes (operation (inputValue memory left) (inputValue memory right)).toNat 32) :
+    (returningBinary operation program).Refuted program method := by
+  cases ran : invoke program fuel method [.reference (.address left), .reference (.address right)] memory with
+  | error _ => simp [ran, Except.map] at observed
+  | ok outcome =>
+    simp only [ran, Except.map, Except.ok.injEq] at observed
+    obtain ⟨final, values⟩ := outcome
+    subst observed
+    refine .of_return (input := ⟨left, right⟩) call ran fun ⟨_, value, encoded, post⟩ => different ?_
+    simp only [returningBinary, List.cons.injEq, Value.scalar.injEq, CIL.Value.aggregate.injEq, and_true] at encoded post
+    rw [encoded, post]
+
+/-- The contract reads the program only through its static descriptors. -/
+theorem returningBinary_reprofile {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
+    (agreement : program.ProfileAgreement p q) (holds : (returningBinary operation program).Holds program method) :
+    (returningBinary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
+  have same : returningBinary operation (CIL.reprofile program q) = returningBinary operation program := by
+    simp only [returningBinary, CallingConditions, programStaticDescriptors_reprofile]
+  rw [same]
+  exact holds.reprofile p uniform agreement
+
+/-- `AggregateReturn.UnaryContract` as a LeanCIL contract: the operator returns the bytes of
+    `operation` of the initial operand and changes no caller memory. -/
+def returningUnary (operation : BitVec 256 → BitVec 256) (program : CIL.Program) :
+    MethodContract Reference (BitVec 256) where
+  args input := [.reference (.address input)]
+  results value := [.scalar (.aggregate (numberBytes value.toNat 32))]
+  pre input memory := CallingConditions program memory [input] []
+  footprint _ := []
+  post input initial _ value := value = operation (inputValue initial input)
+
+/-- A run returning other bytes refutes the contract. -/
+theorem returningUnary_refuted {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} (fuel : Nat) (memory : Memory) (input : Reference) (actual : List (BitVec 8))
+    (call : CallingConditions program memory [input] [])
+    (observed : (invoke program fuel method [.reference (.address input)] memory).map
+      (fun outcome => outcome.2) = .ok [.scalar (.aggregate actual)])
+    (different : actual ≠ numberBytes (operation (inputValue memory input)).toNat 32) :
+    (returningUnary operation program).Refuted program method := by
+  cases ran : invoke program fuel method [.reference (.address input)] memory with
+  | error _ => simp [ran, Except.map] at observed
+  | ok outcome =>
+    simp only [ran, Except.map, Except.ok.injEq] at observed
+    obtain ⟨final, values⟩ := outcome
+    subst observed
+    refine .of_return (input := input) call ran fun ⟨_, value, encoded, post⟩ => different ?_
+    simp only [returningUnary, List.cons.injEq, Value.scalar.injEq, CIL.Value.aggregate.injEq, and_true] at encoded post
+    rw [encoded, post]
+
+/-- The contract reads the program only through its static descriptors. -/
+theorem returningUnary_reprofile {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
+    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
+    (agreement : program.ProfileAgreement p q) (holds : (returningUnary operation program).Holds program method) :
+    (returningUnary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
+  have same : returningUnary operation (CIL.reprofile program q) = returningUnary operation program := by
+    simp only [returningUnary, CallingConditions, programStaticDescriptors_reprofile]
   rw [same]
   exact holds.reprofile p uniform agreement
 

@@ -169,6 +169,19 @@
       }
     },
     {
+      "template": "templates/BitwiseOperatorScalarContract.lean.in",
+      "dimensions": [
+        [{ "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }]
+      ],
+      "gate": {
+        "name": "Operator@op@-scalar",
+        "method": "UInt256::@call@",
+        "profiles": ["scalar"],
+        "proof": "Operator@op@Scalar.lean",
+        "theorem": "UInt256Proof.Operator@op@.scalar_correctness"
+      }
+    },
+    {
       "template": "templates/BitwiseScalar.lean.in",
       "dimensions": [
         [
@@ -197,11 +210,6 @@
       "template": "templates/BitwiseScalar.lean.in",
       "dimensions": [
         [
-          {
-            "op": "And", "argument": ".and ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .and)",
-            "contractBreak": "\n      ", "module": "ScalarReturn", "head": "ReturnSafety.binary_correctness ",
-            "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
           {
             "op": "Or", "argument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
             "contractBreak": "\n      ", "module": "ScalarReturn", "head": "ReturnSafety.binary_correctness ",
