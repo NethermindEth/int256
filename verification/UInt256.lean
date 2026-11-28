@@ -34,6 +34,7 @@ import UInt256.Representation
 import UInt256.RepresentationLemmas
 import UInt256.Safety.CallerExamples
 import UInt256.Safety.BinaryMethodContract
+import UInt256.Safety.ScalarResultContract
 import UInt256.Safety.Calling
 import UInt256.Safety.Contract
 import UInt256.Safety.EmbeddingTransport
