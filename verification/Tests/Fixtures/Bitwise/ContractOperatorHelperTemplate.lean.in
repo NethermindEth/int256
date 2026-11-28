@@ -16,7 +16,12 @@ def wordOperation : MethodContract (BitVec 64 × BitVec 64) (BitVec 64) where
 theorem word_operation : wordOperation.Holds Extracted.program 3 := by
   rintro ⟨a, b⟩ m -
   cil_contract_steps []
-  exact ⟨Confined.refl _ m, _, rfl, rfl, by dsimp only; bv_decide⟩
+  refine ⟨Confined.refl _ m, _, rfl, rfl, ?_⟩
+  dsimp only
+  try rw [show (0xFFFFFFFFFFFFFFFF#64 : BitVec 64) = BitVec.allOnes 64 by decide, BitVec.xor_allOnes]
+  ext i hi
+  simp only [BitVec.getElem_and, BitVec.getElem_or, BitVec.getElem_xor, BitVec.getElem_not]
+  cases a[i] <;> cases b[i] <;> rfl
 
 theorem word_holds : wordContract.Holds Extracted.program 2 := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩

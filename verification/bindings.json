@@ -117,6 +117,14 @@
           {
             "op": "And", "operation": "and",
             "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          },
+          {
+            "op": "Or", "operation": "or",
+            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          },
+          {
+            "op": "Xor", "operation": "xor",
+            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
           }
         ]
       ],
@@ -135,6 +143,14 @@
           {
             "op": "And", "operation": "and",
             "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          },
+          {
+            "op": "Or", "operation": "or",
+            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          },
+          {
+            "op": "Xor", "operation": "xor",
+            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
           }
         ]
       ],
@@ -171,7 +187,11 @@
     {
       "template": "templates/BitwiseOperatorScalarContract.lean.in",
       "dimensions": [
-        [{ "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }]
+        [
+          { "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
+          { "op": "Or", "operation": "or", "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
+          { "op": "Xor", "operation": "xor", "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }
+        ]
       ],
       "gate": {
         "name": "Operator@op@-scalar",
@@ -185,41 +205,6 @@
       "template": "templates/BitwiseScalar.lean.in",
       "dimensions": [
         [
-          {
-            "op": "Or", "argument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
-            "contractBreak": "\n      ", "module": "ScalarSafetyContract", "head": "scalar_correctness ",
-            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "argument": ".xor ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .xor)",
-            "contractBreak": "\n      ", "module": "ScalarSafetyContract", "head": "scalar_correctness ",
-            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          }
-        ],
-        [{ "prefix": "", "contractRoot": "UInt256Model.Safety.Wrapping", "indices": "0 1 (by rfl) (by rfl)" }]
-      ],
-      "gate": {
-        "name": "@prefix@@op@-scalar",
-        "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "@prefix@@op@Scalar.lean",
-        "theorem": "UInt256Proof.@prefix@@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseScalar.lean.in",
-      "dimensions": [
-        [
-          {
-            "op": "Or", "argument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
-            "contractBreak": "\n      ", "module": "ScalarReturn", "head": "ReturnSafety.binary_correctness ",
-            "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "argument": ".xor ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .xor)",
-            "contractBreak": "\n      ", "module": "ScalarReturn", "head": "ReturnSafety.binary_correctness ",
-            "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
           {
             "op": "Not", "argument": "", "applied": "UnaryContract (~~~·)", "contractBreak": " ",
             "module": "NotReturn", "head": "ReturnSafety.unary_correctness ",
@@ -239,31 +224,6 @@
         "profiles": ["scalar"],
         "proof": "@prefix@@op@Scalar.lean",
         "theorem": "UInt256Proof.@prefix@@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseVector.lean.in",
-      "dimensions": [
-        [
-          {
-            "op": "Or", "vectorArgument": ".or ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .or)",
-            "module": "VectorSafety", "head": "VectorSafety.correctness ",
-            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "vectorArgument": ".xor ", "applied": "BinaryContract (UInt256Model.Bitwise.applyBinary .xor)",
-            "module": "VectorSafety", "head": "VectorSafety.correctness ",
-            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          }
-        ],
-        [{ "prefix": "", "contractRoot": "UInt256Model.Safety.Wrapping", "indices": "0 1 (by rfl) (by rfl)" }]
-      ],
-      "gate": {
-        "name": "@prefix@@op@-x64-v3",
-        "method": "UInt256::@call@",
-        "profiles": ["x64-v3"],
-        "proof": "@prefix@@op@Vector.lean",
-        "theorem": "UInt256Proof.@prefix@@op@.vector_correctness"
       }
     },
     {
