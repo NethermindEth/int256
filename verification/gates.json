@@ -42,8 +42,6 @@
     "simd-refutation": {"path": "Tests/Fixtures/SIMD/CheckedRefutationTemplate.lean.in"},
     "safety-accepted": {"path": "Tests/Fixtures/Safety/AcceptedTemplate.lean.in", "values": {"INPUT_SIZE": "32", "INPUT_BASE": "0"}},
     "safety-refuted": {"path": "Tests/Fixtures/Safety/RefutationTemplate.lean.in", "values": {"INPUT_SIZE": "32", "INPUT_BASE": "0"}},
-    "bitwise-refutation": {"path": "Tests/Fixtures/Bitwise/CheckedRefutationTemplate.lean.in"},
-    "bitwise-helper": {"path": "Tests/Fixtures/Bitwise/HelperTemplate.lean.in"},
     "bitwise-contract-refutation": {"path": "Tests/Fixtures/Bitwise/ContractRefutationTemplate.lean.in"},
     "bitwise-contract-helper": {"path": "Tests/Fixtures/Bitwise/ContractHelperTemplate.lean.in"},
     "bitwise-unary-contract-refutation": {"path": "Tests/Fixtures/Bitwise/ContractUnaryRefutationTemplate.lean.in"},

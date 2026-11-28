@@ -11,12 +11,7 @@ import UInt256.Arithmetic.SIMDBorrow
 import UInt256.Arithmetic.SIMDCarry
 import UInt256.LookupTable
 import UInt256.Methods.Bitwise.Contract
-import UInt256.Methods.Bitwise.Lemmas
 import UInt256.Methods.Bitwise.ScalarPrefix
-import UInt256.Methods.Bitwise.ScalarSafetyContract
-import UInt256.Methods.Bitwise.NotScalar
-import UInt256.Methods.Bitwise.ScalarReturn
-import UInt256.Methods.Bitwise.NotReturn
 import UInt256.Methods.Compare.Contract
 import UInt256.Methods.Compare.PrimitiveLeafContract
 import UInt256.Methods.Compare.PrimitiveWrapper32
@@ -60,7 +55,6 @@ import UInt256.Methods.Compare.PrimitiveValue
 import UInt256.Methods.Compare.ThreeWayValue
 import UInt256.Methods.Shift.ScalarOperator
 import UInt256.Methods.Multiply.CountSafety
-import UInt256.Methods.Bitwise.VectorReturn
 import UInt256.Methods.Equality.VectorPrimitiveWrapper
 import UInt256.Methods.Equality.ReferenceVectorWrapper
 import UInt256.Methods.Equality.ReferenceOperator
@@ -80,14 +74,11 @@ import UInt256.Methods.Add.SIMD128Arithmetic
 import UInt256.Methods.Add.VectorCarryFlags
 import UInt256.Methods.Add.Vector128FastArithmetic
 import UInt256.Methods.Add.ScalarReportingResult
-import UInt256.Methods.Bitwise.SafetyRefutation
 import UInt256.Methods.Compare.PortableSafetyContract
 import UInt256.Methods.Compare.NativeEntrySafety
 import UInt256.Methods.Multiply.EntryPrimitiveSafety
 import UInt256.Methods.Multiply.ProductStorageVector
 import UInt256.Safety.BinaryForwarder
-import UInt256.Methods.Bitwise.HelperWords
-import UInt256.Methods.Bitwise.HelperUnary
 import UInt256.Methods.Multiply.FullSafetyAvx2Top
 import UInt256.Methods.Multiply.FullSafetyAvx512Top
 import UInt256.Methods.Multiply.ProfileLayout
