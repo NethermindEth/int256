@@ -162,10 +162,10 @@ jobs:
           nupkg=$(ls ./artifacts/package/release/*.nupkg | head -1)
           snupkg=$(ls ./artifacts/package/release/*.snupkg | head -1)
           echo "Verifying $nupkg and $snupkg"
-          for f in impl/std/net10.0/Nethermind.Int256.dll impl/zkevm/net10.0/Nethermind.Int256.dll impl/zkevm-compact/net10.0/Nethermind.Int256.dll; do
+          for f in impl/std/net11.0/Nethermind.Int256.dll impl/zkevm/net11.0/Nethermind.Int256.dll impl/zkevm-compact/net11.0/Nethermind.Int256.dll; do
             unzip -l "$nupkg" | grep -qF "$f" || { echo "::error::missing $f in $(basename "$nupkg")"; exit 1; }
           done
-          for f in impl/std/net10.0/Nethermind.Int256.pdb impl/zkevm/net10.0/Nethermind.Int256.pdb impl/zkevm-compact/net10.0/Nethermind.Int256.pdb; do
+          for f in impl/std/net11.0/Nethermind.Int256.pdb impl/zkevm/net11.0/Nethermind.Int256.pdb impl/zkevm-compact/net11.0/Nethermind.Int256.pdb; do
             unzip -l "$snupkg" | grep -qF "$f" || { echo "::error::missing $f in $(basename "$snupkg")"; exit 1; }
           done
           dotnet nuget push "$nupkg" \

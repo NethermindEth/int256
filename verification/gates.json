@@ -4,7 +4,7 @@
   "outputRoot": "artifacts/gates",
   "generatedRoot": "proofs/Variants",
   "defaults": {
-    "assembly": "artifacts/production/bin/Nethermind.Int256/release/Nethermind.Int256.dll",
+    "assembly": "../src/artifacts/bin/Nethermind.Int256/release/Nethermind.Int256.dll",
     "initializedTypes": [
       "Nethermind.Int256.UInt256"
     ]

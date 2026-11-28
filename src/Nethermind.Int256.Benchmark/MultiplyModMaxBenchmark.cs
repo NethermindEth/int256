@@ -17,8 +17,8 @@ public enum MultiplyModMaxCase
 }
 
 // End-to-end coverage exercises the public MultiplyMod path across representative moduli.
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class MultiplyModMaxTargeted
 {
     private const int OperationCount = 1024;
@@ -74,8 +74,8 @@ public class MultiplyModMaxTargeted
 
 // Reduction-only comparison isolates reduction from multiplication using precomputed product halves.
 // The private legacy reducer is bound once during setup, so delegate dispatch is part of the measurement.
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class MultiplyModMaxReductionTargeted
 {
     private const int OperationCount = 1024;

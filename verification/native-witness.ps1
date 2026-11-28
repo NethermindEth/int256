@@ -28,7 +28,7 @@ foreach ($entry in $assemblies.Values) {
         "-p:FixtureAssembly=$($entry.Assembly)" "-p:BaseOutputPath=$build/bin/" "-p:BaseIntermediateOutputPath=$build/obj/" `
         -p:EnforceCodeStyleInBuild=true -p:GenerateDocumentationFile=true -p:WarningsAsErrors=IDE0005 -v:q
     if ($LASTEXITCODE -ne 0) { throw "NativeWitness build failed for $($entry.Variant)" }
-    $binaries = "$build/bin/Release/net10.0"
+    $binaries = "$build/bin/Release/net11.0"
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath "$binaries/Nethermind.Int256.dll").Hash -ne $entry.Hash) {
         throw "NativeWitness resolved a different fixture assembly for $($entry.Variant)"
     }

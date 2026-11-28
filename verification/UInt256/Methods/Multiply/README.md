@@ -52,7 +52,7 @@ Reproduce against an existing production DLL from PowerShell:
 ```powershell
 dotnet build verification/Tests/NativeMultiplyWitness -c Release -p:VerifiedAssembly=D:/path/to/Nethermind.Int256.dll -p:EnforceCodeStyleInBuild=true -p:GenerateDocumentationFile=true
 $env:DOTNET_EnableHWIntrinsic = '0'
-dotnet verification/Tests/NativeMultiplyWitness/bin/Release/net10.0/NativeMultiplyWitness.dll
+dotnet verification/Tests/NativeMultiplyWitness/bin/Release/net11.0/NativeMultiplyWitness.dll
 Remove-Item Env:DOTNET_EnableHWIntrinsic
 ```
 

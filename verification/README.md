@@ -32,9 +32,9 @@ gates currently cover vector bitwise operations and shifts, vector/SSE equality,
 AVX2/AVX512 ordering, all seven multiplication entries on `arm64-advsimd`, `x64-v3`,
 `x64-v4`, `x64-v3-v128` and `x64-v4-v128`, and `Add`/`AddOverflow`/`Subtract`/`SubtractUnderflow`
 on `arm64-advsimd`, `x64-sse42`, `x64-v3` and `x64-v4`.
-Profiles follow the .NET 10 CoreCLR runtime groups (LeanCIL `docs/RUNTIME-PROFILES.md`); each method is gated
+Profiles follow the .NET 11 CoreCLR runtime groups (LeanCIL `docs/RUNTIME-PROFILES.md`); each method is gated
 on one profile per distinct reachable body. The ordering operators' Vector256-only path needs Vector256
-acceleration without AVX2, which no .NET 10 runtime reports, so it has no gate.
+acceleration without AVX2, which no .NET 11 runtime reports, so it has no gate.
 The Vector128 Subtract gates share one profile-parametric proof
 (`UInt256/Methods/Subtract/{BorrowRun,BorrowHelper,BorrowContract,SmallHelper,Vector128*,ScalarDispatch,AcceleratedContract}.lean`);
 the scalar gates compose the same `BorrowContract` borrow-helper `MethodContract`.
@@ -71,9 +71,7 @@ shared proofs require recertification against the final source snapshot.
 
 ## Run
 
-Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan. LeanCIL admits only
-assemblies built for net11.0, so `prepare.ps1` and the fixtures build a net11.0 copy of the library
-under `artifacts/production/`; the package itself still targets net10.0.
+Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan.
 Lake selects Lean 4.35.0 using `lean-toolchain`.
 
 ```powershell
@@ -245,7 +243,7 @@ Compare variants cover `op<` on scalar, x64-v3 and x64-v4, and `CompareTo(in UIn
 ComparisonAlternative is proved per profile under `Tests/Fixtures/Compare/ComparisonAlternative/`;
 ComparisonLowFirst, ComparisonSigned and ThreeWayAlternative are refuted. The alternative proofs
 reuse checked stepping with the complementary order facts required by the compiled branches, at
-the default proof limit. ComparisonWrongLane mutates the Vector256-only path, which no .NET 10
+the default proof limit. ComparisonWrongLane mutates the Vector256-only path, which no .NET 11
 profile reaches, so its variants expect an unchanged extraction. ThreeWayAlternative (returns
 -7/9) is a refutation because the CompareTo contract is the exact -1/0/1 result; the vector
 mutations use `Vector256.LessThan` on sign-flipped lanes and `GetElement` because the extractor
