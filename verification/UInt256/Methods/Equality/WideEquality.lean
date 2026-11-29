@@ -1,8 +1,7 @@
 import UInt256.Safety.WideComparison
 
-/-! Proof steps shared by the vector UInt256 equality certificates, expanded against each extraction.
-    Hygiene is off so the stepping tactics see the extraction's names; a proof binds `leafEntry` for
-    the SSE leaf and `valueEntry` for the by-value entry. -/
+/-! Stepping tactics shared by the vector UInt256 equality proofs; hygiene is off so they see each
+    extraction's names, and a proof binds `leafEntry` (SSE leaf) and `valueEntry` (by-value entry). -/
 
 namespace UInt256Proof.WideEquality
 
