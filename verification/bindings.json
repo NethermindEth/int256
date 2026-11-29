@@ -14,42 +14,28 @@
           { "pre": "", "post": "UInt256", "first": "true", "before": "", "after": ",Nethermind.Int256.UInt256&" }
         ],
         [
-          { "prim": "UInt", "signedPredicate": "", "signedImport": "", "signedWrap": "", "signedClose": "" },
-          {
-            "prim": "Int", "signedPredicate": "!decide (word.toInt < 0) && ",
-            "signedImport": "import UInt256.Methods.Equality.SignedPrimitive\n", "signedClose": ")"
-          }
+          { "prim": "UInt", "sign": "unsigned", "signedPredicate": "" },
+          { "prim": "Int", "sign": "signed", "signedPredicate": "!decide (word.toInt < 0) && " }
         ],
         [{ "width": "32" }, { "width": "64" }],
         [
-          { "profile": "scalar", "family": "scalar", "suffix": "Scalar", "vectorImport": "", "helper": "UnsignedPrimitive" },
-          {
-            "profile": "x64-v3", "family": "vector", "suffix": "Vector",
-            "vectorImport": "import UInt256.Methods.Equality.VectorPrimitiveWrapper\n", "helper": "VectorPrimitiveWrapper"
-          }
+          { "profile": "scalar", "family": "scalar", "suffix": "Scalar", "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsScalar(Nethermind.Int256.UInt256&)" },
+          { "profile": "x64-v3", "family": "vector", "suffix": "Vector" }
         ]
       ],
       "assign": [
         { "match": { "prim": "UInt", "width": "32" }, "set": { "type": "uint" } },
         { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong" } },
+        { "match": { "prim": "Int", "width": "32" }, "set": { "type": "int" } },
+        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long" } },
         {
-          "match": { "prim": "Int", "width": "32" },
-          "set": {
-            "type": "int",
-            "signedWrap": "UInt256Proof.Equality.SignedPrimitive.checked32 Extracted.profile Extracted.program 1 2 rfl\n      ("
-          }
+          "match": { "family": "vector", "width": "32" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt32)" }
         },
         {
-          "match": { "prim": "Int", "width": "64" },
-          "set": {
-            "type": "long",
-            "signedWrap": "UInt256Proof.Equality.SignedPrimitive.checked64 Extracted.profile Extracted.program 1 2 rfl\n      ("
-          }
-        },
-        { "match": { "prim": "UInt", "family": "scalar" }, "set": { "helperArgs": "1 2 3 rfl rfl rfl rfl" } },
-        { "match": { "prim": "Int", "family": "scalar" }, "set": { "helperArgs": "2 3 4 rfl rfl rfl rfl" } },
-        { "match": { "prim": "UInt", "family": "vector" }, "set": { "helperArgs": "1 2 rfl rfl rfl" } },
-        { "match": { "prim": "Int", "family": "vector" }, "set": { "helperArgs": "2 3 rfl rfl rfl" } }
+          "match": { "family": "vector", "width": "64" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt64)" }
+        }
       ],
       "gate": {
         "name": "@op@@pre@@prim@@width@@post@-@profile@",
