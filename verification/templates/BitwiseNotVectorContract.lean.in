@@ -9,7 +9,6 @@ theorem leaf_holds : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.p
   simp only [List.map, wordView] at valid
   have inputRead := valid.input_snapshot ⟨input.input, 32⟩ (by simp)
   cil_contract_steps [inputRead]
-  simp only [snapshotValue_known, map_known]
   generalize stack : numberBytes _ 32 = bytes
   have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
   obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))

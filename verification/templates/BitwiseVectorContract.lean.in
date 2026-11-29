@@ -12,7 +12,6 @@ theorem leaf_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operati
   have leftRead := valid.input_snapshot ⟨input.left, 32⟩ (by simp)
   have rightRead := valid.input_snapshot ⟨input.right, 32⟩ (by simp)
   cil_contract_steps [binaryArguments, leftRead, rightRead]
-  simp only [snapshotValue_known, map_known]
   generalize stack : numberBytes _ 32 = bytes
   have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
   obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))

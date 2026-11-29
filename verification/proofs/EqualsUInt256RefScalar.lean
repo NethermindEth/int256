@@ -15,6 +15,7 @@ theorem EqualsScalar.method1_correctness : (readOnlyPair (fun a b => .i32 (if a 
   rw [inputValue_words memory input.left, inputValue_words memory input.right]
   simp only [extend_flag']
   simp only [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, words_eq_iff, and_assoc]
+  all_goals rfl
 
 /-- Reference equality of the initial UInt256 values, with finite return and caller memory unchanged. -/
 theorem scalar_correctness : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds

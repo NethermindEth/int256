@@ -208,8 +208,7 @@ macro "shift_out_counted" dir:term:max : tactic => `(tactic| (
     shift_out_enter
     cil_contract_steps (snapshots := snapshots) [enter.setup, word_count_holds, wordCountContract]
     all_goals try exact formed
-    obtain ⟨rfl, rfl⟩ := call_1.post
-    cil_contract_steps (snapshots := snapshots) []
+    obtain ⟨-, rfl⟩ := call_1.post
     shift_out_route $dir call_2))
 
 end UInt256Model.Safety

@@ -57,7 +57,7 @@ theorem inner_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERAT
   dsimp only [wrappingBinary]
   rw [readback, ← stack, limbBytes, inputValue_words called_3 input.left, inputValue_words called_3 input.right]
   simp only [UInt256Model.Bitwise.applyBinary, words_@OPERATION@]
-  rfl
+  all_goals rfl
 
 bind_entry entry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0
   with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed

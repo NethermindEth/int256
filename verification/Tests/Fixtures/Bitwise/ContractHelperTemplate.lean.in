@@ -57,6 +57,6 @@ theorem correct : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERATION@
   dsimp only [wrappingBinary]
   rw [readback, ← stack, limbBytes, inputValue_words called_3 input.left, inputValue_words called_3 input.right]
   simp only [UInt256Model.Bitwise.applyBinary, words_@OPERATION@]
-  rfl
+  all_goals rfl
 
 end HelperFixture

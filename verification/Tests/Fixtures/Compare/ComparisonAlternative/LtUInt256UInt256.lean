@@ -82,10 +82,11 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if b.toNat < a.toN
   have r : inputValue entered input.right = inputValue memory input.right :=
     inputValue_below below (valid.input_bound (input := wordView input.right) (by simp))
   simp only [l, r]
-  generalize inputValue memory input.left = a at *
-  generalize inputValue memory input.right = b at *
-  try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
-  all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
+  all_goals
+    generalize inputValue memory input.left = a at *
+    generalize inputValue memory input.right = b at *
+    try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
+    all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
 
 /-- The production contract holds for the alternative ladder: unsigned less-than, finite return, caller memory unchanged. -/
 theorem correct : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
