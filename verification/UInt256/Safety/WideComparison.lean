@@ -48,4 +48,16 @@ theorem halves_eq (a b : List (BitVec 8)) (la : a.length = 32) (lb : b.length = 
   simp only [← BitVec.toNat_inj, BitVec.toNat_ofNat]
   omega
 
+/-- The same reduction with the high halves or-ed first. -/
+theorem halves_eq' (a b : List (BitVec 8)) (la : a.length = 32) (lb : b.length = 32) :
+    (BitVec.ofNat 128 (CIL.Safety.byteNumber ((a.drop 16).take 16)) ^^^
+          BitVec.ofNat 128 (CIL.Safety.byteNumber ((b.drop 16).take 16)) |||
+        BitVec.ofNat 128 (CIL.Safety.byteNumber (a.take 16)) ^^^ BitVec.ofNat 128 (CIL.Safety.byteNumber (b.take 16)) = 0) ↔
+      BitVec.ofNat 256 (CIL.Safety.byteNumber a) = BitVec.ofNat 256 (CIL.Safety.byteNumber b) := by
+  rw [BitVec.or_comm]
+  exact halves_eq a b la lb
+
+/-- A zero xor difference means the operands are equal. -/
+theorem xor_eq_zero {n : Nat} (x y : BitVec n) : x ^^^ y = 0 ↔ x = y := BitVec.xor_eq_zero_iff
+
 end UInt256Proof.WideComparison

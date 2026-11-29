@@ -75,6 +75,7 @@ import UInt256.Methods.Add.ScalarReportingResult
 import UInt256.Methods.Compare.PortableSafetyContract
 import UInt256.Methods.Compare.NativeOrder
 import UInt256.Safety.WideComparison
+import UInt256.Methods.Equality.WideEquality
 import UInt256.Methods.Multiply.EntryPrimitiveSafety
 import UInt256.Methods.Multiply.ProductStorageVector
 import UInt256.Safety.BinaryForwarder

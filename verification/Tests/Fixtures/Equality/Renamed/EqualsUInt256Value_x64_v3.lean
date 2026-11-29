@@ -1,19 +1,31 @@
 import Extracted
-import UInt256.Methods.Bindings
-import UInt256.Methods.Equality.ReferenceOperator
-import UInt256.Methods.Equality.ReferenceScalar
-import UInt256.Methods.Equality.ReferenceVectorWrapper
-import UInt256.Methods.Equality.ReferenceSseWrapper
-import UInt256.Methods.Equality.SignedPrimitive
-import UInt256.Methods.Equality.VectorPrimitiveWrapper
-import UInt256.Methods.Equality.ValueScalar
+import UInt256.Methods.Equality.WideEquality
 
-/-- Renamed fixture for EqualsUInt256Value on x64-v3, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ReadOnlyScalarContract UInt256Proof.ValueForwarder32.encode (fun left right => .i32 (if left = right then 1 else 0)) Extracted.program 0 :=
-  by
-  apply UInt256Proof.ValueForwarder32.checked Extracted.profile Extracted.program 0 1 true (fun left right => if left = right then 1 else 0)
-  · intro left right _; split <;> simp
-  · rfl
-  · exact fun m l r c => by simpa using ((UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile false Extracted.program 1 2 rfl
-    (fun m l r c => by simpa using (UInt256Proof.Equality.ReferenceVectorWrapper.checked Extracted.profile Extracted.program 2 3 rfl rfl rfl) m l r c))) m l r c
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
+
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method3 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+bind_entry valueEntry (memory : Memory) (this : Reference) (bytes : List (BitVec 8)) (sized : bytes.length = 32)
+    (formed : memory.WellFormed) :=
+  Extracted.method0 with [.reference (.address this), .scalar (.aggregate bytes)] from memory allocating formed
+    simplifying [sized]
+
+theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 3 := by
+  wide_vector_leaf
+
+theorem rewritten : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 2 := by
+  wide_forward leaf
+
+theorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  wide_forward rewritten
+
+/-- Renamed helpers meet the production contract on x64-v3: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (readOnlyScalar false valueEncoding (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds Extracted.program 0 := by
+  wide_value equals
+
+end EqualityFixture

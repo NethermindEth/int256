@@ -1,13 +1,18 @@
 import Extracted
-import UInt256.Methods.Bindings
-import Tests.Fixtures.Equality.Shared.ReductionVector
+import UInt256.Methods.Equality.WideEquality
 
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-/-- EquivalentReduction fixture for EqualsUInt256Ref on x64-v3, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ReadOnlyContract (fun values => .i32 (if values[0]?.getD 0 = values[1]?.getD 0 then 1 else 0)) Extracted.program 0 2 :=
-  by
-  change UInt256Model.Safety.ReadOnlyContract _ Extracted.program 0 2
-  apply (by simpa using UInt256Proof.Equality.ReferenceOperator.readOnly_contract (fun a b => decide (a = b)) Extracted.program 0)
-  intro memory left right call
-  simpa using ((EqualityFixture.LeafVectorWrapper.checked Extracted.profile Extracted.program 0 1 rfl rfl rfl)) memory left right call
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method1 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  wide_vector_leaf
+
+/-- The equivalent reduction meet the production contract on x64-v3: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds Extracted.program 0 := by
+  wide_forward leaf
+
+end EqualityFixture

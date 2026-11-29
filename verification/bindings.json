@@ -606,39 +606,35 @@
           {
             "method": "EqUInt256UInt256",
             "selector": "op_Equality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-            "module": "Equality.ReferenceOperator", "contractName": "ReadOnlyContract", "arity": " 2",
-            "meaning": "(fun values => .i32 (if values[0]?.getD 0 = values[1]?.getD 0 then 1 else 0))",
-            "before": "  apply (by simpa using UInt256Proof.Equality.ReferenceOperator.readOnly_contract (fun a b => decide (a = b)) Extracted.program 0)\n  intro memory left right call\n  simpa using UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile false Extracted.program 0 1 rfl\n    (fun m l r c => by simpa using ",
-            "indices": "1 2", "after": " m l r c) memory left right call"
+            "leaf": "2", "contract": "readOnlyPair (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
+            "top": "wide_forward equals", "documentation": "Equality of the initial UInt256 values, with finite return and caller memory unchanged."
           },
           {
             "method": "NeUInt256UInt256",
             "selector": "op_Inequality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-            "module": "Equality.ReferenceOperator", "contractName": "ReadOnlyContract", "arity": " 2",
-            "meaning": "(fun values => .i32 (if values[0]?.getD 0 ≠ values[1]?.getD 0 then 1 else 0))",
-            "before": "  simp only [ne_eq, ite_not]\n  apply (by simpa using UInt256Proof.Equality.ReferenceOperator.readOnly_contract (fun a b => decide (a ≠ b)) Extracted.program 0)\n  intro memory left right call\n  simpa using UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile true Extracted.program 0 1 rfl (by\n    intro m l r c\n    simpa using UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile false Extracted.program 1 2 rfl (by\n      intro m2 l2 r2 c2\n      simpa using ",
-            "indices": "2 3", "after": " m2 l2 r2 c2) m l r c) memory left right call"
+            "leaf": "3", "contract": "readOnlyPair (fun a b => .i32 (if a ≠ b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 2 := by\n  wide_forward leaf\n\ntheorem equality : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward equals\n",
+            "top": "wide_forward equality", "documentation": "Inequality of the initial UInt256 values, with finite return and caller memory unchanged."
           },
           {
             "method": "EqualsUInt256Ref",
             "selector": "Equals(Nethermind.Int256.UInt256&)",
-            "module": "Equality.ReferenceOperator", "contractName": "ReadOnlyContract", "arity": " 2",
-            "meaning": "(fun values => .i32 (if values[0]?.getD 0 = values[1]?.getD 0 then 1 else 0))",
-            "before": "  apply (by simpa using UInt256Proof.Equality.ReferenceOperator.readOnly_contract (fun a b => decide (a = b)) Extracted.program 0)\n  intro memory left right call\n  simpa using ",
-            "indices": "0 1", "after": " memory left right call"
+            "leaf": "1", "contract": "readOnlyPair (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "",
+            "top": "wide_forward leaf", "documentation": "Equality of the initial UInt256 values, with finite return and caller memory unchanged."
           },
           {
             "method": "EqualsUInt256Value",
             "selector": "Equals(Nethermind.Int256.UInt256)",
-            "module": "ValueForwarder32", "contractName": "ReadOnlyScalarContract", "arity": "",
-            "meaning": "UInt256Proof.ValueForwarder32.encode\n      (fun left right => .i32 (if left = right then 1 else 0))",
-            "before": "  apply UInt256Proof.ValueForwarder32.checked Extracted.profile Extracted.program 0 1 true\n    (fun left right => if left = right then 1 else 0)\n  · intro left right _; split <;> simp\n  · rfl\n  · exact ",
-            "indices": "1 2", "after": ""
+            "leaf": "2", "contract": "readOnlyScalar false valueEncoding (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyScalar_reprofile",
+            "chain": "\nbind_entry valueEntry (memory : Memory) (this : Reference) (bytes : List (BitVec 8)) (sized : bytes.length = 32)\n    (formed : memory.WellFormed) :=\n  Extracted.method0 with [.reference (.address this), .scalar (.aggregate bytes)] from memory allocating formed\n    simplifying [sized]\n\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
+            "top": "wide_value equals", "documentation": "Equality of the receiver with the by-value operand, with finite return and caller memory unchanged."
           }
         ],
         [
-          { "profile": "x64-sse42", "family": "sse", "wrapper": "Sse", "checks": "rfl rfl rfl rfl" },
-          { "profile": "x64-v3", "family": "vector", "wrapper": "Vector", "checks": "rfl rfl rfl" }
+          { "profile": "x64-sse42", "family": "sse", "wrapper": "Sse" },
+          { "profile": "x64-v3", "family": "vector", "wrapper": "Vector" }
         ]
       ],
       "gate": {
