@@ -381,10 +381,10 @@
       "template": "templates/NativeComparison.lean.in",
       "dimensions": [
         [
-          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "less": "true", "inclusive": "false" },
-          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "less": "true", "inclusive": "true" },
-          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "less": "false", "inclusive": "false" },
-          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "less": "false", "inclusive": "true" }
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "helper": "b.toNat < a.toNat", "mask": "below", "part": "1" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "helper": "b.toNat ≤ a.toNat", "mask": "below", "part": "2" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "helper": "a.toNat < b.toNat", "mask": "above", "part": "1" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "helper": "a.toNat ≤ b.toNat", "mask": "above", "part": "2" }
         ]
       ],
       "gate": {
