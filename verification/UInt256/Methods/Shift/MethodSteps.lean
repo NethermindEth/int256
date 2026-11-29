@@ -8,7 +8,6 @@ import UInt256.Safety.ShiftMethodContract
 namespace UInt256Model.Safety
 open CIL.Safety
 
-set_option hygiene false in
 /-- The scalar `SetLimbs` stores the four limbs in order through `Unsafe.Add`. -/
 macro "shift_store_scalar" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
@@ -17,21 +16,11 @@ macro "shift_store_scalar" : tactic => `(tactic| (
     obtain ⟨m2, -, w1, -, c2⟩ := c1.store_word ⟨this, 32⟩ (by simp) 8 (by simp) u1
     obtain ⟨m3, -, w2, -, c3⟩ := c2.store_word ⟨this, 32⟩ (by simp) 16 (by simp) u2
     obtain ⟨m4, -, w3, -, c4⟩ := c3.store_word ⟨this, 32⟩ (by simp) 24 (by simp) u3
-    have a1 : add m1 this 8 (BitVec.ofInt 64 (1#32 : BitVec 32).toInt) = .ok { this with offset := this.offset + 8 } := by
-      simpa [Reference.element] using add_element c1.wellFormed (c1.output_formed ⟨this, 32⟩ (by simp))
-        (index := 1) (by simpa [Reference.element] using c1.output_slice ⟨this, 32⟩ (by simp) 8 8 (by decide) (by simp))
-    have a2 : add m2 this 8 (BitVec.ofInt 64 (2#32 : BitVec 32).toInt) = .ok { this with offset := this.offset + 16 } := by
-      simpa [Reference.element] using add_element c2.wellFormed (c2.output_formed ⟨this, 32⟩ (by simp))
-        (index := 2) (by simpa [Reference.element] using c2.output_slice ⟨this, 32⟩ (by simp) 16 8 (by decide) (by simp))
-    have a3 : add m3 this 8 (BitVec.ofInt 64 (3#32 : BitVec 32).toInt) = .ok { this with offset := this.offset + 24 } := by
-      simpa [Reference.element] using add_element c3.wellFormed (c3.output_formed ⟨this, 32⟩ (by simp))
-        (index := 3) (by simpa [Reference.element] using c3.output_slice ⟨this, 32⟩ (by simp) 24 8 (by decide) (by simp))
     simp only at w0 w1 w2 w3
-    cil_contract_steps [w0, w1, w2, w3, a1, a2, a3]
+    cil_contract_steps [w0, w1, w2, w3]
     obtain ⟨framed, readback⟩ := four_limb_writes w0 w1 w2 w3 c4.wellFormed (by simpa using c4.writable ⟨this, 32⟩ (by simp))
     exact ⟨framed, (), rfl, readback⟩))
 
-set_option hygiene false in
 /-- The accelerated `SetLimbs` stores `Vector256.Create(u0, u1, u2, u3)` with one 32-byte write. -/
 macro "shift_store_vector" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
@@ -77,13 +66,6 @@ macro "shift_out_enter" : tactic => `(tactic| (
     have homes := frame.homes
     have formed := frame.wellFormed
     have snapshots := frame.snapshots
-    have e0 := enter.numeric0.writable
-    have e1 := enter.numeric1.writable
-    have e2 := enter.numeric2.writable
-    have e3 := enter.numeric3.writable
-    have e4 := enter.numeric4.writable
-    have e5 := enter.numeric5.writable
-    have e6 := enter.numeric6.writable
     have inputOld : input.allocation < memory.nextIdentity := valid.input_bound (input := ⟨input, 32⟩) (by simp)
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
     have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation,
@@ -195,7 +177,6 @@ def wordCountContract : MethodContract (BitVec 32) (BitVec 32) where
   footprint _ := []
   post count initial final value := final = initial ∧ value = count.sshiftRight 6
 
-set_option hygiene false in
 /-- The helper's body: `ldarg 0; ldc 6; shr; ret`. -/
 macro "shift_word_count" : tactic => `(tactic| (
     intro count memory formed
