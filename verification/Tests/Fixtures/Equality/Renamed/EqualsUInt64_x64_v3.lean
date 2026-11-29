@@ -4,10 +4,10 @@ import UInt256.Methods.Equality.PrimitiveSteps
 namespace EqualityFixture
 open CIL.Safety UInt256Model.Safety
 
-equality_vector_route "System.Boolean Nethermind.Int256.UInt256::RewrittenEquals(Nethermind.Int256.UInt256&,System.UInt64)"
+prim_eq_vector_route "System.Boolean Nethermind.Int256.UInt256::RewrittenEquals(Nethermind.Int256.UInt256&,System.UInt64)"
   "System.Boolean Nethermind.Int256.UInt256::RewrittenVector(Nethermind.Int256.UInt256&,System.UInt64)" CIL.Value.i64 64
-equality_forwarded "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt64)" CIL.Value.i64 core_holds
-equality_unsigned "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt64)" CIL.Value.i64 forward_holds
+prim_eq_forwarded "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt64)" CIL.Value.i64 core_holds
+prim_eq_unsigned "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt64)" CIL.Value.i64 forward_holds
 
 /-- Renamed fixture for EqualsUInt64 on x64-v3, stated with the production contract. -/
 theorem correct : (readOnlyScalar false CIL.Value.i64
