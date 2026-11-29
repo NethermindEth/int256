@@ -1,19 +1,24 @@
-import UInt256.Methods.Equality.PrimitiveProfileBindings
-@vectorImport@import Extracted
-import UInt256.Methods.Equality.PrimitiveOperator
-@signedImport@
+import Extracted
+import UInt256.Methods.Equality.PrimitiveSteps
+
+namespace UInt256Proof.Equality.@op@@pre@@prim@@width@@post@
+open CIL.Safety UInt256Model.Safety
+
+prim_eq_@family@_route "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt@width@)"
+  "@leaf@" CIL.Value.i@width@ @width@
+prim_eq_@sign@ "System.Boolean Nethermind.Int256.UInt256::Equals(System.@prim@@width@)" CIL.Value.i@width@ core_holds
+
 /-- Primitive equality operator with checked argument order, polarity and caller-memory preservation. -/
-theorem UInt256Proof.Equality.@op@@pre@@prim@@width@@post@.@family@_correctness :
-    UInt256Model.Safety.ScalarOperatorContract @first@ @negated@ CIL.Value.i@width@
-      (fun input word => @signedPredicate@decide (input = BitVec.ofNat 256 word.toNat)) Extracted.program 0 :=
-  UInt256Proof.Equality.PrimitiveOperator.checked CIL.Value.i@width@ _
-    Extracted.profile @first@ @negated@ Extracted.program 0 1 rfl (fun _ => rfl)
-    (@signedWrap@UInt256Proof.Equality.@helper@.checked@width@ Extracted.profile Extracted.program @helperArgs@)@signedClose@
+theorem @family@_correctness : (readOnlyScalar @first@ CIL.Value.i@width@
+      (fun input word => .i32 (if (@signedPredicate@decide (input = BitVec.ofNat 256 word.toNat)) != @negated@ then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 := by
+  prim_eq_forward equals_holds
 
-theorem UInt256Proof.Equality.@op@@pre@@prim@@width@@post@.@family@_family (profile : CIL.FeatureProfile)
+theorem @family@_family (profile : CIL.FeatureProfile)
     (vector : Extracted.profile.vector256Accelerated = profile.vector256Accelerated) :
-    UInt256Model.Safety.ScalarOperatorContract @first@ @negated@ CIL.Value.i@width@
-      (fun input word => @signedPredicate@decide (input = BitVec.ofNat 256 word.toNat)) (CIL.reprofile Extracted.program profile) 0 :=
-  UInt256Model.Safety.ScalarOperatorContract.reprofile UInt256Proof.Equality.ProfileBindings.uniform
-    (UInt256Proof.Equality.ProfileBindings.primitive_agreement profile vector) UInt256Proof.Equality.@op@@pre@@prim@@width@@post@.@family@_correctness
+    (readOnlyScalar @first@ CIL.Value.i@width@
+      (fun input word => .i32 (if (@signedPredicate@decide (input = BitVec.ofNat 256 word.toNat)) != @negated@ then 1 else 0))
+      (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  prim_eq_family @family@_correctness
 
+end UInt256Proof.Equality.@op@@pre@@prim@@width@@post@

@@ -17,6 +17,7 @@ import UInt256.Methods.Compare.PrimitiveLeafContract
 import UInt256.Methods.Compare.PrimitiveWrapper32
 import UInt256.Methods.Compare.PrimitiveWrapper64
 import UInt256.Methods.Equality.Contract
+import UInt256.Methods.Equality.PrimitiveSteps
 import UInt256.Methods.Equality.UnsignedPrimitive
 import UInt256.Methods.Multiply.ProductValue
 import UInt256.Methods.Multiply.ScalarValue

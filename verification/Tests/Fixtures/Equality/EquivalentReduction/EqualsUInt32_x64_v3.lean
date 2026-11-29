@@ -1,9 +1,17 @@
 import Extracted
-import UInt256.Methods.Bindings
-import Tests.Fixtures.Equality.Shared.ReductionVectorPrimitive
+import UInt256.Methods.Equality.PrimitiveSteps
 
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety
+
+prim_eq_vector_route "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt32)"
+  "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt32)" CIL.Value.i32 32
+prim_eq_unsigned "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt32)" CIL.Value.i32 core_holds
 
 /-- EquivalentReduction fixture for EqualsUInt32 on x64-v3, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ScalarOperatorContract false false CIL.Value.i32 (fun input word => decide (input = BitVec.ofNat 256 word.toNat)) Extracted.program 0 :=
-  (EqualityFixture.LeafPrimitiveWrapper.checked32 Extracted.profile Extracted.program 0 1 rfl rfl rfl)
+theorem correct : (readOnlyScalar false CIL.Value.i32
+      (fun input word => .i32 (if (decide (input = BitVec.ofNat 256 word.toNat)) != false then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 :=
+  equals_holds
+
+end EqualityFixture
