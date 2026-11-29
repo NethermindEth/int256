@@ -16,7 +16,6 @@ theorem prim_eq_inputValue_bytes (memory : Memory) (reference : Reference) :
 theorem prim_eq_narrow (x : BitVec 256) : x.toNat % 256 ^ 32 = x.toNat :=
   Nat.mod_eq_of_lt (Nat.lt_of_lt_of_eq x.isLt (by decide))
 
-set_option hygiene false in
 /-- `EqualsScalar` ors the four limb xors; zero exactly when the operands are equal. -/
 macro "prim_eq_scalar_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
@@ -92,7 +91,6 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   rw [inputValue_below kept (valid.input_bound (input := ⟨this, 32⟩) (by simp)), homeValue]
   simp only [bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
-set_option hygiene false in
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
@@ -127,18 +125,16 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   rw [inputValue_below enter.entryMemory.kept (valid.input_bound (input := ⟨this, 32⟩) (by simp))]
   simp only [BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 
-set_option hygiene false in
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
 macro "prim_eq_forward" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  cil_contract_steps [$holds]
-  have post : output = _ := call.post
+  cil_contract_steps [$holds] with middle value called
+  have post : value = _ := called.post
   subst post
   cil_contract_steps []
-  exact ⟨call.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
+  exact ⟨called.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
 
-set_option hygiene false in
 /-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/
 macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
@@ -149,11 +145,11 @@ macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
     cil_contract_steps []
     exact ⟨Confined.refl _ _, _, rfl, by show _ = _; simp [negative]⟩
   · simp only [negative, ↓reduceIte]
-    cil_contract_steps [$holds]
-    have post : output = _ := call.post
+    cil_contract_steps [$holds] with middle value called
+    have post : value = _ := called.post
     subst post
     cil_contract_steps []
-    exact ⟨call.framed, _, rfl, by show _ = _; simp [negative]⟩))
+    exact ⟨called.framed, _, rfl, by show _ = _; simp [negative]⟩))
 
 set_option hygiene false in
 /-- The certificate carries to every profile that answers the vector-acceleration test as the extraction does. -/

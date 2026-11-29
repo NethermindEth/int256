@@ -1,11 +1,11 @@
 import UInt256.Safety.WideComparison
 
-/-! Stepping tactics shared by the vector UInt256 equality proofs; hygiene is off so they see each
-    extraction's names, and a proof binds `leafEntry` (SSE leaf) and `valueEntry` (by-value entry). -/
+/-! Stepping tactics shared by the UInt256 equality and comparison proofs; the SSE leaf and by-value macros keep
+    hygiene off to see a proof's `leafEntry` and `valueEntry` bindings. -/
 
 namespace UInt256Proof.WideEquality
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-set_option hygiene false in
 /-- A wrapper returning its callee's flag, or the flag's negation, keeps the callee's guarantees. -/
 macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call
@@ -24,7 +24,6 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
-set_option hygiene false in
 /-- One 256-bit compare of the two loaded vectors decides equality; no memory is written. -/
 macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
@@ -50,20 +49,7 @@ macro "wide_sse_leaf" : tactic => `(tactic| (
     enter.setup
   have leftRead := evalid.input_snapshot ⟨input.left, 32⟩ (by simp)
   have rightRead := evalid.input_snapshot ⟨input.right, 32⟩ (by simp)
-  have l0 : read entered input.left 16 1 = .ok (((⟨input.left, 32⟩ : ArgumentView).bytes entered).take 16) := by
-    simpa using read_slice_bytes enter.wellFormed leftRead 0 16 (by decide) (by simp)
-  have r0 : read entered input.right 16 1 = .ok (((⟨input.right, 32⟩ : ArgumentView).bytes entered).take 16) := by
-    simpa using read_slice_bytes enter.wellFormed rightRead 0 16 (by decide) (by simp)
-  have l1 := read_slice_bytes enter.wellFormed leftRead 16 16 (by decide) (by simp)
-  have r1 := read_slice_bytes enter.wellFormed rightRead 16 16 (by decide) (by simp)
-  simp only at l1 r1
-  obtain ⟨_, leftReady⟩ := access_requirements (read_access leftRead)
-  obtain ⟨_, rightReady⟩ := access_requirements (read_access rightRead)
-  have la := leftReady.add_slice enter.wellFormed 16 1 16 (by decide) (by simp)
-  have ra := rightReady.add_slice enter.wellFormed 16 1 16 (by decide) (by simp)
-  simp only at la ra
-  cil_contract_steps [leafEntry.frame, la, ra, loadValue_of_read (by decide) l0, loadValue_of_read (by decide) l1,
-    loadValue_of_read (by decide) r0, loadValue_of_read (by decide) r1]
+  cil_contract_steps [leafEntry.frame, leftRead, rightRead]
   refine ⟨Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _), _, rfl, ?_⟩
   have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
   show _ = _
@@ -77,25 +63,18 @@ set_option hygiene false in
 /-- The by-value operand is copied to a parameter home and compared by reference; the home is retired on return. -/
 macro "wide_value " callee:term : tactic => `(tactic| (
   intro ⟨this, v⟩ memory ⟨valid, world⟩
-  obtain ⟨copy, entered, enter⟩ :=
-    valueEntry.checked memory this (numberBytes v.toNat 32) (numberBytes_length _ _) valid.wellFormed
+  obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory this v valid.wellFormed
   have loaded : read entered copy 32 1 = .ok (numberBytes v.toNat 32) := by
-    have home := enter.numeric0.loaded
-    simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at home
-    exact home
-  have kept : CallingConditions Extracted.program entered [this] [] :=
-    ⟨valid.after_enterFrame enter.setup,
-      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
-  have pairCall : CallingConditions Extracted.program entered [this, copy] [] := by
-    simpa using kept.with_readable_input loaded
+    have home := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at home; exact home
   have ft : form memory this = .ok this := valid.input_formed (wordView this) (by simp)
-  have et : form entered this = .ok this := pairCall.input_formed (by simp)
-  have ec : form entered copy = .ok copy := pairCall.input_formed (by simp)
   apply WP.enter (by rfl)
     (by simp [checkedValue, numericValue, formValue, checkedAt, Except.mapError, ft, Bind.bind, Except.bind,
-      Pure.pure, Except.pure])
+      Pure.pure, Except.pure, valueEncoding])
     enter.setup
-  cil_contract_steps [valueEntry.frame, $callee:term, pairCall, et, ec] with middle value called
+  cil_contract_steps [valueEntry.frame, $callee:term, read_reference_valid _ _ _ _ _ loaded] with middle value called
+  case precondition =>
+    exact CallingConditions.with_readable_input (inputs := [this])
+      ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩ loaded
   have post := called.post
   simp only [readOnlyPair] at post
   subst post

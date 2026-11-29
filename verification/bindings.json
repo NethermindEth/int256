@@ -582,7 +582,7 @@
             "method": "EqualsUInt256Value",
             "selector": "Equals(Nethermind.Int256.UInt256)",
             "leaf": "2", "contract": "readOnlyScalar false valueEncoding (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyScalar_reprofile",
-            "chain": "\nbind_entry valueEntry (memory : Memory) (this : Reference) (bytes : List (BitVec 8)) (sized : bytes.length = 32)\n    (formed : memory.WellFormed) :=\n  Extracted.method0 with [.reference (.address this), .scalar (.aggregate bytes)] from memory allocating formed\n    simplifying [sized]\n\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
+            "chain": "\nbind_entry valueEntry (memory : Memory) (this : Reference) (v : BitVec 256) (formed : memory.WellFormed) :=\n  Extracted.method0 with [.reference (.address this), .scalar (valueEncoding v)] from memory allocating formed\n\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
             "top": "wide_value equals", "documentation": "Equality of the receiver with the by-value operand, with finite return and caller memory unchanged."
           }
         ],

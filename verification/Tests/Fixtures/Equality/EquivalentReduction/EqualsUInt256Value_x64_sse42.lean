@@ -7,10 +7,8 @@ open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
   Extracted.method2 with [.reference (.address left), .reference (.address right)] from memory allocating formed
 
-bind_entry valueEntry (memory : Memory) (this : Reference) (bytes : List (BitVec 8)) (sized : bytes.length = 32)
-    (formed : memory.WellFormed) :=
-  Extracted.method0 with [.reference (.address this), .scalar (.aggregate bytes)] from memory allocating formed
-    simplifying [sized]
+bind_entry valueEntry (memory : Memory) (this : Reference) (v : BitVec 256) (formed : memory.WellFormed) :=
+  Extracted.method0 with [.reference (.address this), .scalar (valueEncoding v)] from memory allocating formed
 
 theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
     Extracted.program 2 := by
