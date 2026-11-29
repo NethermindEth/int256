@@ -1,0 +1,27 @@
+import Extracted
+import UInt256.Methods.Subtract.VectorMethodSteps
+
+namespace UInt256Proof.Subtract
+open CIL.Safety UInt256Model.Safety UInt256Proof.SubtractVector
+
+bind_callee implIndex implBody := call 3 from Extracted.method0
+bind_callee lookupIndex lookupBody := call 0 from implBody
+bind_call lookupSite := lookupIndex from implBody
+
+theorem lookup_holds : (lookupContract cascadeTable Extracted.program).Holds Extracted.program lookupIndex := by
+  subtract_lookup
+
+bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) := implBody
+  with [.reference (.address left), .reference (.address right), .reference (.address output)] from memory
+  allocating wellFormed
+
+set_option maxHeartbeats 1000000 in
+theorem impl_holds : (reportingBinary (· - ·) (fun l r => decide (l.toNat < r.toNat)) Extracted.program).Holds
+    Extracted.program implIndex := by
+  subtract_impl [@guarded@] [@incoming@] [@borrow@]
+
+/-- @extension@ @method@: @documentation@ -/
+theorem @flag@profile_correctness : @statement@ := by
+  @entry@
+
+end UInt256Proof.Subtract

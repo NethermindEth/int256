@@ -449,18 +449,6 @@
             "signature": "\n    UInt256Model.Safety.ReportingBinaryContract (· + ·)\n      (fun left right => decide (2^256 ≤ left.toNat + right.toNat)) Extracted.program 0 :=",
             "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept.",
             "checks": " rfl rfl rfl rfl\n    ⟨rfl, rfl, rfl, rfl⟩"
-          },
-          {
-            "name": "Subtract", "method": "Subtract", "flag": "", "contract": "subtract_contract",
-            "signature": " UInt256Model.Safety.WrappingBinaryContract (· - ·) Extracted.program 0 :=",
-            "documentation": "wrapping difference of the initial operands, checked return, writable output, caller bytes kept.",
-            "checks": " true rfl rfl rfl\n    ⟨rfl, rfl, rfl, rfl, rfl⟩"
-          },
-          {
-            "name": "Subtract", "method": "SubtractUnderflow", "flag": "underflow_", "contract": "subtract_underflow_contract",
-            "signature": "\n    UInt256Model.Safety.ReportingBinaryContract (· - ·) (fun left right => decide (left.toNat < right.toNat))\n      Extracted.program 0 :=",
-            "documentation": "exact initial-operand borrow, wrapping difference, writable output, caller bytes kept.",
-            "checks": " true rfl rfl rfl\n    ⟨rfl, rfl, rfl, rfl, rfl⟩"
           }
         ],
         [
@@ -474,6 +462,40 @@
         "profiles": ["@profile@"],
         "proof": "@method@Profile_@file@.lean",
         "theorem": "UInt256Proof.@name@.@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/SubtractVector.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Subtract", "flag": "", "entry": "subtract_discard",
+            "statement": "(wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping difference of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "method": "SubtractUnderflow", "flag": "underflow_", "entry": "subtract_report",
+            "statement": "(reportingBinary (· - ·) (fun left right => decide (left.toNat < right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand borrow, wrapping difference, writable output, caller bytes kept."
+          }
+        ],
+        [
+          {
+            "profile": "x64-v3", "file": "x64_v3", "extension": "AVX2", "guarded": "permute_incoming",
+            "incoming": "permute_incoming", "borrow": ""
+          },
+          {
+            "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "guarded": "ternary_borrow, align_incoming",
+            "incoming": "ternary_borrow, align_incoming'", "borrow": "ternary_borrow"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.Subtract.@flag@profile_correctness"
       }
     },
     {
