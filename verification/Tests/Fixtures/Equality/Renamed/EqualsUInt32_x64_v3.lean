@@ -1,15 +1,18 @@
 import Extracted
-import UInt256.Methods.Bindings
-import UInt256.Methods.Equality.ReferenceOperator
-import UInt256.Methods.Equality.ReferenceScalar
-import UInt256.Methods.Equality.ReferenceVectorWrapper
-import UInt256.Methods.Equality.ReferenceSseWrapper
-import UInt256.Methods.Equality.SignedPrimitive
-import UInt256.Methods.Equality.VectorPrimitiveWrapper
-import UInt256.Methods.Equality.ValueScalar
+import UInt256.Methods.Equality.PrimitiveSteps
+
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety
+
+equality_vector_route "System.Boolean Nethermind.Int256.UInt256::RewrittenEquals(Nethermind.Int256.UInt256&,System.UInt32)"
+  "System.Boolean Nethermind.Int256.UInt256::RewrittenVector(Nethermind.Int256.UInt256&,System.UInt32)" CIL.Value.i32 32
+equality_forwarded "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt32)" CIL.Value.i32 core_holds
+equality_unsigned "System.Boolean Nethermind.Int256.UInt256::Equals(System.UInt32)" CIL.Value.i32 forward_holds
 
 /-- Renamed fixture for EqualsUInt32 on x64-v3, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ScalarOperatorContract false false CIL.Value.i32 (fun input word => decide (input = BitVec.ofNat 256 word.toNat)) Extracted.program 0 :=
-  (UInt256Proof.Equality.PrimitiveOperator.checked CIL.Value.i32 _ Extracted.profile false false Extracted.program 0 1 rfl (fun _ => rfl)
-    (UInt256Proof.Equality.VectorPrimitiveWrapper.checked32 Extracted.profile Extracted.program 1 2 rfl rfl rfl))
+theorem correct : (readOnlyScalar false CIL.Value.i32
+      (fun input word => .i32 (if (decide (input = BitVec.ofNat 256 word.toNat)) != false then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 :=
+  equals_holds
+
+end EqualityFixture
