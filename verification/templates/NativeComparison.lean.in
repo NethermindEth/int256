@@ -1,5 +1,5 @@
 import Extracted
-import UInt256.Safety.WideComparison
+import UInt256.Methods.Equality.WideEquality
 import UInt256.Methods.Compare.NativeOrder
 
 namespace UInt256Proof.Compare.@name@UInt256UInt256
@@ -38,16 +38,7 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
 /-- Unsigned ordering of the initial UInt256 values, with finite return and caller memory unchanged. -/
 theorem avx512_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat @operation@ b.toNat then 1 else 0))
     Extracted.program).Holds Extracted.program 0 := by
-  intro input memory call
-  have swapped := CallingConditions.swap call
-  obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [method1_correctness, swapped]
-  have post := call.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
-  exact ⟨call.framed, _, rfl, by simp only [readOnlyPair]⟩
+  wide_forward method1_correctness
 
 /-- The certificate carries to every valid profile that agrees on AVX-512 and so on the AVX chain the program reads. -/
 theorem avx512_family (profile : CIL.FeatureProfile) (valid : profile.Valid)

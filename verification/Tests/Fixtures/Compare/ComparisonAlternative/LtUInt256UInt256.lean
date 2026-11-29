@@ -1,6 +1,6 @@
 import Extracted
 import CIL.Safety.LoopScaffold
-import UInt256.Safety.ScalarResultContract
+import UInt256.Methods.Equality.WideEquality
 
 namespace CompareFixture
 open CIL.Safety UInt256Model.Safety
@@ -38,16 +38,7 @@ theorem method3_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toN
 
 theorem method2_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
     Extracted.program 2 := by
-  intro input memory call
-  have swapped := CallingConditions.swap call
-  obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [method3_correctness, swapped]
-  have post := call.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
-  exact ⟨call.framed, _, rfl, by simp only [extend_flag, readOnlyPair]⟩
+  wide_forward method3_correctness
 
 bind_entry helperEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
   Extracted.method1 with [.reference (.address left), .reference (.address right)] from memory allocating formed
@@ -91,15 +82,6 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if b.toNat < a.toN
 /-- The production contract holds for the alternative ladder: unsigned less-than, finite return, caller memory unchanged. -/
 theorem correct : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
     Extracted.program 0 := by
-  intro input memory call
-  have swapped := CallingConditions.swap call
-  obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [method1_correctness, swapped]
-  have post := call.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
-  exact ⟨call.framed, _, rfl, by simp only [extend_flag, readOnlyPair]⟩
+  wide_forward method1_correctness
 
 end CompareFixture

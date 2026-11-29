@@ -1,6 +1,5 @@
 import Extracted
 import UInt256.Safety.ScalarResultContract
-import CIL.Safety.AggregateHomeValues
 
 namespace UInt256Proof.Compare.LeUInt64UInt256
 open CIL.Safety UInt256Model.Safety
@@ -37,34 +36,29 @@ theorem leaf_correctness : (readOnlyScalar false CIL.Value.i64
 
 
 /-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
+bind_entry valueEntry (memory : Memory) (w : BitVec 64) (v : BitVec 256) (formed : memory.WellFormed) :=
+  Extracted.method0 with [.scalar (.i64 w), .scalar (valueEncoding v)] from memory allocating formed
+
 theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
     Extracted.program).Holds Extracted.program 0 := by
   intro ⟨w, v⟩ memory ⟨valid, world⟩
-  obtain ⟨copy, entered, made, loaded, writable, before, fresh⟩ :=
-    make_parameter_home_aggregate memory memory.nextIdentity 1
-      [.scalar (.i64 w), .scalar (.aggregate (numberBytes v.toNat 32))] (32 : Fin (2 ^ 64))
-      (numberBytes v.toNat 32) (by simp [numberBytes_length]; rfl) valid.wellFormed rfl
-  have setup : enterFrame Extracted.method0
-      [.scalar (.i64 w), .scalar (.aggregate (numberBytes v.toNat 32))] memory =
-      .ok ({ activation := memory.nextIdentity, locals := [.bytes (.aggregate 32) copy], owned := [copy.allocation] }, entered) := by
-    simp [enterFrame, makeSelectedLocals, makeLocals, makeParameterHomes, Extracted.method0, made,
-      checkedAt, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
-  have kept : CallingConditions Extracted.program entered [] [] :=
-    ⟨valid.after_enterFrame setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world setup⟩
-  have copyCall : CallingConditions Extracted.program entered [copy] [] := by
-    simpa using kept.with_readable_input loaded
-  have copyValue : inputValue entered copy = v := inputValue_of_encoded_read loaded
-  have cf : form entered copy = .ok copy := copyCall.input_formed (by simp)
-  apply WP.enter (by rfl) (by simp [checkedValue, numericValue, Bind.bind, Except.bind, Pure.pure, Except.pure]) setup
-  cil_contract_steps [leaf_correctness, copyCall, cf] with middle value called
+  obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory w v valid.wellFormed
+  have loaded : read entered copy 32 1 = .ok (numberBytes v.toNat 32) := by
+    have home := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at home; exact home
+  apply WP.enter (by rfl)
+    (by simp [checkedValue, numericValue, valueEncoding, Bind.bind, Except.bind, Pure.pure, Except.pure]) enter.setup
+  cil_contract_steps [valueEntry.frame, leaf_correctness, read_reference_valid _ _ _ _ _ loaded] with middle value called
+  case precondition =>
+    exact CallingConditions.with_readable_input (inputs := [])
+      ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩ loaded
   have post := called.post
   simp only [readOnlyScalar] at post
   subst post
   cil_contract_steps []
-  refine ⟨Confined.frame_round_trip setup
-    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ setup).1.1) called.framed.grows, _, rfl, ?_⟩
+  refine ⟨Confined.frame_round_trip enter.setup
+    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _
-  rw [copyValue]
+  rw [inputValue_of_encoded_read loaded]
   have := v.isLt; have := w.isLt
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
