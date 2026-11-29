@@ -32,13 +32,10 @@ This is deliberate regression-test reduction, not a claim that one fixture certi
 all omitted extracted programs. Changed receiver, polarity, conversion and snapshot handling
 cannot be justified merely by a helper result.
 
-`UInt256.Methods.Equality.WrapperObservation.forward` transports a concrete child invocation
-through an exactly matched two-argument wrapper, including reversed arguments and optional
-Boolean negation. It checks argument validity and unspecified-value restrictions, and composes
-checked execution without unfolding the child. The polarity refutations use it with the actual
-mutated wrapper body (no negation), then contradict the production contract. Helper observations
-remain checked against the compiled extraction, and each selected production-proof rejection
-still exercises the verifier end to end.
+The polarity, receiver, lane, reduction, snapshot and signed-embedding refutations use the
+`equality-contract-refutation` template: each proves `readOnlyPair_refuted` or `readOnlyScalar_refuted`
+from a concrete run of the mutated fixture, and each selected production-proof rejection still
+exercises the verifier end to end.
 
 | Profile | Representative cases / requests |
 | --- | ---: |
