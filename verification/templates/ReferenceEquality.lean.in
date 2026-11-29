@@ -1,15 +1,33 @@
-import UInt256.Methods.Equality.ReferenceProfileBindings
 import Extracted
-import UInt256.Methods.Equality.Reference@wrapper@Wrapper
-import UInt256.Methods.@module@
+import UInt256.Methods.Equality.WideEquality
 
- theorem UInt256Proof.Equality.@method@.@family@_correctness :
-    UInt256Model.Safety.@contractName@ @meaning@ Extracted.program 0@arity@ := by
-@before@UInt256Proof.Equality.Reference@wrapper@Wrapper.checked Extracted.profile Extracted.program @indices@ @checks@@after@
+namespace UInt256Proof.Equality.@method@
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-theorem UInt256Proof.Equality.@method@.@family@_family (profile : CIL.FeatureProfile)
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method@leaf@ with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program @leaf@ := by
+  wide_@family@_leaf
+@chain@
+/-- @documentation@ -/
+theorem @family@_correctness : (@contract@ Extracted.program).Holds Extracted.program 0 := by
+  @top@
+
+/-- The certificate carries to every profile that answers the program's feature reads as the extraction does. -/
+theorem @family@_family (profile : CIL.FeatureProfile)
     (vector : Extracted.profile.vector256Accelerated = profile.vector256Accelerated)
     (sse : Extracted.profile.vector256Accelerated = false → Extracted.profile.sse41 = profile.sse41) :
-    UInt256Model.Safety.@contractName@ @meaning@ (CIL.reprofile Extracted.program profile) 0@arity@ :=
-  UInt256Model.Safety.@contractName@.reprofile UInt256Proof.Equality.ProfileBindings.uniform
-    (UInt256Proof.Equality.ProfileBindings.reference_agreement profile vector sse) UInt256Proof.Equality.@method@.@family@_correctness
+    (@contract@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : ∀ feature ∈ Extracted.program.profileReads,
+      feature ∈ [CIL.Feature.vector256Accelerated, .sse41] := by decide +kernel
+  refine @reprofile@ Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) @family@_correctness
+  rcases List.mem_cons.mp (reads feature listed) with rfl | read
+  · simpa [CIL.FeatureProfile.evaluate] using vector
+  rcases List.mem_cons.mp read with rfl | read
+  · first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+  · simp at read
+
+end UInt256Proof.Equality.@method@

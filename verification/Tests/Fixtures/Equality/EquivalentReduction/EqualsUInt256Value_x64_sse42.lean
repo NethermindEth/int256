@@ -1,13 +1,27 @@
 import Extracted
-import UInt256.Methods.Bindings
-import Tests.Fixtures.Equality.Shared.ReductionSse
+import UInt256.Methods.Equality.WideEquality
 
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-/-- EquivalentReduction fixture for EqualsUInt256Value on x64-sse42, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ReadOnlyScalarContract UInt256Proof.ValueForwarder32.encode (fun left right => .i32 (if left = right then 1 else 0)) Extracted.program 0 :=
-  by
-  apply UInt256Proof.ValueForwarder32.checked Extracted.profile Extracted.program 0 1 true (fun left right => if left = right then 1 else 0)
-  · intro left right _; split <;> simp
-  · rfl
-  · exact fun m l r c => by simpa using ((EqualityFixture.LeafSseWrapper.checked Extracted.profile Extracted.program 1 2 rfl rfl rfl rfl)) m l r c
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method2 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+bind_entry valueEntry (memory : Memory) (this : Reference) (bytes : List (BitVec 8)) (sized : bytes.length = 32)
+    (formed : memory.WellFormed) :=
+  Extracted.method0 with [.reference (.address this), .scalar (.aggregate bytes)] from memory allocating formed
+    simplifying [sized]
+
+theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 2 := by
+  wide_sse_leaf
+
+theorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  wide_forward leaf
+
+/-- The equivalent reduction meet the production contract on x64-sse42: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (readOnlyScalar false valueEncoding (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds Extracted.program 0 := by
+  wide_value equals
+
+end EqualityFixture

@@ -1,16 +1,26 @@
 import Extracted
-import UInt256.Methods.Bindings
-import Tests.Fixtures.Equality.Shared.ReductionSse
+import UInt256.Methods.Equality.WideEquality
 
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-/-- EquivalentReduction fixture for NeUInt256UInt256 on x64-sse42, stated with the production contract. -/
-theorem EqualityFixture.correct :
-    UInt256Model.Safety.ReadOnlyContract (fun values => .i32 (if values[0]?.getD 0 ≠ values[1]?.getD 0 then 1 else 0)) Extracted.program 0 2 :=
-  by
-  change UInt256Model.Safety.ReadOnlyContract _ Extracted.program 0 2
-  simp only [ne_eq, ite_not]
-  apply (by simpa using UInt256Proof.Equality.ReferenceOperator.readOnly_contract (fun a b => decide (a ≠ b)) Extracted.program 0)
-  intro memory left right call
-  simpa using UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile true Extracted.program 0 1 rfl
-    (fun m l r c => by simpa using ((UInt256Proof.Equality.ReferenceOperator.checked (fun a b => decide (a = b)) Extracted.profile false Extracted.program 1 2 rfl
-    (fun m l r c => by simpa using ((EqualityFixture.LeafSseWrapper.checked Extracted.profile Extracted.program 2 3 rfl rfl rfl rfl)) m l r c))) m l r c) memory left right call
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method3 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+theorem leaf : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 3 := by
+  wide_sse_leaf
+
+theorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 2 := by
+  wide_forward leaf
+
+theorem equality : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  wide_forward equals
+
+/-- The equivalent reduction meet the production contract on x64-sse42: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (readOnlyPair (fun a b => .i32 (if a ≠ b then 1 else 0)) Extracted.program).Holds Extracted.program 0 := by
+  wide_forward equality
+
+end EqualityFixture
