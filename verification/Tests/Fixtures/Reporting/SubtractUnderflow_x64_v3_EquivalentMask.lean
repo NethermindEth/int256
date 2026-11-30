@@ -1,13 +1,28 @@
 import Extracted
-import UInt256.Methods.Subtract.Vector256Blended
+import UInt256.Methods.Subtract.VectorMethodSteps
 
 namespace UInt256Proof.Fixture.Reporting.SubtractUnderflow_x64_v3_EquivalentMask
+open CIL.Safety UInt256Model.Safety UInt256Proof.SubtractVector
+
+bind_callee implIndex implBody := call 3 from Extracted.method0
+bind_callee lookupIndex lookupBody := call 0 from implBody
+bind_call lookupSite := lookupIndex from implBody
+
+theorem lookup_holds : (lookupContract cascadeTable Extracted.program).Holds Extracted.program lookupIndex := by
+  subtract_lookup
+
+bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) := implBody
+  with [.reference (.address left), .reference (.address right), .reference (.address output)] from memory
+  allocating wellFormed
+
+set_option maxHeartbeats 1000000 in
+theorem impl_holds : (reportingBinary (· - ·) (fun l r => decide (l.toNat < r.toNat)) Extracted.program).Holds
+    Extracted.program implIndex := by
+  subtract_impl [blend_incoming] [blend_incoming'] []
 
 /-- The incoming borrows come from a zero blend instead of an and-mask; the body is five instructions shorter. -/
-theorem correctness :
-    UInt256Model.Safety.ReportingBinaryContract (fun left right => left - right)
-      (fun left right => decide (left.toNat < right.toNat)) Extracted.program 0 :=
-  UInt256Proof.Subtract.Vector256.Blended.subtract_underflow_contract Extracted.program Extracted.profile true
-    rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem correctness : (reportingBinary (· - ·) (fun left right => decide (left.toNat < right.toNat))
+    Extracted.program).Holds Extracted.program 0 := by
+  subtract_report
 
 end UInt256Proof.Fixture.Reporting.SubtractUnderflow_x64_v3_EquivalentMask
