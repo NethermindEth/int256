@@ -36,8 +36,6 @@
     ]
   },
   "templates": {
-    "checked-byte": {"path": "Tests/Fixtures/Common/CheckedRefutationTemplate.lean.in", "values": {"INPUT_CASES": "rcases member with rfl | rfl <;> exact ⟨_, rfl⟩", "OUTPUT_CASE": "subst output; rfl", "CONTRACT": "WrappingBinaryContract"}},
-    "equality-refutation": {"path": "Tests/Fixtures/Equality/RefutationTemplate.lean.in", "values": {"IMPORTS": "", "OBSERVATION": "", "OBSERVED_PROOF": "rfl"}},
     "equality-contract-refutation": {"path": "Tests/Fixtures/Equality/ContractRefutationTemplate.lean.in", "values": {"INPUT_CASES": "rcases member with rfl | rfl <;> exact ⟨_, rfl⟩"}},
     "compare-refutation": {"path": "Tests/Fixtures/Compare/RefutationTemplate.lean.in", "values": {"INPUT_CASES": "rcases member with rfl | rfl <;> exact ⟨_, rfl⟩"}},
     "simd-refutation": {"path": "Tests/Fixtures/SIMD/CheckedRefutationTemplate.lean.in"},

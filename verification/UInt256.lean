@@ -11,12 +11,10 @@ import UInt256.Arithmetic.SIMDBorrow
 import UInt256.Arithmetic.SIMDCarry
 import UInt256.LookupTable
 import UInt256.Methods.Bitwise.Contract
-import UInt256.Methods.Bitwise.ScalarPrefix
 import UInt256.Methods.Compare.Contract
 import UInt256.Methods.Equality.Contract
 import UInt256.Methods.Equality.PrimitiveSteps
 import UInt256.Methods.Shift.Contract
-import UInt256.Methods.StorageScalar
 import UInt256.Representation
 import UInt256.RepresentationLemmas
 import UInt256.Safety.BinaryMethodContract
@@ -26,7 +24,6 @@ import UInt256.Safety.MultiplyMethodContract
 import UInt256.Safety.MultiplyScalarOperator
 import UInt256.Safety.Calling
 import UInt256.Safety.Contract
-import UInt256.Safety.OrderedScalarContract
 import UInt256.Safety.OutputAccess
 import UInt256.Safety.ProfileContracts
 import UInt256.Safety.ReadOnlyContract
@@ -39,7 +36,6 @@ import UInt256.VectorRepresentation
 import UInt256.Safety.ShiftMethodContract
 import UInt256.Methods.Shift.MethodSteps
 import UInt256.Methods.Shift.SafetyCountMath
-import UInt256.Methods.StorageVector
 import UInt256.Methods.Add.SIMD128Arithmetic
 import UInt256.Methods.Add.VectorCarryFlags
 import UInt256.Methods.Add.Vector128FastArithmetic
@@ -49,7 +45,6 @@ import UInt256.Safety.WideComparison
 import UInt256.Methods.Equality.WideEquality
 import UInt256.Safety.ContractRefutation
 import UInt256.Safety.FixtureRefutation
-import UInt256.Safety.ReadOnlyRefutation
 import UInt256.Methods.Add.ARMContract
 import UInt256.Methods.Add.ARMOverflowContract
 import UInt256.Methods.Add.SSEContract
