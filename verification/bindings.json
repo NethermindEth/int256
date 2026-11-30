@@ -439,21 +439,19 @@
       "dimensions": [
         [
           {
-            "name": "Add", "method": "Add", "flag": "", "contract": "add_contract",
-            "signature": " UInt256Model.Safety.WrappingBinaryContract (· + ·) Extracted.program 0 :=",
-            "documentation": "wrapping sum of the initial operands, checked return, writable output, caller bytes kept.",
-            "checks": " rfl rfl rfl rfl\n    ⟨rfl, rfl, rfl, rfl⟩"
+            "name": "Add", "method": "Add", "flag": "", "entry": "add_wrapping",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping sum of the initial operands, writable output, caller bytes kept."
           },
           {
-            "name": "Add", "method": "AddOverflow", "flag": "overflow_", "contract": "add_overflow_contract",
-            "signature": "\n    UInt256Model.Safety.ReportingBinaryContract (· + ·)\n      (fun left right => decide (2^256 ≤ left.toNat + right.toNat)) Extracted.program 0 :=",
-            "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept.",
-            "checks": " rfl rfl rfl rfl\n    ⟨rfl, rfl, rfl, rfl⟩"
+            "name": "Add", "method": "AddOverflow", "flag": "overflow_", "entry": "add_reporting",
+            "statement": "(reportingBinary (· + ·) (fun left right => decide (2^256 ≤ left.toNat + right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept."
           }
         ],
         [
-          { "profile": "x64-v3", "file": "x64_v3", "wide": "false" },
-          { "profile": "x64-v4", "file": "x64_v4", "wide": "true" }
+          { "profile": "x64-v3", "file": "x64_v3", "extension": "AVX2", "carry": "generatedCarry, incomingCarry" },
+          { "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "carry": "ternary_carry_lanes, align_carry'" }
         ]
       ],
       "gate": {

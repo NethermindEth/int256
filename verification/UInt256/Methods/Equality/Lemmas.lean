@@ -1,4 +1,5 @@
-import UInt256.VectorRepresentation
+import UInt256.RepresentationLemmas
+import CIL.SIMD.PackedLanes
 
 open CIL UInt256Model
 namespace UInt256Proof.Equality
@@ -11,7 +12,7 @@ theorem value_toNat (a : Limbs) : (value a).toNat =
 theorem value_pack (a : Limbs) :
     value a = CIL.Vector.pack256 (a 0) (a 1) (a 2) (a 3) := by
   apply BitVec.eq_of_toNat_eq
-  rw [value_toNat, pack256_number]
+  rw [value_toNat, CIL.Vector.toNat_pack256]
   omega
 
 theorem value_eq_iff (a b : Limbs) : value a = value b ↔
