@@ -33,5 +33,5 @@ theorem call : CallingConditions Extracted.program memory @INPUTS@ @OUTPUTS@ := 
     exact empty_static_world_valid [] memory (by decide) (by decide) rfl
 -- The fixture's output byte differs from the product's on this caller memory.
 theorem refuted : (wrappingBinary @OPERATION@ Extracted.program).Refuted Extracted.program 0 :=
-  wrappingBinary_byte_refuted 1024 memory @REFERENCES@ @BYTE_INDEX@ @ACTUAL@ call (by rfl) (by decide)
+  wrappingBinary_byte_refuted 1024 memory @REFERENCES@ @BYTE_INDEX@ @ACTUAL@ call (by decide +kernel) (by decide)
 end FixtureWitness

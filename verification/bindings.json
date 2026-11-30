@@ -481,13 +481,6 @@
       "dimensions": [
         [
           {
-            "method": "Multiply",
-            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-            "imports": "", "opened": "Entry", "slot": "1", "offset": "0", "body": "4 6", "primitiveContext": "",
-            "contract": "WrappingBinaryContract (· * ·)", "adaptation": "WrappingBinaryContract",
-            "call": "multiply_checked_contract context (profile_word_contract context rfl) (profile_top_contract context rfl)"
-          },
-          {
             "method": "MultiplyInstance",
             "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
             "imports": "import UInt256.Safety.BinaryForwarder\n", "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry",
@@ -542,6 +535,26 @@
             "contract": "OrderedScalarContract true CIL.Value.i64 (fun input word => encoded (input * BitVec.ofNat 256 word.toNat))",
             "adaptation": "OrderedScalarContract",
             "call": "primitive64_with_contracts primitiveContext rfl (profile_word_contract context rfl) (profile_top_contract context rfl)"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@method@",
+        "method": "UInt256::@selector@",
+        "profiles": ["scalar", "arm64-advsimd", "x64-v3", "x64-v3-v128", "x64-v4", "x64-v4-v128"],
+        "proof": "@method@Profile.lean",
+        "theorem": "UInt256Proof.@method@.profile_correctness"
+      }
+    },
+    {
+      "template": "templates/MultiplyMethod.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Multiply",
+            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "",
+            "final": "theorem profile_correctness : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program 0 :=\n  multiply_holds\n"
           }
         ]
       ],
