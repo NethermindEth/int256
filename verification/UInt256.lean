@@ -26,6 +26,7 @@ import UInt256.RepresentationLemmas
 import UInt256.Safety.BinaryMethodContract
 import UInt256.Safety.BitwiseContract
 import UInt256.Safety.ScalarResultContract
+import UInt256.Safety.MultiplyMethodContract
 import UInt256.Safety.Calling
 import UInt256.Safety.Contract
 import UInt256.Safety.EmbeddingTransport
