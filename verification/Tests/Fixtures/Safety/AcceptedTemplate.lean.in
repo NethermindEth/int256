@@ -1,5 +1,5 @@
 import Extracted
-import UInt256.Safety.FixtureRefutation
+import UInt256.Safety.AddSubtractMethodContract
 import CIL.Safety.StaticWorld
 namespace SafetyWitness
 open CIL.Safety UInt256Model.Safety
@@ -46,5 +46,5 @@ theorem accepted : CallingConditions Extracted.program memory [⟨0, @INPUT_BASE
       (fun outcome => (inputValue outcome.1 ⟨1, 0⟩, outcome.2)) =
       .ok (inputValue memory ⟨0, @INPUT_BASE@⟩ + inputValue memory ⟨0, @INPUT_BASE@⟩, []) ∧
     (invoke Extracted.program 1024 @PROBE@ [.reference (.address ⟨0, @INPUT_BASE@⟩)] memory).map Prod.snd =
-      .ok [.scalar (.i64 @PROBE_VALUE@)] := ⟨call, by rfl, by rfl⟩
+      .ok [.scalar (.i64 @PROBE_VALUE@)] := ⟨call, by decide +kernel, by decide +kernel⟩
 end SafetyWitness
