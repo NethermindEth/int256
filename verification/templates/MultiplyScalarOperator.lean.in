@@ -89,12 +89,7 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   have h0S : form storedLocal h0 = .ok h0 := access_reference_valid _ _ _ _ _ h0Write
   have h1S : form storedLocal h1 = .ok h1 := access_reference_valid _ _ _ _ _ h1Write
   cil_contract_steps (snapshots := localSnapshots) [opEntry.frame, xS]
-  try apply CIL.Safety.WP.adequate.mpr
-  refine CIL.Safety.run_call_of_contract multiply_holds ⟨@inputs@, h1⟩
-    (by set_option maxHeartbeats 400000 in cil_lookup [opEntry.frame, xS, h0S, h1S])
-    (by set_option maxHeartbeats 400000 in cil_lookup [opEntry.frame, xS, h0S, h1S])
-    (by set_option maxHeartbeats 1000000 in cil_checked_step [opEntry.frame, xS, h0S, h1S])
-    (by set_option maxHeartbeats 400000 in rfl) ?precondition ?_
+  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [opEntry.frame, xS, h0S, h1S]
   case precondition => exact pre
   intro called_1 output_1 call_1
   have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
