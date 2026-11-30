@@ -481,22 +481,6 @@
       "dimensions": [
         [
           {
-            "method": "MultiplyInstance",
-            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-            "imports": "import UInt256.Safety.BinaryForwarder\n", "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry",
-            "slot": "2", "offset": "1", "body": "5 7", "primitiveContext": "",
-            "contract": "WrappingBinaryContract (· * ·)", "adaptation": "WrappingBinaryContract",
-            "call": "UInt256Model.Safety.forward_wrapping_binary embedded 0 1 Extracted.method0 (· * ·)\n    rfl rfl rfl rfl rfl rfl rfl\n    (multiply_checked_contract context (profile_word_contract context rfl) (profile_top_contract context rfl))"
-          },
-          {
-            "method": "OperatorMultiplyUInt256UInt256",
-            "selector": "op_Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-            "imports": "", "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry",
-            "slot": "2", "offset": "1", "body": "5 7", "primitiveContext": "",
-            "contract": "AggregateReturn.BinaryContract (· * ·)", "adaptation": "AggregateReturn.BinaryContract",
-            "call": "UInt256Model.Safety.AggregateReturn.binary_checked (· * ·) Extracted.profile embedded 0 1 rfl\n    (initialized_result context (profile_word_contract context rfl) (profile_top_contract context rfl))"
-          },
-          {
             "method": "OperatorMultiplyUInt256UInt32",
             "selector": "op_Multiply(Nethermind.Int256.UInt256&,uint)",
             "imports": "import UInt256.Methods.Multiply.EntryPrimitiveSafety\n",
@@ -555,6 +539,18 @@
             "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
             "imports": "",
             "final": "theorem profile_correctness : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program 0 :=\n  multiply_holds\n"
+          },
+          {
+            "method": "MultiplyInstance",
+            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "import CIL.Safety.Forwarders\n",
+            "final": "theorem profile_correctness : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program 0 :=\n  multiply_holds.forward (forwarded := (wrappingBinary (· * ·) Extracted.program).args) (loads := [0, 1, 2]) rfl rfl\n    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun _ => rfl) (fun _ _ _ => plainLoads_unchanged (by decide) _)\n    (fun _ _ _ _ member => .inl member) (fun _ _ _ => rfl) (fun _ _ _ _ _ => trivial)\n"
+          },
+          {
+            "method": "OperatorMultiplyUInt256UInt256",
+            "selector": "op_Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "import UInt256.Safety.BitwiseContract\n",
+            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  have checked : [Value.reference (.address input.left), .reference (.address input.right)].mapM (checkedValue memory) =\n      .ok [.reference (.address input.left), .reference (.address input.right)] := by\n    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])\n    simp only [List.mem_cons, List.not_mem_nil, or_false] at member\n    rcases member with rfl | rfl\n    · exact formedLeft\n    · exact formedRight\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) checked enter.setup\n  have validEntered := valid.after_enterFrame enter.setup\n  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)\n  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)\n  have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  have permitted : (wrappingBinary (· * ·) Extracted.program).pre\n      ⟨input.left, input.right, home⟩ entered :=\n    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by\n        simp only [List.map, wordView, List.mem_singleton] at member\n        subst member\n        exact context.homes.writable_at (index := 0) rfl⟩,\n      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩\n  cil_contract_steps [opEntry.frame, enteredLeft, enteredRight]\n  apply WP.exists_execution\n  apply WP.local_call context multiply_holds ⟨input.left, input.right, home⟩ rfl rfl\n    (by cil_checked_step [opEntry.frame, context.form_home 0 (by rfl), enteredLeft, enteredRight])\n    permitted 0 (.aggregate 32) home rfl rfl\n    (fun _ => .aggregate (numberBytes (inputValue memory input.left * inputValue memory input.right).toNat 32))\n    (fun _ => (inputValue memory input.left * inputValue memory input.right).toNat)\n    (fun _ => localNumber_numberBytes _)\n    (fun _ _ post => by simp only [wrappingBinary, sameLeft, sameRight] at post; exact post)\n  intro final output result updated\n  have loaded := updated.snapshots.load (index := 0)\n    (.aggregate (numberBytes (inputValue memory input.left * inputValue memory input.right).toNat 32)) rfl\n    (body := Extracted.method0) (pc := 4)\n    (args := [.reference (.address input.left), .reference (.address input.right)]) (stack := [])\n  cil_contract_steps [loaded, opEntry.frame]\n  exact ⟨(updated.leave enter.setup).1, _, rfl, rfl⟩\n"
           }
         ]
       ],
