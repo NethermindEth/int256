@@ -477,48 +477,56 @@
       }
     },
     {
-      "template": "templates/Multiply.lean.in",
+      "template": "templates/MultiplyScalarOperator.lean.in",
       "dimensions": [
         [
           {
             "method": "OperatorMultiplyUInt256UInt32",
             "selector": "op_Multiply(Nethermind.Int256.UInt256&,uint)",
-            "imports": "import UInt256.Methods.Multiply.EntryPrimitiveSafety\n",
-            "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry", "slot": "2", "offset": "1", "body": "5 7",
-            "primitiveContext": "private def primitiveContext : PrimitiveContext := ⟨context, 0, (profileIndices Extracted.profile 1).word + 1, (profileIndices Extracted.profile 1).word + 2, true, false, rfl, rfl, rfl⟩\n",
-            "contract": "OrderedScalarContract false CIL.Value.i32 (fun input word => encoded (input * BitVec.ofNat 256 word.toNat))",
-            "adaptation": "OrderedScalarContract",
-            "call": "primitive32_with_contracts primitiveContext rfl (profile_word_contract context rfl) (profile_top_contract context rfl)"
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(Nethermind.Int256.UInt256&,System.UInt32)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt32)\"",
+            "encoding": "CIL.Value.i32",
+            "width": "32",
+            "first": "false",
+            "arguments": "[.reference (.address x), .scalar (CIL.Value.i32 w)]",
+            "inputs": "x, h0",
+            "commute": ""
           },
           {
             "method": "OperatorMultiplyUInt256UInt64",
             "selector": "op_Multiply(Nethermind.Int256.UInt256&,ulong)",
-            "imports": "import UInt256.Methods.Multiply.EntryPrimitiveSafety\n",
-            "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry", "slot": "2", "offset": "1", "body": "5 7",
-            "primitiveContext": "private def primitiveContext : PrimitiveContext := ⟨context, 0, (profileIndices Extracted.profile 1).word + 1, (profileIndices Extracted.profile 1).word + 2, false, false, rfl, rfl, rfl⟩\n",
-            "contract": "OrderedScalarContract false CIL.Value.i64 (fun input word => encoded (input * BitVec.ofNat 256 word.toNat))",
-            "adaptation": "OrderedScalarContract",
-            "call": "primitive64_with_contracts primitiveContext rfl (profile_word_contract context rfl) (profile_top_contract context rfl)"
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(Nethermind.Int256.UInt256&,System.UInt64)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt64)\"",
+            "encoding": "CIL.Value.i64",
+            "width": "64",
+            "first": "false",
+            "arguments": "[.reference (.address x), .scalar (CIL.Value.i64 w)]",
+            "inputs": "x, h0",
+            "commute": ""
           },
           {
             "method": "OperatorMultiplyUInt32UInt256",
             "selector": "op_Multiply(uint,Nethermind.Int256.UInt256&)",
-            "imports": "import UInt256.Methods.Multiply.EntryPrimitiveSafety\n",
-            "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry", "slot": "2", "offset": "1", "body": "5 7",
-            "primitiveContext": "private def primitiveContext : PrimitiveContext := ⟨context, 0, (profileIndices Extracted.profile 1).word + 1, (profileIndices Extracted.profile 1).word + 2, true, true, rfl, rfl, rfl⟩\n",
-            "contract": "OrderedScalarContract true CIL.Value.i32 (fun input word => encoded (input * BitVec.ofNat 256 word.toNat))",
-            "adaptation": "OrderedScalarContract",
-            "call": "primitive32_with_contracts primitiveContext rfl (profile_word_contract context rfl) (profile_top_contract context rfl)"
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(System.UInt32,Nethermind.Int256.UInt256&)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt32)\"",
+            "encoding": "CIL.Value.i32",
+            "width": "32",
+            "first": "true",
+            "arguments": "[.scalar (CIL.Value.i32 w), .reference (.address x)]",
+            "inputs": "h0, x",
+            "commute": ", BitVec.mul_comm"
           },
           {
             "method": "OperatorMultiplyUInt64UInt256",
             "selector": "op_Multiply(ulong,Nethermind.Int256.UInt256&)",
-            "imports": "import UInt256.Methods.Multiply.EntryPrimitiveSafety\n",
-            "opened": "UInt256Proof.Multiply UInt256Proof.Multiply.Entry", "slot": "2", "offset": "1", "body": "5 7",
-            "primitiveContext": "private def primitiveContext : PrimitiveContext := ⟨context, 0, (profileIndices Extracted.profile 1).word + 1, (profileIndices Extracted.profile 1).word + 2, false, true, rfl, rfl, rfl⟩\n",
-            "contract": "OrderedScalarContract true CIL.Value.i64 (fun input word => encoded (input * BitVec.ofNat 256 word.toNat))",
-            "adaptation": "OrderedScalarContract",
-            "call": "primitive64_with_contracts primitiveContext rfl (profile_word_contract context rfl) (profile_top_contract context rfl)"
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(System.UInt64,Nethermind.Int256.UInt256&)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt64)\"",
+            "encoding": "CIL.Value.i64",
+            "width": "64",
+            "first": "true",
+            "arguments": "[.scalar (CIL.Value.i64 w), .reference (.address x)]",
+            "inputs": "h0, x",
+            "commute": ", BitVec.mul_comm"
           }
         ]
       ],
