@@ -1,0 +1,111 @@
+import Extracted
+import UInt256.Safety.MultiplyScalarOperator
+
+namespace UInt256Proof.@method@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
+set_option maxHeartbeats 8000000
+set_option maxRecDepth 16384
+
+multiply_proofs product4x4
+
+bind_method ctor ctorBody := "System.Void Nethermind.Int256.UInt256::.ctor(System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
+theorem word_holds : wordContract.Holds Extracted.program ctor := by
+  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
+  cil_contract_steps []
+  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
+    (storedCall_3.writable _ (by simp))
+  exact ⟨framed, (), rfl, readback⟩
+
+bind_method implicit implicitBody := @implicit@
+theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.ofNat 256 w.toNat)).Holds
+    Extracted.program implicit := by
+  intro w memory formed
+  cil_contract_steps []
+  cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
+  case wellFormed => exact formed
+  case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
+  intro temporary updated final _ storage built inv
+  cil_contract_steps []
+  refine ⟨(storage.confined_nil built.framed).after_leaveFrame (by simp [storage.fresh]), _, rfl, ?_⟩
+  show _ = _
+  simp only [limbBytes]
+  congr 3
+  apply BitVec.eq_of_toNat_eq
+  rw [words_value]
+  have := w.isLt
+  simp
+  omega
+
+bind_method op opBody := @operator@
+bind_entry opEntry (memory : Memory) (x : Reference) (w : BitVec @width@) (wellFormed : memory.WellFormed) := opBody
+  with @arguments@ from memory allocating wellFormed
+
+theorem profile_correctness : (readOnlyScalar @first@ @encoding@
+    (fun input word => valueEncoding (input * BitVec.ofNat 256 word.toNat)) Extracted.program).Holds Extracted.program 0 := by
+  rintro ⟨x, w⟩ memory ⟨valid, world⟩
+  simp only [List.map, wordView] at valid
+  obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
+  have homes := enter.completeHomes
+  have enteredFormed := enter.wellFormed
+  have entryMemory := enter.entryMemory
+  have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
+  dsimp only [readOnlyScalar]
+  apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
+  have validE := valid.after_enterFrame enter.setup
+  have enteredX := validE.input_formed ⟨x, 32⟩ (by simp)
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredX, implicit_holds]
+  all_goals try exact validE.wellFormed
+  have post : output = _ := call.post
+  subst post
+  have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup
+  have worldC : StaticWorldValid (programStaticDescriptors Extracted.program) called := by
+    obtain ⟨_, ran⟩ := call.invoked
+    exact invoke_preserves_static_world _ _ _ _ _ _ _ enteredFormed worldE ran
+  have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
+  cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) [opEntry.frame]
+  have kept : MemoryBelow memory.nextIdentity memory storedLocal :=
+    (enter.entryMemory.kept.trans ((show Confined [] entered called from call.framed).nil_memoryBelow.weaken
+      enter.entryMemory.grown)).trans localBelow
+  have validS := valid.after_below kept.accessBelow (Nat.le_refl _) localFormed
+  have xS : form storedLocal x = .ok x := validS.input_formed ⟨x, 32⟩ (by simp)
+  have xValue := inputValue_kept kept x xOld
+  have h0Read := write_readback _ _ _ _ _ localWrite
+  have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
+    simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
+    rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
+    rw [inputValue_of_encoded_read h0Read]
+  have h0Write : access storedLocal h0 32 1 true = .ok () := homes.writable.writable_at (index := 0) rfl
+  have h1Write : access storedLocal h1 32 1 true = .ok () := homes.writable.writable_at (index := 1) rfl
+  have readX : ∃ bytes, read storedLocal x 32 1 = .ok bytes := validS.readable ⟨x, 32⟩ (by simp)
+  have readH0 : ∃ bytes, read storedLocal h0 32 1 = .ok bytes := ⟨_, h0Read⟩
+  have pre : (wrappingBinary (· * ·) Extracted.program).pre ⟨@inputs@, h1⟩ storedLocal := by
+    refine ⟨⟨localFormed, fun input member => ?_, fun output member => ?_⟩, worldC⟩
+    · simp only [List.map, wordView, List.mem_cons, List.not_mem_nil, or_false] at member
+      rcases member with rfl | rfl <;> assumption
+    · simp only [List.map, wordView, List.mem_cons, List.not_mem_nil, or_false] at member
+      subst member
+      exact h1Write
+  have h0S : form storedLocal h0 = .ok h0 := access_reference_valid _ _ _ _ _ h0Write
+  have h1S : form storedLocal h1 = .ok h1 := access_reference_valid _ _ _ _ _ h1Write
+  cil_contract_steps (snapshots := localSnapshots) [opEntry.frame, xS]
+  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [opEntry.frame, xS, h0S, h1S]
+  case precondition => exact pre
+  intro called_1 output_1 call_1
+  have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
+  cil_contract_steps [h1Load]
+  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
+  have grownS : memory.nextIdentity ≤ storedLocal.nextIdentity :=
+    homes_grows ‹CompleteWritableHomes storedLocal _ _ _› localFormed (index := 0) rfl
+  have c0 : Confined [(h1, 32)] memory storedLocal := Confined.ofMemoryBelow kept (Nat.le_refl _) grownS
+  have c1 : Confined [(h1, 32)] memory called_1 := c0.trans call_1.framed
+  have c2 : Confined [] memory called_1 := Confined.forget_fresh (fresh := [(h1, 32)]) (footprint := []) c1
+    (fun _ member => by
+      simp only [List.mem_singleton] at member; subst member
+      exact owned _ (show h1.allocation ∈ [h0.allocation, h1.allocation] from List.mem_cons_of_mem _ (List.mem_singleton_self _)))
+  refine ⟨c2.after_leaveFrame owned, _, rfl, ?_⟩
+  show _ = _
+  rw [xValue, h0Value@commute@]
+  rfl
+
+end UInt256Proof.@method@

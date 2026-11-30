@@ -12,9 +12,9 @@ against the replacement and BigInteger for 10,081 edge/random products with
 hardware intrinsics both enabled and disabled. Hardware branches and every
 original mutation, initial-memory witness, and expected byte remain unchanged.
 
-AlternativeOrder swaps two carry-counted additions. Its proof shares the
-production execution proof and establishes equality of the resulting local
-word snapshots. It is the one positive refactor fixture kept for this family;
+AlternativeOrder swaps two carry-counted additions. Its proof reuses the
+production walk (`multiply_proofs`) and closes the 4x4 kernel with its
+columns summed in the swapped order (`product4x4_swap`). It is the one positive refactor fixture kept for this family;
 the original ExtractedHelper positive was dropped.
 
 The cases are variants of the scalar `Multiply` gate (`WrongBmiHigh` on `x64-v3`) in
