@@ -72,8 +72,7 @@ import UInt256.Methods.Add.ARMContract
 import UInt256.Methods.Add.ARMOverflowContract
 import UInt256.Methods.Add.SSEContract
 import UInt256.Methods.Subtract.AcceleratedContract
-import UInt256.Methods.Add.Vector256Entry
-import UInt256.Methods.Add.Vector256Masked
 import UInt256.Safety.AddSubtractMethodContract
 import UInt256.Methods.Subtract.VectorMethodSteps
 import UInt256.Methods.AddSubtract.ScalarSteps
+import UInt256.Methods.AddSubtract.VectorAdd
