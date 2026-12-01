@@ -6,7 +6,7 @@ import UInt256.Safety.BinaryMethodContract
 namespace UInt256Model.Safety
 open CIL.Safety
 
-/-- `ReportingBinaryContract` as a LeanCIL contract: from `CallingConditions` (overlap allowed) the
+/-- The reporting binary contract: from `CallingConditions` (overlap allowed) the
     method writes only the output, which reads back `operation`, and returns `flag` of the initial
     operands as 0 or 1. -/
 def reportingBinary (operation : BitVec 256 → BitVec 256 → BitVec 256)

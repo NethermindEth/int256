@@ -8,9 +8,9 @@ scalar profile and kernel-checks a witness over a concrete caller memory
 read-only input allocation with nonzero limbs 0 and 1, a writable 32-byte output, and the
 empty static world.
 
-- A negative certifies `¬ WrappingBinaryContract (· + ·) Extracted.program 0`: the
+- A negative certifies `(wrappingBinary (· + ·) Extracted.program).Refuted Extracted.program 0`: the
   valid public call faults, and the fault is pinned exactly: method (its index in the
-  variant's `refutation.values`), instruction, rule, reference and width (`checked_binary_fault_refuted`).
+  variant's `refutation.values`), instruction, rule, reference and width (`MethodContract.Refuted.of_fault`).
   The production `AddScalar` proof must then
   fail in proof checking without leaving a certificate. That rejection is structural
   (the program contains a probe call); the semantic evidence is the pinned fault.

@@ -3,7 +3,7 @@
 This directory consumes LeanCIL through the [pinned Lake dependency](lakefile.toml).
 CIL semantics, extraction, and verification infrastructure belong to LeanCIL;
 this directory contains only UInt256 specifications, proofs, regression fixtures and the
-manifests that LeanCIL's `gates`, `bindings` and `templates` commands read.
+manifests that LeanCIL's `gates` and `bindings` commands read.
 
 Proofs establish arithmetic results, finite return, permitted overlap and preservation of
 caller memory. Frame setup supplies typed storage evidence for numeric locals; initialized
@@ -14,12 +14,9 @@ for the checked execution and contract APIs, and its
 [consumer guide](https://github.com/NethermindEth/LeanCIL/blob/1d635abc3b5f86e6876d73461d9a4a355bcc417e/docs/CONSUMERS.md)
 for the commands and manifest formats used here.
 
-The Add/Subtract Vector128 helpers use `CodeAt` placements instead of carrying
-prefixes, suffixes and their length equations through every execution lemma.
 Whole-path ARM addition and multiplication proofs compose checked execution through `WP`.
 Local snapshots supply initialized loads and carry updated values across actual stores;
-writable unknown homes do not authorize reads. The ARM and portable paths share their state
-and save operations. Add/Subtract repair proofs share frame initialization and the checked
+writable unknown homes do not authorize reads. Add/Subtract repair proofs share frame initialization and the checked
 storage-call/flag-return suffix. Mixed-vector multiplication uses the same snapshot rules for
 word and vector homes, retaining the helper's exact write footprint and caller-memory obligations.
 
@@ -35,16 +32,12 @@ on `arm64-advsimd`, `x64-sse42`, `x64-v3` and `x64-v4`.
 Profiles follow the .NET 11 CoreCLR runtime groups (LeanCIL `docs/RUNTIME-PROFILES.md`); each method is gated
 on one profile per distinct reachable body. The ordering operators' Vector256-only path needs Vector256
 acceleration without AVX2, which no .NET 11 runtime reports, so it has no gate.
-The Vector128 Subtract gates share one profile-parametric proof
-(`UInt256/Methods/Subtract/{BorrowRun,BorrowHelper,BorrowContract,SmallHelper,Vector128*,ScalarDispatch,AcceleratedContract}.lean`);
-the scalar gates compose the same `BorrowContract` borrow-helper `MethodContract`.
+The Vector128 `Add`, `AddOverflow`, `Subtract` and `SubtractUnderflow` gates
+(`templates/{AddVector128Arm,AddVector128Sse,SubtractVector128}.lean.in`) prove each reachable helper
+against its own `MethodContract` with the tactics in `UInt256/Methods/{Add,Subtract}/Vector128Steps.lean`
+and `UInt256/Methods/AddSubtract/ScalarSteps.lean`, which the scalar gates share. `Add` and `Subtract` prove
+`wrappingBinary`; `AddOverflow` and `SubtractUnderflow` prove `reportingBinary` with the exact unsigned flag.
 The AVX2/AVX512 contracts (`UInt256/Methods/{Add,Subtract}/Vector256*.lean`) bind every reachable body by `rfl`.
-The `arm64-advsimd` gates cover the public entry, the `AddScalar` dispatcher, the
-AdvSimd `AddVector128` helper, `AddScalarUInt64` and `StoreLimbs`. Their contracts
-(`UInt256/Methods/Add/{Vector128,ARM}*.lean`, `UInt256/Methods/AddSubtract/` and
-`UInt256/Safety/{HalfValue,OutputHalves}.lean`) do not import `Extracted`; each proof binds all five
-extracted method bodies by `rfl`. `Add` proves `WrappingBinaryContract`; `AddOverflow`
-proves `ReportingBinaryContract` with the exact unsigned carry flag.
 Gates bind each reachable body either by `rfl` or by `cil_embed` modulo dead code. The multiplication
 gates bind the full-width `MultiplyLimbs4x4` body with `cil_embed`, because profile-specific extraction
 inserts unreachable blocks and shifts its branch targets: each gate proves its contract over
@@ -52,7 +45,7 @@ inserts unreachable blocks and shifts its branch targets: each gate proves its c
 which leaves the arithmetic, overlap, finite-return and caller-memory statements unchanged. `fullBody`
 includes the folded `typeof` test (`nop` x4, `const32 1`, `brzero`) on its AVX512DQ.VL and AVX2 paths.
 The `Add` gate includes its four reachable helpers. `proofs/AddScalar.lean` proves the allocation-aware
-`WrappingBinaryContract`: finite checked execution, addition modulo 2^256 of
+`wrappingBinary` contract: finite checked execution, addition modulo 2^256 of
 the initial operands, writable output, and preservation of caller bytes outside
 the output. Valid overlap between inputs and output is allowed.
 `AddOverflow` additionally proves the exact unsigned carry flag. Subtraction
@@ -76,7 +69,7 @@ Lake selects Lean 4.35.0 using `lean-toolchain`.
 
 ```powershell
 # Resolve the LeanCIL pin, build its tool and the Release production assembly, and write the
-# method templates and catalogued binding sources. -Check compares them instead of writing.
+# catalogued binding sources. -Check compares them instead of writing.
 ./verification/prepare.ps1
 
 # From verification/: build and audit the extraction-independent supporting library.
@@ -121,26 +114,8 @@ operations, shifts, accelerated Add/Subtract and Multiply wrappers. The contract
 method-body equalities and profile theorems are part of the generated source that the verifier
 hashes and checks. `--check` fails if a generated file differs from its template.
 
-The scalar and vector Add/Subtract, Multiply, LeftShift and RightShift body families come from
-`leancil templates`: `prepare.ps1` extracts 20 method/profile inputs from the production assembly
-into `artifacts/templates/` and writes one `UInt256/Generated/MethodTemplates.lean` module that
-shares each managed method across all roots and profiles; the proof modules specialize its flags
-and callee indices. The module embeds the assembly identity, so every machine regenerates it.
-It changes only the generated Lean namespace and omits unused per-PC equations with checked
-schema/name guards. Generated sources are ignored by git, materialized before planning,
-verification and the library audit, and remain part of the audited source closure.
-Specialization wrappers retain their total definitions, including exact profile metadata and
-callee parameters. The compiled-method gates still check the exact extraction-to-body
-equalities; generating a template does not produce a certificate.
-
-Alternative masked-prepare and blended-subtract regression bodies replace only their changed
-instruction ranges and branch targets in the production templates. Multiply's full-entry body
-remains handwritten because its merged profile template has different instruction positions.
-Fixed-flag wrappers use Lean's built-in elaboration and reduction once to materialize their
-specialized definitions; the kernel still checks the resulting ordinary terms. The `PrepareAdd`
-flag remains a parameter. Whole-entry Add generation is blocked by the reachable
-`get_BroadcastLookup` static-site metadata; the generated helpers avoid that unsupported input
-without removing metadata or checks.
+Generated sources are ignored by git, materialized before planning, verification and the library audit,
+and remain part of the audited source closure.
 
 ## Continuous integration
 

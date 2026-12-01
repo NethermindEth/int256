@@ -8,11 +8,11 @@ SubtractUnderflow gate for its profile in `verification/gates.json`.
 Each positive must change its targeted extracted program relative to Baseline (Renamed:
 method names only, identical bodies) and pass the production gate proof (EquivalentMask:
 its fixture proof). Each negative needs a kernel-checked refutation of
-`ReportingBinaryContract` from the concrete witness in its variant's `refutation.values`:
+`reportingBinary` from the concrete witness in its variant's `refutation.values`:
 `WrongFlag` returns the wrong flag for zero operands
-(`checked_reporting_flag_refuted`); `WrongArgumentOrder` uses the same flag refutation.
+(`reportingBinary_flag_refuted`); `WrongArgumentOrder` uses the same flag refutation.
 The other mutations store a wrong result byte
-(`checked_reporting_byte_refuted`). The unchanged production proof must then fail in
+(`reportingBinary_byte_refuted`). The unchanged production proof must then fail in
 proof checking without leaving a certificate.
 
 `WrongFlag` negates only the scalar (`AddScalar`/`SubtractImpl`) return, so it is

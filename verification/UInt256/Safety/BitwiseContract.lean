@@ -46,7 +46,7 @@ structure UnaryInput where
   input : Reference
   output : Reference
 
-/-- `WrappingUnaryContract` as a LeanCIL contract: from `CallingConditions` (overlap allowed) the
+/-- The wrapping unary contract: from `CallingConditions` (overlap allowed) the
     method returns, writes only the output, which reads back `operation` of the initial operand. -/
 def wrappingUnary (operation : BitVec 256 → BitVec 256) (program : CIL.Program) :
     MethodContract UnaryInput Unit where
@@ -87,7 +87,7 @@ structure OperandPair where
   left : Reference
   right : Reference
 
-/-- `AggregateReturn.BinaryContract` as a LeanCIL contract: from `CallingConditions` the operator returns
+/-- The returning binary contract: from `CallingConditions` the operator returns
     the bytes of `operation` of the initial operands and changes no caller memory. -/
 def returningBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) (program : CIL.Program) :
     MethodContract OperandPair (BitVec 256) where
@@ -125,7 +125,7 @@ theorem returningBinary_reprofile {operation : BitVec 256 → BitVec 256 → Bit
   rw [same]
   exact holds.reprofile p uniform agreement
 
-/-- `AggregateReturn.UnaryContract` as a LeanCIL contract: the operator returns the bytes of
+/-- The returning unary contract: the operator returns the bytes of
     `operation` of the initial operand and changes no caller memory. -/
 def returningUnary (operation : BitVec 256 → BitVec 256) (program : CIL.Program) :
     MethodContract Reference (BitVec 256) where

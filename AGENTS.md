@@ -42,7 +42,7 @@ High-performance 256-bit integer types for .NET. See [global.json](./global.json
 ## Verification
 
 - Consume pinned LeanCIL from `verification/lakefile.toml`; keep CIL infrastructure upstream.
-- Run `verification/prepare.ps1` first: it builds the LeanCIL tool and the production assembly and writes the generated method templates and catalogued bindings that proofs import.
+- Run `verification/prepare.ps1` first: it builds the LeanCIL tool and the production assembly and writes the catalogued bindings that proofs import.
 - Audit the supporting library with `lake build` and LeanCIL `audit-library` as in `verification/README.md`, which kernel-replays the oleans; import new extraction-independent `UInt256` modules from `verification/UInt256.lean` so the audit covers them, and do not audit with elaborated Lean (`run_cmd`, `#print axioms`).
 - Register completed method/profile proofs in `verification/gates.json`, or as a family in `verification/bindings.json` with its template under `verification/templates/`; add each regression case as a variant of the gate it exercises.
 - Validate gates with `leancil gates gates.json --only <gate>[/<profile>[/<variant>]]` from `verification/`; a supporting-library build or successful extraction is not a compiled-method certificate. One run shares builds and LeanCIL's authenticated local consumer cache across its rows; every row still requires its own certificate or rejection.

@@ -1,8 +1,9 @@
 import CIL
-import UInt256.Safety.Contract
+import UInt256.Safety.OutputAccess
+import UInt256.Safety.Calling
 import UInt256.Safety.ArgumentValues
 
-/-! `WrappingBinaryContract` restated as a LeanCIL `MethodContract`, with the four-limb constructor
+/-! The wrapping binary contract as a LeanCIL `MethodContract`, with the four-limb constructor
     contract and the byte lemmas its compiled-method proofs use. -/
 
 namespace UInt256Model.Safety
@@ -80,7 +81,7 @@ structure BinaryInput where
   right : Reference
   output : Reference
 
-/-- `WrappingBinaryContract` as a LeanCIL contract: from `CallingConditions` (overlap allowed) the
+/-- The wrapping binary contract: from `CallingConditions` (overlap allowed) the
     method returns, writes only the output, which reads back `operation` of the initial operands. -/
 def wrappingBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) (program : CIL.Program) :
     MethodContract BinaryInput Unit where

@@ -41,7 +41,7 @@ jobs:
           auto-config: false
           use-github-cache: false
           use-mathlib-cache: false
-      - name: Generate method templates and binding sources
+      - name: Generate binding sources
         shell: pwsh
         run: ./verification/prepare.ps1
       - name: Plan gate groups
@@ -191,7 +191,7 @@ jobs:
           github-token: ${{ github.token }}
           path: verification/artifacts/consumer-support-import
           merge-multiple: true
-      - name: Generate method templates and binding sources
+      - name: Generate binding sources
         shell: pwsh
         run: ./verification/prepare.ps1
       - name: Verify the group's rows
@@ -290,7 +290,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           path: verification/artifacts/certified-library
-      - name: Generate method templates and binding sources
+      - name: Generate binding sources
         id: sources
         if: env.SELECTED == 'true'
         shell: pwsh
