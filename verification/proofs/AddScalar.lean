@@ -18,9 +18,7 @@ bind_entry operandEntry (memory : Memory) (source : Reference) (word : BitVec 64
   from memory allocating wellFormed
 bind_entry scalarEntry (memory : Memory) (left right output : Reference) (detect : BitVec 32) (wellFormed : memory.WellFormed) :=
   scalarBody with [.reference (.address left), .reference (.address right), .reference (.address output), .scalar (.i32 detect)]
-  from memory allocating wellFormed simplifying [makeLocal_reference_null]
--- The ExpandedHardware variant puts several hundred dead instructions in front of the call.
-set_option maxRecDepth 100000 in
+  from memory allocating wellFormed
 bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) :=
   Extracted.method0 with [.reference (.address left), .reference (.address right), .reference (.address output)]
   from memory allocating wellFormed

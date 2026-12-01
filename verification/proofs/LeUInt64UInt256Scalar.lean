@@ -50,7 +50,7 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   cil_contract_steps [valueEntry.frame, leaf_correctness, read_reference_valid _ _ _ _ _ loaded] with middle value called
   case precondition =>
     exact CallingConditions.with_readable_input (inputs := [])
-      ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩ loaded
+      ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded
   have post := called.post
   simp only [readOnlyScalar] at post
   subst post

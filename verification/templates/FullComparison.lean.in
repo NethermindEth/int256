@@ -46,7 +46,7 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
   obtain ⟨valid, world⟩ := call
   obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
   have enteredCall : CallingConditions Extracted.program entered [input.left, input.right] [] :=
-    ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
+    ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩
   have enteredSwapped := CallingConditions.swap enteredCall
   have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
   have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)

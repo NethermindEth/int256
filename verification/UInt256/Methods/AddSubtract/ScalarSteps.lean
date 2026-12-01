@@ -9,16 +9,6 @@ import UInt256.Safety.ScalarResultContract
 namespace UInt256Proof.AddSubtractScalar
 open CIL.Safety UInt256Model.Safety
 
--- Missing from LeanCIL's allocation simplifier: a null managed-reference local allocates nothing.
-theorem makeLocal_reference_null (activation : Nat) (memory : Memory) :
-    makeLocal activation .reference .nullRef memory = .ok (.root (some .null), [], memory) := rfl
-
--- Stepping does not derive the form of an output's field address, which `call AsRef` needs.
-theorem limb_form {m : Memory} {this : Reference} (valid : ValidCall m [] [⟨this, 32⟩]) (k : Nat)
-    (inside : k + 8 ≤ 32) : form m { this with offset := this.offset + k } = .ok { this with offset := this.offset + k } := by
-  obtain ⟨_, ready⟩ := access_requirements (valid.writable ⟨this, 32⟩ (by simp))
-  exact access_reference_valid _ _ _ _ _ (ready.slice valid.wellFormed k 8 (by decide) inside).access
-
 /-- A 0/1 flag word; irreducible so stepping does not evaluate the operand values inside it. -/
 @[irreducible] def flagWord (b : Bool) : BitVec 32 := if b then 1 else 0
 
@@ -240,12 +230,11 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   have validIn := valid.after_enterFrame enter.setup
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, validIn, $facts,*]
   have grownE := enter.entryMemory.grown
-  -- A call before the carry load ends the walk; resume with the carry home read through it.
+  -- A call before the carry load ends the walk; resume with caller access through it.
   try (
     have pairKept := (call.framed.nil_memoryBelow.weaken grownE).trans localBelow
-    have carryMid := (pairKept.read carry carryOld 8 1).trans carryIn
     have validMid := valid.after_memoryBelow (enter.entryMemory.kept.trans pairKept) localFormed
-    cil_contract_steps (snapshots := localSnapshots) [carryMid, validMid]
+    cil_contract_steps (snapshots := localSnapshots) [carryIn, validMid]
     have pairPost : output = x + y := call.post
     subst pairPost)
   have sumOld := formed.access_bound sumWritable
@@ -290,10 +279,7 @@ set_option hygiene false in
 macro "limb_store" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-  cil_contract_steps [limb_form valid 0 (by decide)]
-  cil_contract_steps [limb_form storedCall 8 (by decide)]
-  cil_contract_steps [limb_form storedCall_1 16 (by decide)]
-  cil_contract_steps [limb_form storedCall_2 24 (by decide)]
+  cil_contract_steps [valid, valid.output_offset_formed ⟨this, 32⟩ (by simp) 0 (by simp)]
   obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
     (storedCall_3.writable _ (by simp))
   exact ⟨framed, (), rfl, readback⟩))
@@ -378,7 +364,6 @@ macro "sub_operand" : tactic => `(tactic| scalar_operand ripple_down_n0 ripple_d
 set_option hygiene false in
 /-- A narrow operand delegates to `AddScalarUInt64` with its low word; `swap` commutes when it is the left one. -/
 macro "narrow_leaf " stored:ident narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
-  case precondition => exact ValidCall.mono ‹_› (by simp) (by simp)
   case postcondition =>
     obtain ⟨reported, readback⟩ := call_1.post
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1

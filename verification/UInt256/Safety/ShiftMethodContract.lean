@@ -139,13 +139,6 @@ theorem shift_inputValue_below {before after : Memory} {watermark : Nat} (kept :
   rw [inputValue_words, inputValue_words]
   simp only [ArgumentView.word_below kept ⟨reference, 32⟩ old]
 
-/-- A 32-byte local holding the encoding of a word denotes that word. -/
-theorem shift_localNumber (value : BitVec 256) :
-    localNumber (.aggregate 32) (.aggregate (numberBytes value.toNat 32)) = .ok value.toNat := by
-  have small : value.toNat < 256 ^ 32 := by simpa using value.isLt
-  simp [localNumber, CIL.Value.hasUnspecified, numberBytes_length, byteNumber_numberBytes, Nat.mod_eq_of_lt small]
-  rfl
-
 /-- A run whose output denotes another value refutes the out-parameter contract. -/
 theorem shiftOut_refuted {direction : Direction} {program : CIL.Program} {method : Nat} (fuel : Nat)
     (memory : Memory) (input : Reference) (count : BitVec 32) (output : Reference) (actual : BitVec 256)

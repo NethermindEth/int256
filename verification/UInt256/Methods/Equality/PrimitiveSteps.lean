@@ -64,7 +64,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   rotate_left
   · have readback := write_readback _ _ _ _ _ localWrite
     simp only [numberBytes_length] at readback
-    have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup
+    have worldE := enter.staticWorld _ valid.wellFormed world
     have worldS := write_preserves_static_world _ _ _ _ _ _ (inv.staticWorld worldE) localWrite
     exact CallingConditions.with_readable_input (program := Extracted.program) (inputs := [this]) (outputs := [])
       ⟨validF, worldS⟩ readback
@@ -113,7 +113,7 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   have frame := enter.frame []
   have validE := valid.after_enterFrame enter.setup
   have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
-  have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup
+  have worldE := enter.staticWorld _ valid.wellFormed world
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et, leaf_holds]
   have post : output = _ := call.post
   subst post

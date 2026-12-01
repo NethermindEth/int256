@@ -388,7 +388,7 @@ macro "kernel_walk" entry:ident : tactic => do
   apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
   have xRead := (enter.entryMemory.kept.read x (mFormed.form_bound xFormed) 32 1).trans (valid.input_snapshot ⟨x, 32⟩ (by simp))
   have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, loadValue_of_read (by decide) xRead, loadValue_of_read (by decide) yRead, mul64_holds, addc_holds, store_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
   all_goals try exact ⟨valid.wellFormed, valid.writable ⟨out, 32⟩ (by simp)⟩
   subst_call_posts
   obtain ⟨framed, readback⟩ := kernel_finish (by assumption) (by assumption) (by assumption) rfl (by assumption) owned outOld

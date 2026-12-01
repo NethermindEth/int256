@@ -74,7 +74,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
   cil_contract_steps [valueEntry.frame, $callee:term, read_reference_valid _ _ _ _ _ loaded] with middle value called
   case precondition =>
     exact CallingConditions.with_readable_input (inputs := [this])
-      ⟨valid.after_enterFrame enter.setup, enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩ loaded
+      ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded
   have post := called.post
   simp only [readOnlyPair] at post
   subst post

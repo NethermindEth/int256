@@ -47,28 +47,23 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
   have homes := enter.completeHomes
-  have enteredFormed := enter.wellFormed
   have entryMemory := enter.entryMemory
   have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
   dsimp only [readOnlyScalar]
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
   have validE := valid.after_enterFrame enter.setup
   have enteredX := validE.input_formed ⟨x, 32⟩ (by simp)
+  have worldE := enter.staticWorld _ valid.wellFormed world
+  have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredX, implicit_holds]
   all_goals try exact validE.wellFormed
   have post : output = _ := call.post
   subst post
-  have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup
-  have worldC : StaticWorldValid (programStaticDescriptors Extracted.program) called := by
-    obtain ⟨_, ran⟩ := call.invoked
-    exact invoke_preserves_static_world _ _ _ _ _ _ _ enteredFormed worldE ran
-  have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
   cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) [opEntry.frame]
   have kept : MemoryBelow memory.nextIdentity memory storedLocal :=
     (enter.entryMemory.kept.trans ((show Confined [] entered called from call.framed).nil_memoryBelow.weaken
       enter.entryMemory.grown)).trans localBelow
-  have validS := valid.after_below kept.accessBelow (Nat.le_refl _) localFormed
-  have xS : form storedLocal x = .ok x := validS.input_formed ⟨x, 32⟩ (by simp)
+  have xS : form storedLocal x = .ok x := valid.input_formed ⟨x, 32⟩ (by simp)
   have xValue := inputValue_kept kept x xOld
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
@@ -77,10 +72,10 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
     rw [inputValue_of_encoded_read h0Read]
   have h0Write : access storedLocal h0 32 1 true = .ok () := homes.writable.writable_at (index := 0) rfl
   have h1Write : access storedLocal h1 32 1 true = .ok () := homes.writable.writable_at (index := 1) rfl
-  have readX : ∃ bytes, read storedLocal x 32 1 = .ok bytes := validS.readable ⟨x, 32⟩ (by simp)
+  have readX : ∃ bytes, read storedLocal x 32 1 = .ok bytes := valid.readable ⟨x, 32⟩ (by simp)
   have readH0 : ∃ bytes, read storedLocal h0 32 1 = .ok bytes := ⟨_, h0Read⟩
   have pre : (wrappingBinary (· * ·) Extracted.program).pre ⟨@inputs@, h1⟩ storedLocal := by
-    refine ⟨⟨localFormed, fun input member => ?_, fun output member => ?_⟩, worldC⟩
+    refine ⟨⟨localFormed, fun input member => ?_, fun output member => ?_⟩, worldE⟩
     · simp only [List.map, wordView, List.mem_cons, List.not_mem_nil, or_false] at member
       rcases member with rfl | rfl <;> assumption
     · simp only [List.map, wordView, List.mem_cons, List.not_mem_nil, or_false] at member
@@ -88,7 +83,6 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
       exact h1Write
   have h0S : form storedLocal h0 = .ok h0 := access_reference_valid _ _ _ _ _ h0Write
   have h1S : form storedLocal h1 = .ok h1 := access_reference_valid _ _ _ _ _ h1Write
-  cil_contract_steps (snapshots := localSnapshots) [opEntry.frame, xS]
   cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [opEntry.frame, xS, h0S, h1S]
   case precondition => exact pre
   intro called_1 output_1 call_1

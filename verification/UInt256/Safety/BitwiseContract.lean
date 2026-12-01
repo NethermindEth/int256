@@ -37,13 +37,6 @@ theorem inputValue_below {before after : Memory} {watermark : Nat} (kept : Memor
     inputValue after reference = inputValue before reference := by
   rw [inputValue_bytes, inputValue_bytes, ArgumentView.bytes_below kept ⟨reference, 32⟩ old]
 
-/-- A 32-byte local holding the encoding of a word denotes that word. -/
-theorem localNumber_numberBytes (value : BitVec 256) :
-    localNumber (.aggregate 32) (.aggregate (numberBytes value.toNat 32)) = .ok value.toNat := by
-  have small : value.toNat < 256 ^ 32 := by simpa using value.isLt
-  simp [localNumber, CIL.Value.hasUnspecified, numberBytes_length, byteNumber_numberBytes, Nat.mod_eq_of_lt small]
-  rfl
-
 theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
   simp only [words]; rw [BitVec.not_append, BitVec.not_append, BitVec.not_append]

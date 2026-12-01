@@ -12,11 +12,12 @@ open CIL.Vector CIL.Safety UInt256Model.Safety
 /-- `BroadcastLookup` returns a span over the static table, reading back `bytes` and keeping the world. -/
 def lookupContract (bytes : List (BitVec 8)) (program : CIL.Program) : MethodContract Unit Reference where
   args _ := []
-  results reference := [.span (.address reference) 512]
+  results reference := [.bufferSpan ⟨.address reference, 512, 1, false⟩]
   pre _ memory := memory.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) memory
   footprint _ := []
   post _ _ final reference := final.WellFormed ∧
-    StaticWorldValid (programStaticDescriptors program) final ∧ read final reference 512 1 = .ok bytes
+    StaticWorldValid (programStaticDescriptors program) final ∧ read final reference 512 1 = .ok bytes ∧
+    SpanView.validate ⟨.address reference, 512, 1, false⟩ final = .ok ()
 
 /-- The 16 rows of the carry table: row i holds lane j = bit j of i. -/
 @[irreducible] def cascadeTable : List (BitVec 8) :=
@@ -276,6 +277,22 @@ theorem blend_incoming' (a b : V256) :
 
 end Lanes
 
+/-- The table getter's read-only byte view over the whole 512-byte static table is valid. -/
+theorem table_view_valid {m : Memory} {r : Reference} {a : Allocation} (present : m.allocations r.allocation = some a)
+    (live : a.live = true) (size : a.layout.size = 512) (offset : r.offset = 0)
+    (readable : access m r 512 1 false = .ok ()) :
+    SpanView.validate ⟨.address r, 512, 1, false⟩ m = .ok () := by
+  obtain ⟨a', req⟩ := access_requirements readable
+  have same : a' = a := by have h := req.present; rw [present] at h; exact (Option.some.inj h).symm
+  subst same
+  have none : (a'.layout.referenceSlots.any fun slot => decide (r.offset < slot.1 + slot.2 ∧ slot.1 < r.offset + 512)) = false := by
+    rw [List.any_eq_false]; intro slot member; simpa using req.layout slot member
+  simp only [SpanView.validate, liveAllocation, present, live, offset, nativeLimit] at none ⊢
+  simp only [Nat.zero_add] at none
+  simp [size]
+  rw [none]
+  rfl
+
 set_option hygiene false in
 /-- The `BroadcastLookup` getter: `ldsflda` of the table, a 512-byte span, `ret`. -/
 macro "subtract_lookup" : tactic => `(tactic| (
@@ -286,22 +303,21 @@ macro "subtract_lookup" : tactic => `(tactic| (
       (by simp [sites])
     obtain ⟨after, reference, resolved, afterWorld, binding⟩ :=
       staticReference_valid_result descriptor _ memory formed world selected (fun h => absurd h (by simp [plain]))
-    obtain ⟨offset, allocation, present, live, kind, size, _, contents, loaded, known⟩ := binding
+    obtain ⟨offset, allocation, present, live, _, size, _, contents, loaded, known⟩ := binding
     rw [known plain, bytes] at loaded
     have length : cascadeTable.length = 512 := by decide +kernel
     rw [length] at loaded
     have afterFormed := staticReference_preserves_wellFormed _ _ _ _ formed resolved
     have address := staticAddress_resolved (body := lookupBody) (pc := 0) (by simp [CIL.Method.staticAt, sites]) resolved
-    have refFormed := read_reference_valid _ _ _ _ _ loaded
     have readable := read_access loaded
     rw [bytes, length] at size
+    have viewValid := table_view_valid present live size offset readable
     apply WP.enter (body := lookupBody) lookupIndex.found rfl rfl
     apply WP.step rfl rfl (by rw [step_ldsflda_eq, address])
     apply WP.step rfl rfl (by rfl)
     apply WP.step rfl rfl (by
       rw [step_newobj_memory (link := rfl) (found := by rfl) (count := rfl)]
-      simp [Except.mapError, Pure.pure, Except.pure, Bind.bind, Except.bind, modelStep_memory, viewOperands, spanView, Value.hasUnspecified, CIL.Value.hasUnspecified, CIL.SpanConstructor.operation, viewOperandCount, CIL.MemoryOp.argumentCount, liveAllocation, staticInstruction, memoryInstruction, staticSpanInstruction, checkedAt,
-        present, live, kind, size, offset, formValue, refFormed, unspecifiedOperands]
+      simp [Except.mapError, Pure.pure, Except.pure, Bind.bind, Except.bind, modelStep_memory, viewOperands, spanView, Value.hasUnspecified, CIL.Value.hasUnspecified, CIL.SpanConstructor.operation, viewOperandCount, CIL.MemoryOp.argumentCount, CIL.ArrayElement.width, staticInstruction, memoryInstruction, otherMemoryInstruction, checkedAt, viewValid, unspecifiedOperands]
       exact ⟨rfl, rfl, rfl, rfl⟩)
     have narrow : lookupBody.returnNarrow = none := rfl
     have returns : lookupBody.returnsValue = true := rfl
@@ -309,13 +325,13 @@ macro "subtract_lookup" : tactic => `(tactic| (
       simp [leaveFrame]
     apply WP.returned rfl rfl (by
       rw [step_ret_eq]
-      simp [unspecifiedOperands, Value.hasUnspecified, returnFrom, narrow, returns, checkedValue, formValue, refFormed]
+      simp [unspecifiedOperands, Value.hasUnspecified, returnFrom, narrow, returns, checkedValue, checkedAt, viewValid]
       rfl)
-    · simp [left, checkedValue, formValue, refFormed]
+    · simp [left, checkedValue, checkedAt, viewValid]
       rfl
     · rw [left]
       exact ⟨Confined.ofMemoryBelow (staticReference_preserves_memory_below _ _ _ _ resolved) (Nat.le_refl _)
-        (staticReference_extends_allocations _ _ _ _ resolved).next, reference, rfl, afterFormed, afterWorld, loaded⟩))
+        (staticReference_extends_allocations _ _ _ _ resolved).next, reference, rfl, afterFormed, afterWorld, loaded, viewValid⟩))
 
 set_option hygiene false in
 /-- `SubtractImpl` to both returns; `guarded`, `incoming` and `borrow` rewrite the profile's masks in the fast-path
@@ -341,17 +357,13 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
         h6.allocation, h7.allocation, h8.allocation], memory.nextIdentity ≤ id := by
       simp [enter.numeric0.fresh, enter.numeric1.fresh, enter.numeric2.fresh, enter.numeric3.fresh, enter.numeric4.fresh,
         enter.numeric5.fresh, enter.numeric6.fresh, enter.numeric7.fresh, enter.numeric8.fresh]
-    have worldE := enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup
+    have worldE := enter.staticWorld _ valid.wellFormed world
+    have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
+    have validEntered := valid.after_enterFrame enter.setup
     cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftIn, rightIn, leftOld, rightOld,
-      read_reference_valid _ _ _ _ _ leftIn, read_reference_valid _ _ _ _ _ rightIn]
+      validEntered, outputOld]
     have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
       (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
-    have valid4 := valid.after_below kept.accessBelow (Nat.le_refl _) localFormed_4
-    have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-    cil_contract_steps (snapshots := localSnapshots_4) [valid4, outputOld]
-    rename LocalSnapshots stored _ _ => snap5
-    have storedFormed := storedCall.wellFormed
-    cil_contract_steps (snapshots := snap5) [storedCall, outputOld]
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
     have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
     split
@@ -372,13 +384,13 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       cil_contract_call lookup_holds () at lookupSite []
       case precondition => exact ⟨localFormed_10, worldE⟩
       intro final table call
-      obtain ⟨finalFormed, finalWorld, tableRead⟩ := call.post
+      obtain ⟨finalFormed, finalWorld, tableRead, tableView⟩ := call.post
       have snap11 := LocalSnapshots.after_confined_below localSnapshots_10 homes localFormed_10 call.framed (by simp [lookupContract])
       rename ValidCall storedLocal_10 _ _ => valid10
       have validF := valid10.after_confined call.framed finalFormed (by simp [lookupContract])
       rename WritableHomes storedLocal_10 _ _ _ => homes10
       have homesF := homes10.after_confined call.framed localFormed_10
-      cil_contract_steps (snapshots := snap11) [validF, outputOld, tableRead, read_reference_valid _ _ _ _ _ tableRead, table_row final table finalFormed tableRead, bextr_bit]
+      cil_contract_steps (snapshots := snap11) [validF, outputOld, tableRead, tableView, read_reference_valid _ _ _ _ _ tableRead, table_row final table finalFormed tableRead, bextr_bit]
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       have f2 := (f1.then_below (by assumption) (by omega)).trans (call.framed.widen (by simp [lookupContract]))

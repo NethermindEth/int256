@@ -53,22 +53,9 @@ theorem correctness : (shiftValue .left Extracted.program).Holds Extracted.progr
         simp only [List.map, wordView, List.mem_singleton] at member
         subst member
         exact context.homes.writable_at (index := 0) rfl⟩,
-      enterFrame_preserves_static_world _ _ _ _ _ _ valid.wellFormed world enter.setup⟩
-  cil_contract_steps [operatorEntry.frame, enteredInput]
-  apply WP.exists_execution
-  apply WP.local_call context wrapper_holds ⟨input.input, input.count, home⟩ rfl rfl
-    (by cil_checked_step [operatorEntry.frame, context.form_home 0 (by rfl), enteredInput])
-    permitted 0 (.aggregate 32) home rfl rfl
-    (fun _ => .aggregate (numberBytes (UInt256Proof.Shift.result .left (inputValue memory input.input) input.count).toNat 32))
-    (fun _ => (UInt256Proof.Shift.result .left (inputValue memory input.input) input.count).toNat)
-    (fun _ => shift_localNumber _)
-    (fun _ _ post => by simp only [shiftOut, same] at post; exact post)
-  intro final output returned updated
-  have loaded := updated.snapshots.load (index := 0)
-    (.aggregate (numberBytes (UInt256Proof.Shift.result .left (inputValue memory input.input) input.count).toNat 32)) rfl
-    (body := Extracted.method0) (pc := 4)
-    (args := [.reference (.address input.input), .scalar (.i32 input.count)]) (stack := [])
-  cil_contract_steps [loaded, operatorEntry.frame]
-  exact ⟨(updated.leave enter.setup).1, _, rfl, rfl⟩
+      enter.staticWorld _ valid.wellFormed world⟩
+  have homes := context.homes
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [operatorEntry.frame, enteredInput, wrapper_holds]
+  exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 
 end UInt256Proof.Shift.Fixture
