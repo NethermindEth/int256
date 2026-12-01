@@ -39,7 +39,6 @@ macro "shift_store_vector" : tactic => `(tactic| (
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
 macro "shift_call_finish" dir:term:max whole:num sel:term:max call:ident : tactic => `(tactic| (
-  all_goals try exact pre
   refine shiftOut_finish outputOld hold.2 grown (CallResult.framed $call) (CallResult.post $call) ?_ ?_
   · intro id member; exact owned id (by simpa [entry.frame] using member)
   rw [inputValue_words]
@@ -100,8 +99,6 @@ macro "shift_out_route" dir:term:max call:ident : tactic => `(tactic| (
         rw [write_nextIdentity localWrite_6, write_nextIdentity localWrite_5, write_nextIdentity localWrite_4,
           write_nextIdentity localWrite_3, write_nextIdentity localWrite_2, write_nextIdentity localWrite_1]
         exact grown1
-      have pre : storedLocal_6.WellFormed ∧ access storedLocal_6 output 32 1 true = .ok () :=
-        ⟨localFormed_6, (valid.after_below kept.accessBelow (Nat.le_refl _) localFormed_6).writable ⟨output, 32⟩ (by simp)⟩
       have ra := ArgumentView.word_below ((base.2.trans localBelow_1).trans localBelow_2) ⟨input, 32⟩ inputOld
       have rb := ArgumentView.word_below (((base.2.trans localBelow_1).trans localBelow_2).trans localBelow_3) ⟨input, 32⟩ inputOld
       have rc := ArgumentView.word_below ((((base.2.trans localBelow_1).trans localBelow_2).trans localBelow_3).trans localBelow_4) ⟨input, 32⟩ inputOld
@@ -153,8 +150,6 @@ macro "shift_out_route" dir:term:max call:ident : tactic => `(tactic| (
               write_nextIdentity localWrite_4, write_nextIdentity localWrite_3, write_nextIdentity localWrite_2,
               write_nextIdentity localWrite_1]
             exact grown1
-          have pre : storedLocal_7.WellFormed ∧ access storedLocal_7 output 32 1 true = .ok () :=
-            ⟨localFormed_7, (valid.after_below kept.accessBelow (Nat.le_refl _) localFormed_7).writable ⟨output, 32⟩ (by simp)⟩
           have ra := ArgumentView.word_below (((base.2.trans localBelow_1).trans localBelow_2).trans localBelow_3) ⟨input, 32⟩ inputOld
           have rb := ArgumentView.word_below ((((base.2.trans localBelow_1).trans localBelow_2).trans localBelow_3).trans localBelow_4) ⟨input, 32⟩ inputOld
           have rc := ArgumentView.word_below (((((base.2.trans localBelow_1).trans localBelow_2).trans localBelow_3).trans localBelow_4).trans localBelow_5) ⟨input, 32⟩ inputOld
@@ -188,7 +183,6 @@ set_option hygiene false in
 macro "shift_out_counted" dir:term:max : tactic => `(tactic| (
     shift_out_enter
     cil_contract_steps (snapshots := snapshots) [enter.setup, word_count_holds, wordCountContract]
-    all_goals try exact formed
     obtain ⟨-, rfl⟩ := call_1.post
     shift_out_route $dir call_2))
 

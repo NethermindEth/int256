@@ -71,7 +71,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
     (by simp [checkedValue, numericValue, formValue, checkedAt, Except.mapError, ft, Bind.bind, Except.bind,
       Pure.pure, Except.pure, valueEncoding])
     enter.setup
-  cil_contract_steps [valueEntry.frame, $callee:term, read_reference_valid _ _ _ _ _ loaded] with middle value called
+  cil_contract_steps [valueEntry.frame, $callee:term] with middle value called
   case precondition =>
     exact CallingConditions.with_readable_input (inputs := [this])
       ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded

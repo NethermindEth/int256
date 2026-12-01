@@ -4,7 +4,7 @@ import UInt256.LookupTable
 
 /-! The vector `SubtractImpl` against `reportingBinary`: the speculative borrow lanes, the cascade table
     read through `BroadcastLookup`, and tactics that step each extraction; hygiene is off so they see
-    the names a proof binds (`implBody`, `lookupBody`, `lookupIndex`, `lookupSite`, `entry`). -/
+    the names a proof binds (`lookup_holds`, `lookupSite`, `impl_holds`, `entry`). -/
 
 namespace UInt256Proof.SubtractVector
 open CIL.Vector CIL.Safety UInt256Model.Safety
@@ -277,61 +277,19 @@ theorem blend_incoming' (a b : V256) :
 
 end Lanes
 
-/-- The table getter's read-only byte view over the whole 512-byte static table is valid. -/
-theorem table_view_valid {m : Memory} {r : Reference} {a : Allocation} (present : m.allocations r.allocation = some a)
-    (live : a.live = true) (size : a.layout.size = 512) (offset : r.offset = 0)
-    (readable : access m r 512 1 false = .ok ()) :
-    SpanView.validate ⟨.address r, 512, 1, false⟩ m = .ok () := by
-  obtain ⟨a', req⟩ := access_requirements readable
-  have same : a' = a := by have h := req.present; rw [present] at h; exact (Option.some.inj h).symm
-  subst same
-  have none : (a'.layout.referenceSlots.any fun slot => decide (r.offset < slot.1 + slot.2 ∧ slot.1 < r.offset + 512)) = false := by
-    rw [List.any_eq_false]; intro slot member; simpa using req.layout slot member
-  simp only [SpanView.validate, liveAllocation, present, live, offset, nativeLimit] at none ⊢
-  simp only [Nat.zero_add] at none
-  simp [size]
-  rw [none]
-  rfl
-
 set_option hygiene false in
 /-- The `BroadcastLookup` getter: `ldsflda` of the table, a 512-byte span, `ret`. -/
-macro "subtract_lookup" : tactic => `(tactic| (
+macro "subtract_lookup" : tactic => `(tactic| set_option maxRecDepth 16384 in (
     rintro ⟨⟩ memory ⟨formed, world⟩
-    obtain ⟨descriptor, sites, bytes, plain⟩ : ∃ d, lookupBody.staticSites = [(0, d)] ∧
-        d.bytes = cascadeTable ∧ d.opaqueValue = false := ⟨_, rfl, by decide +kernel, by decide +kernel⟩
-    have selected := program_static_sites_valid Extracted.program lookupIndex _ lookupIndex.found (0, descriptor)
-      (by simp [sites])
-    obtain ⟨after, reference, resolved, afterWorld, binding⟩ :=
-      staticReference_valid_result descriptor _ memory formed world selected (fun h => absurd h (by simp [plain]))
-    obtain ⟨offset, allocation, present, live, _, size, _, contents, loaded, known⟩ := binding
-    rw [known plain, bytes] at loaded
-    have length : cascadeTable.length = 512 := by decide +kernel
-    rw [length] at loaded
-    have afterFormed := staticReference_preserves_wellFormed _ _ _ _ formed resolved
-    have address := staticAddress_resolved (body := lookupBody) (pc := 0) (by simp [CIL.Method.staticAt, sites]) resolved
-    have readable := read_access loaded
-    rw [bytes, length] at size
-    have viewValid := table_view_valid present live size offset readable
-    apply WP.enter (body := lookupBody) lookupIndex.found rfl rfl
-    apply WP.step rfl rfl (by rw [step_ldsflda_eq, address])
-    apply WP.step rfl rfl (by rfl)
-    apply WP.step rfl rfl (by
-      rw [step_newobj_memory (link := rfl) (found := by rfl) (count := rfl)]
-      simp [Except.mapError, Pure.pure, Except.pure, Bind.bind, Except.bind, modelStep_memory, viewOperands, spanView, Value.hasUnspecified, CIL.Value.hasUnspecified, CIL.SpanConstructor.operation, viewOperandCount, CIL.MemoryOp.argumentCount, CIL.ArrayElement.width, staticInstruction, memoryInstruction, otherMemoryInstruction, checkedAt, viewValid, unspecifiedOperands]
-      exact ⟨rfl, rfl, rfl, rfl⟩)
-    have narrow : lookupBody.returnNarrow = none := rfl
-    have returns : lookupBody.returnsValue = true := rfl
-    have left : leaveFrame { activation := memory.nextIdentity, locals := [], owned := [] } after = after := by
-      simp [leaveFrame]
-    apply WP.returned rfl rfl (by
-      rw [step_ret_eq]
-      simp [unspecifiedOperands, Value.hasUnspecified, returnFrom, narrow, returns, checkedValue, checkedAt, viewValid]
-      rfl)
-    · simp [left, checkedValue, checkedAt, viewValid]
-      rfl
-    · rw [left]
-      exact ⟨Confined.ofMemoryBelow (staticReference_preserves_memory_below _ _ _ _ resolved) (Nat.le_refl _)
-        (staticReference_extends_allocations _ _ _ _ resolved).next, reference, rfl, afterFormed, afterWorld, loaded, viewValid⟩))
+    cil_contract_steps []
+    obtain ⟨_, _, _, _, _, _, _, _, loaded, known⟩ := ‹StaticBindingValid _ _ _›
+    refine ⟨Confined.ofMemoryBelow (by assumption) (Nat.le_refl _) (by assumption), _, rfl, by assumption,
+      by assumption, ?_, by assumption⟩
+    rw [known rfl] at loaded
+    have table : ∀ {m : Memory} {r : Reference} {bytes : List (BitVec 8)}, bytes = cascadeTable →
+        read m r bytes.length 1 = .ok bytes → read m r 512 1 = .ok cascadeTable := by
+      rintro _ _ _ rfl h; rwa [show cascadeTable.length = 512 by decide +kernel] at h
+    exact table (by decide +kernel) loaded))
 
 set_option hygiene false in
 /-- `SubtractImpl` to both returns; `guarded`, `incoming` and `borrow` rewrite the profile's masks in the fast-path
@@ -359,9 +317,8 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
         enter.numeric5.fresh, enter.numeric6.fresh, enter.numeric7.fresh, enter.numeric8.fresh]
     have worldE := enter.staticWorld _ valid.wellFormed world
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-    have validEntered := valid.after_enterFrame enter.setup
     cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftIn, rightIn, leftOld, rightOld,
-      validEntered, outputOld]
+      (valid.after_enterFrame enter.setup), outputOld]
     have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
       (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
@@ -390,7 +347,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       have validF := valid10.after_confined call.framed finalFormed (by simp [lookupContract])
       rename WritableHomes storedLocal_10 _ _ _ => homes10
       have homesF := homes10.after_confined call.framed localFormed_10
-      cil_contract_steps (snapshots := snap11) [validF, outputOld, tableRead, tableView, read_reference_valid _ _ _ _ _ tableRead, table_row final table finalFormed tableRead, bextr_bit]
+      cil_contract_steps (snapshots := snap11) [validF, outputOld, tableRead, tableView, table_row final table finalFormed tableRead, bextr_bit]
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       have f2 := (f1.then_below (by assumption) (by omega)).trans (call.framed.widen (by simp [lookupContract]))

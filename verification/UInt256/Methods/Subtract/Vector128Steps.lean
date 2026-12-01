@@ -142,21 +142,11 @@ macro "sub_vector128" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  -- The walker does not split a 32-byte read into the 16-byte halves the Vector128 loads take.
-  have leftLo := read_slice_bytes_zero formed leftIn 16 (by decide) (by decide)
-  have rightLo := read_slice_bytes_zero formed rightIn 16 (by decide) (by decide)
-  have leftHi := read_slice_bytes formed leftIn 16 16 (by decide) (by decide)
-  have rightHi := read_slice_bytes formed rightIn 16 16 (by decide) (by decide)
-  have leftLoadLo := loadValue_of_read (by decide) leftLo
-  have rightLoadLo := loadValue_of_read (by decide) rightLo
-  have leftLoadHi := loadValue_of_read (by decide) leftHi
-  have rightLoadHi := loadValue_of_read (by decide) rightHi
   have d12 := homes.distinct 11 12 _ _ _ _ (by decide) rfl rfl
   have d13 := homes.distinct 11 13 _ _ _ _ (by decide) rfl rfl
   have d14 := homes.distinct 11 14 _ _ _ _ (by decide) rfl rfl
   have d15 := homes.distinct 11 15 _ _ _ _ (by decide) rfl rfl
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftLoadLo, rightLoadLo,
-    leftLoadHi, rightLoadHi, borrow_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, borrow_holds, stored]
   split
   next guard =>
     cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn, d12, d13, d14, d15]

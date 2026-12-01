@@ -66,7 +66,6 @@ theorem scalar_correctness : (returningBinary (UInt256Model.Bitwise.applyBinary 
         subst member
         exact context.homes.writable_at (index := 0) rfl⟩,
       enter.staticWorld _ valid.wellFormed world⟩
-  have homes := context.homes
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredLeft, enteredRight, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩
 

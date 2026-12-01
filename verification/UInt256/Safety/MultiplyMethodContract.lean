@@ -327,12 +327,6 @@ theorem signExtend_flag (x y : BitVec 64) :
     BitVec.signExtend 64 (if x + y < x then 1#32 else 0#32) = carryOf x y := by
   unfold carryOf; split <;> rfl
 
-/-- The caller's writable output stays writable at any memory that keeps the caller's allocations. -/
-theorem word_pre_of_below {m current : Memory} {out : Reference} (chain : MemoryBelow m.nextIdentity m current)
-    (formed : current.WellFormed) (old : out.allocation < m.nextIdentity) (writable : access m out 32 1 true = .ok ()) :
-    current.WellFormed ∧ access current out 32 1 true = .ok () :=
-  ⟨formed, (chain.access out old 32 1 true).trans writable⟩
-
 /-- A readable 32-byte view encodes back to its own bytes. -/
 theorem inputValue_numberBytes (memory : Memory) (reference : Reference) :
     numberBytes (inputValue memory reference).toNat 32 = (⟨reference, 32⟩ : ArgumentView).bytes memory := by
@@ -389,7 +383,6 @@ macro "kernel_walk" entry:ident : tactic => do
   have xRead := (enter.entryMemory.kept.read x (mFormed.form_bound xFormed) 32 1).trans (valid.input_snapshot ⟨x, 32⟩ (by simp))
   have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
-  all_goals try exact ⟨valid.wellFormed, valid.writable ⟨out, 32⟩ (by simp)⟩
   subst_call_posts
   obtain ⟨framed, readback⟩ := kernel_finish (by assumption) (by assumption) (by assumption) rfl (by assumption) owned outOld
   refine ⟨framed, (), rfl, readback.trans ?_⟩
@@ -588,7 +581,6 @@ macro "multiply_proofs" product:ident : command => `(
     by_cases big : 1#64 < y
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-      all_goals try exact ⟨valid.wellFormed, valid.writable ⟨out, 32⟩ (by simp)⟩
       subst_call_posts
       obtain ⟨framed, readback⟩ := kernel_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl (by assumption) owned outOld
       refine ⟨framed, (), rfl, readback.trans ?_⟩
@@ -601,7 +593,6 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-        all_goals try exact word_pre_of_below enter.entryMemory.kept enteredFormed outOld (valid.writable ⟨out, 32⟩ (by simp))
         obtain ⟨framed, readback⟩ := kernel_finish enter.entryMemory.kept (by assumption) enteredFormed rfl (by assumption) owned outOld
         refine ⟨framed, (), rfl, readback.trans ?_⟩
         dsimp only
@@ -738,7 +729,6 @@ macro "multiply_proofs" product:ident : command => `(
       simp only [BitVec.or_eq_zero_iff] at narrow
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mul64_holds, store_holds]
-      all_goals try exact ⟨valid.wellFormed, valid.writable ⟨out, 32⟩ (by simp)⟩
       subst_call_posts
       obtain ⟨framed, readback⟩ := kernel_finish (by assumption) (by assumption) (by assumption) rfl (by assumption) owned outOld
       refine ⟨framed, (), rfl, readback.trans ?_⟩

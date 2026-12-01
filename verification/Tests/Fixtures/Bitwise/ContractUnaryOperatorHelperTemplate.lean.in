@@ -78,7 +78,6 @@ theorem correct : (returningUnary (~~~·) Extracted.program).Holds Extracted.pro
         subst member
         exact context.homes.writable_at (index := 0) rfl⟩,
       enter.staticWorld _ valid.wellFormed world⟩
-  have homes := context.homes
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredInput, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 

@@ -267,18 +267,9 @@ macro "arm_vector_enter" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  have leftLo := read_slice_bytes_zero formed leftIn 16 (by decide) (by decide)
-  have rightLo := read_slice_bytes_zero formed rightIn 16 (by decide) (by decide)
-  have leftHi := read_slice_bytes formed leftIn 16 16 (by decide) (by decide)
-  have rightHi := read_slice_bytes formed rightIn 16 16 (by decide) (by decide)
-  have leftLoadLo := loadValue_of_read (by decide) leftLo
-  have rightLoadLo := loadValue_of_read (by decide) rightLo
-  have leftLoadHi := loadValue_of_read (by decide) leftHi
-  have rightLoadHi := loadValue_of_read (by decide) rightHi
   have entryWritable := valid.writable ⟨output, 32⟩ (by simp)
   have entryFormed := valid.wellFormed
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftLoadLo, rightLoadLo,
-    leftLoadHi, rightLoadHi]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
@@ -388,7 +379,6 @@ macro "add_operand_arm" : tactic => `(tactic| (
         operand_leaf ripple_arm_n2 _ (W 8) (W 16) (W 24) _ (BitVec.not_le.mp c0) (Decidable.of_not_not c1) n2
       next c2 =>
         cil_contract_steps (snapshots := localSnapshots_7) [stored]
-        case precondition => simp only [limbStore]; exact ValidCall.word_pre validIn
         case postcondition =>
           have r := ripple_arm_3 _ (W 8) (W 16) (W 24) _ (BitVec.not_le.mp c0) (Decidable.of_not_not c1)
             (Decidable.of_not_not c2)
@@ -440,20 +430,11 @@ macro "add_vector128_sse" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  have leftLo := read_slice_bytes_zero formed leftIn 16 (by decide) (by decide)
-  have rightLo := read_slice_bytes_zero formed rightIn 16 (by decide) (by decide)
-  have leftHi := read_slice_bytes formed leftIn 16 16 (by decide) (by decide)
-  have rightHi := read_slice_bytes formed rightIn 16 16 (by decide) (by decide)
-  have leftLoadLo := loadValue_of_read (by decide) leftLo
-  have rightLoadLo := loadValue_of_read (by decide) rightLo
-  have leftLoadHi := loadValue_of_read (by decide) leftHi
-  have rightLoadHi := loadValue_of_read (by decide) rightHi
   have d16 := homes.distinct 15 16 _ _ _ _ (by decide) rfl rfl
   have d17 := homes.distinct 15 17 _ _ _ _ (by decide) rfl rfl
   have d18 := homes.distinct 15 18 _ _ _ _ (by decide) rfl rfl
   have d19 := homes.distinct 15 19 _ _ _ _ (by decide) rfl rfl
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftLoadLo, rightLoadLo,
-    leftLoadHi, rightLoadHi, carry_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, carry_holds, stored]
   split
   next guard =>
     cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn, d16, d17, d18, d19]

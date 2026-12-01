@@ -54,7 +54,6 @@ theorem correctness : (shiftValue .left Extracted.program).Holds Extracted.progr
         subst member
         exact context.homes.writable_at (index := 0) rfl⟩,
       enter.staticWorld _ valid.wellFormed world⟩
-  have homes := context.homes
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [operatorEntry.frame, enteredInput, wrapper_holds]
   exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 

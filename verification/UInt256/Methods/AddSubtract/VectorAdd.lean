@@ -75,11 +75,6 @@ theorem load_vector {m : Memory} {r : Reference} {x : BitVec 256}
   rw [byteNumber_numberBytes, Nat.mod_eq_of_lt (by simpa using x.isLt)] at loaded
   simpa [numericOfWidth] using loaded
 
-/-- A vector stored as bytes and decoded again is the vector. -/
-theorem vector_bytes (x : BitVec 256) : BitVec.ofNat 256 (byteNumber (numberBytes x.toNat 32)) = x := by
-  rw [byteNumber_numberBytes, Nat.mod_eq_of_lt (by simpa using x.isLt)]
-  simp
-
 theorem value_kept {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
     {reference : Reference} (old : reference.allocation < watermark) :
     inputValue after reference = inputValue before reference := by
@@ -123,7 +118,7 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
   have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftOld, rightOld,
-    load_vector, valid.wellFormed]
+    valid.wellFormed]
   -- The speculative sum rereads the sum, whose readback precedes two later output writes.
   cil_contract_steps (snapshots := localSnapshots_1)
     [load_vector (read_apart (read_apart readback written_1 rM) written_2 rI),
@@ -147,7 +142,7 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
   have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
   refine ⟨framed.after_leaveFrame owned, (), rfl, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp only [lv, rv, propagationMask, vector_bytes, $carry,*] at readback readback_1 readback_2 readback_3 readback_4 ⊢
+    simp only [lv, rv, propagationMask, $carry,*] at readback readback_1 readback_2 readback_3 readback_4 ⊢
   · exact (keep.read output outputOld 32 1).trans (read_apart readback_3 written_4 oF)
   · exact (keep.read result resultOld 32 1).trans (read_apart (read_apart (read_apart (read_apart
       readback written_1 rM) written_2 rI) written_3 (Ne.symm oR)) written_4 rF)
@@ -181,7 +176,7 @@ macro "add_finish" : tactic => `(tactic| (
   have validF := valid4.after_confined call.framed finalFormed (by simp [UInt256Proof.SubtractVector.lookupContract])
   rename WritableHomes storedLocal_4 _ _ _ => homes4
   have homesF := homes4.after_confined call.framed localFormed_4
-  cil_contract_steps (snapshots := snap) [validF, homesF, outputOld, tableRead, tableView, read_reference_valid _ _ _ _ _ tableRead,
+  cil_contract_steps (snapshots := snap) [validF, homesF, outputOld, tableRead, tableView,
     UInt256Proof.SubtractVector.table_row final table finalFormed tableRead]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
@@ -258,12 +253,7 @@ set_option hygiene false in
 /-- The cascade path: `FinishAdd`'s output and returned flag, with its inputs restated in lane-vector form. -/
 macro "add_finished" : tactic => `(tactic| (
   cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin, valid.wellFormed]
-  have finished : output_2 = if 0 < moveMask64 (propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right))) +
-      2 * moveMask64 (generatedCarry (inputValue entered left) (inputValue entered right)) &&& 16 then 1 else 0 := call_2.post.1
-  have finRead : read called_2 output 32 1 = .ok (numberBytes (zip256 (· + ·) (zip256 (· + ·) (inputValue entered left) (inputValue entered right))
-      (UInt256Proof.SIMD.cascadeVector (UInt256Proof.SIMD.cascadeIndex (moveMask64 (generatedCarry (inputValue entered left) (inputValue entered right)))
-        (moveMask64 (propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right))))))).toNat 32) :=
-    call_2.post.2
+  obtain ⟨finished, finRead⟩ := call_2.post
   have finReadOut := ((leaveFrame_preserves_memory_below _ called_2 _ owned).read output outputOld 32 1).trans finRead
   rw [cascade_sum_value, leftKept, rightKept] at finReadOut))
 
@@ -289,7 +279,6 @@ macro "add_reporting" : tactic => `(tactic| (
   add_enter
   split
   next guard =>
-    simp only [show (1#32 = 0#32) = False from by decide, not_false_eq_true, ite_true]
     cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [valid.wellFormed]
     refine ⟨prepared.after_leaveFrame owned, _, rfl, ?_, ?_⟩
     · rw [← leftKept, ← rightKept]
@@ -298,7 +287,6 @@ macro "add_reporting" : tactic => `(tactic| (
         (outRead.trans ?_)
       rw [fast_sum_value _ _ (parent_of_full _ _ guard), leftKept, rightKept]
   next guard =>
-    simp only [not_true_eq_false, ite_false]
     add_finished
     have cascaded := cascade_flag_value (inputValue entered left) (inputValue entered right)
     simp only [gt_iff_lt] at cascaded

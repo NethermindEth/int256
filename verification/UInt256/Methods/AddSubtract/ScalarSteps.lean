@@ -199,10 +199,6 @@ def binaryHelper (operation : BitVec 256 → BitVec 256 → BitVec 256) (flag : 
   post i initial final v := v = flagWord (flag (inputValue initial i.left) (inputValue initial i.right)) ∧
     read final i.output 32 1 = .ok (numberBytes (operation (inputValue initial i.left) (inputValue initial i.right)).toNat 32)
 
-theorem ValidCall.word_pre {m : Memory} {inputs : List ArgumentView} {o : Reference} {u0 u1 u2 u3 : BitVec 64}
-    (valid : ValidCall m inputs [⟨o, 32⟩]) : wordContract.pre ⟨o, u0, u1, u2, u3⟩ m :=
-  ⟨valid.wellFormed, valid.writable ⟨o, 32⟩ (by simp)⟩
-
 /-- Caller memory kept below the frame, then a call confined to the output, then the frame retires. -/
 theorem frame_finish {memory before final : Memory} {frame : Frame} {output : Reference} {bytes : List (BitVec 8)}
     (outputOld : output.allocation < memory.nextIdentity) (preserved : MemoryBelow memory.nextIdentity memory before)
@@ -230,17 +226,12 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   have validIn := valid.after_enterFrame enter.setup
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, validIn, $facts,*]
   have grownE := enter.entryMemory.grown
-  -- A call before the carry load ends the walk; resume with caller access through it.
-  try (
-    have pairKept := (call.framed.nil_memoryBelow.weaken grownE).trans localBelow
-    have validMid := valid.after_memoryBelow (enter.entryMemory.kept.trans pairKept) localFormed
-    cil_contract_steps (snapshots := localSnapshots) [carryIn, validMid]
-    have pairPost : output = x + y := call.post
-    subst pairPost)
+  -- An extracted pure pair helper leaves its result symbolic; its post gives the sum.
+  try (have pairPost : output = x + y := call.post; subst pairPost)
   have sumOld := formed.access_bound sumWritable
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept : MemoryBelow memory.nextIdentity memory storedLocal_1 := by
-    first | exact enter.entryMemory.kept.trans (localBelow.trans localBelow_1) | exact enter.entryMemory.kept.trans pairKept
+    first | exact enter.entryMemory.kept.trans (localBelow.trans localBelow_1) | exact enter.entryMemory.kept.trans (‹MemoryBelow memory.nextIdentity _ called›.trans (localBelow.trans localBelow_1))
   simp only [Nat.add_zero] at written written_1 readback readback_1
   have framed := ((Confined.ofMemoryBelow (footprint := [(carry, 8), (sum, 8)]) kept (Nat.le_refl _) (by omega)).trans
     (Confined.write_within written ⟨_, List.mem_cons_self .., rfl, by simp, by simp [numberBytes_length]⟩)).trans
@@ -279,7 +270,7 @@ set_option hygiene false in
 macro "limb_store" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-  cil_contract_steps [valid, valid.output_offset_formed ⟨this, 32⟩ (by simp) 0 (by simp)]
+  cil_contract_steps [valid]
   obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
     (storedCall_3.writable _ (by simp))
   exact ⟨framed, (), rfl, readback⟩))
@@ -294,7 +285,6 @@ macro "store_order" : tactic => `(tactic| (
 set_option hygiene false in
 /-- One leaf of the one-word ripple: `StoreLimbs` and the 0/1 return. -/
 macro "operand_leaf " ripple:term : tactic => `(tactic| (
-  case precondition => simp only [limbStore]; exact ValidCall.word_pre validIn
   case postcondition =>
     have r := $ripple
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
@@ -394,7 +384,6 @@ macro "scalar_frame " checked:term : tactic => `(tactic| (
 set_option hygiene false in
 /-- The four-step limb chain and `StoreLimbs`, closed by `chain` on the words each step read. -/
 macro "chain_finish " chain:ident : tactic => `(tactic| (
-  case precondition => simp only [limbStore]; exact ValidCall.word_pre ‹ValidCall called_4 _ _›
   case postcondition =>
     have grows : memory.nextIdentity ≤ called_4.nextIdentity := by
       have := call_1.framed.1; have := call_2.framed.1; have := call_3.framed.1; have := call_4.framed.1
