@@ -60,10 +60,6 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if b.toNat < a.toN
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps [method2_correctness, enteredCall, enteredSwapped, helperEntry.frame, el, er] with middle value called
-  have post := called.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
   have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩

@@ -51,10 +51,6 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   case precondition =>
     exact CallingConditions.with_readable_input (inputs := [])
       ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded
-  have post := called.post
-  simp only [readOnlyScalar] at post
-  subst post
-  cil_contract_steps []
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _

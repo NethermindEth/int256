@@ -42,6 +42,7 @@ set_option hygiene false in
 macro "prim_eq_scalar_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
+  have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   have validE := valid.after_enterFrame enter.setup
@@ -68,9 +69,6 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     have worldS := write_preserves_static_world _ _ _ _ _ _ (inv.staticWorld worldE) localWrite
     exact CallingConditions.with_readable_input (program := Extracted.program) (inputs := [this]) (outputs := [])
       ⟨validF, worldS⟩ readback
-  have post : output = _ := call.post
-  subst post
-  cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) []
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
   refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
@@ -88,8 +86,8 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     have := w.isLt
     simp [words_toNat]
     omega
-  rw [inputValue_below kept (valid.input_bound (input := ⟨this, 32⟩) (by simp)), homeValue]
-  simp only [bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
+  rw [inputValue_below kept thisOld, homeValue]
+  simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
@@ -109,30 +107,27 @@ set_option hygiene false in
 macro "prim_eq_vector_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
+  have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   have validE := valid.after_enterFrame enter.setup
   have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
   have worldE := enter.staticWorld _ valid.wellFormed world
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et, leaf_holds]
-  have post : output = _ := call.post
-  subst post
-  cil_contract_steps []
   refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
     call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simpa [coreEntry.frame] using enter.numeric0.fresh
   show _ = _
-  rw [inputValue_below enter.entryMemory.kept (valid.input_bound (input := ⟨this, 32⟩) (by simp))]
-  simp only [BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
+  rw [inputValue_below enter.entryMemory.kept thisOld]
+  simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
 macro "prim_eq_forward" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [$holds] with middle value called
-  have post : value = _ := called.post
-  subst post
-  cil_contract_steps []
+  -- A wrapper that computes on the callee's result stops before `ret`; substitute it and resume.
+  try (have post : value = _ := called.post; subst post; cil_contract_steps [])
   exact ⟨called.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
 
 /-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/
@@ -146,9 +141,6 @@ macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
     exact ⟨Confined.refl _ _, _, rfl, by show _ = _; simp [negative]⟩
   · simp only [negative, ↓reduceIte]
     cil_contract_steps [$holds] with middle value called
-    have post : value = _ := called.post
-    subst post
-    cil_contract_steps []
     exact ⟨called.framed, _, rfl, by show _ = _; simp [negative]⟩))
 
 set_option hygiene false in

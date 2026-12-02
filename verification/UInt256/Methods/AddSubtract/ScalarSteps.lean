@@ -250,8 +250,8 @@ macro "sub_borrow" " [" facts:term,* "]" : tactic => `(tactic| (
   have valid : ValidCall memory [⟨carry, 8⟩] [⟨carry, 8⟩, ⟨sum, 8⟩] :=
     ⟨formed, by simpa using ⟨_, carryRead⟩, by simpa using ⟨carryWritable, sumWritable⟩⟩
   cil_contract_steps [carryRead, valid, $facts,*]
-  -- A pure call computing the difference ends the walk; its contract keeps memory, so resume.
-  try (obtain ⟨pairValue, pairSame⟩ := call.post; subst pairSame pairValue; cil_contract_steps [carryRead, valid])
+  -- A pure difference call keeps memory; substituting its post lets `carryRead` apply after it.
+  try (obtain ⟨pairValue, pairSame⟩ := call.post; subst pairSame pairValue)
   have carryMid : read stored carry 8 1 = .ok (numberBytes c.toNat 8) :=
     write_preserves_disjoint_read written carryRead (Or.inl apart)
   cil_contract_steps [carryMid]
@@ -409,17 +409,13 @@ set_option hygiene false in
 /-- `AddScalar`: the two narrow delegations, then four `AddWithCarry` steps and `StoreLimbs`. -/
 macro "add_scalar" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output detect)
-  have d3 := homes.distinct 2 3 _ _ _ _ (by decide) rfl rfl
-  have d4 := homes.distinct 2 4 _ _ _ _ (by decide) rfl rfl
-  have d5 := homes.distinct 2 5 _ _ _ _ (by decide) rfl rfl
-  have d6 := homes.distinct 2 6 _ _ _ _ (by decide) rfl rfl
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, carry_holds, stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, carry_holds, stored]
     split
     next leftWide =>
-      cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, carry_holds, stored, d3, d4, d5, d6]
+      cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, carry_holds, stored]
       chain_finish carry_chain
     next leftNarrow =>
       cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, carry_holds, stored]
@@ -432,14 +428,10 @@ set_option hygiene false in
 /-- `SubtractScalar`: the narrow right delegation, then four `SubtractWithBorrow` steps and `StoreLimbs`. -/
 macro "sub_scalar" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output)
-  have d2 := homes.distinct 1 2 _ _ _ _ (by decide) rfl rfl
-  have d3 := homes.distinct 1 3 _ _ _ _ (by decide) rfl rfl
-  have d4 := homes.distinct 1 4 _ _ _ _ (by decide) rfl rfl
-  have d5 := homes.distinct 1 5 _ _ _ _ (by decide) rfl rfl
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, borrow_holds, stored]
   split
   next rightWide =>
-    cil_contract_steps (snapshots := localSnapshots) [operand_holds, borrow_holds, stored, d2, d3, d4, d5]
+    cil_contract_steps (snapshots := localSnapshots) [operand_holds, borrow_holds, stored]
     chain_finish borrow_chain
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, borrow_holds, stored]

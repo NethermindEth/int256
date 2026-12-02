@@ -5,7 +5,7 @@ import UInt256.Methods.Add.Vector256Math
 /-! The vector `Add`/`AddOverflow` against `wrappingBinary`/`reportingBinary`: `PrepareAdd` stores the
     speculative sum and its masks into five caller homes, `FinishAdd` resolves full-lane cascades through
     `BroadcastLookup`. Hygiene is off in the tactics so they see the names a proof binds (`prepareEntry`,
-    `finishEntry`, `entry`, `prepare_holds`, `finish_holds`, `lookup_holds`, `lookupSite`). -/
+    `finishEntry`, `entry`, `prepare_holds`, `finish_holds`, `lookup_holds`). -/
 
 namespace UInt256Proof.AddVector
 open CIL.Vector CIL.Safety UInt256Model.Safety UInt256Proof.Add.Safety UInt256Proof.Add.Vector256
@@ -69,12 +69,6 @@ theorem read_apart {before after : Memory} {r t : Reference} {bytes v : List (Bi
     (apart : r.allocation ≠ t.allocation) : read after r 32 1 = .ok v :=
   write_preserves_disjoint_read written h (Or.inl apart)
 
-theorem load_vector {m : Memory} {r : Reference} {x : BitVec 256}
-    (h : read m r 32 1 = .ok (numberBytes x.toNat 32)) : loadValue m (.address r) 32 = .ok (.v256 x) := by
-  have loaded := loadValue_of_read (width := 32) (by decide) h
-  rw [byteNumber_numberBytes, Nat.mod_eq_of_lt (by simpa using x.isLt)] at loaded
-  simpa [numericOfWidth] using loaded
-
 theorem value_kept {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
     {reference : Reference} (old : reference.allocation < watermark) :
     inputValue after reference = inputValue before reference := by
@@ -94,8 +88,8 @@ theorem masked_carry (mask : BitVec 256) :
     UInt256Proof.Subtract.Vector256.incoming_packed]
 
 set_option hygiene false in
-/-- `PrepareAdd` against `prepareContract`: the rereads of the sum after later output writes resume the walk with the
-    sum's readback; `carry` rewrites the profile's mask and incoming forms to `generatedCarry` and `incomingCarry`. -/
+/-- `PrepareAdd` against `prepareContract`; `carry` rewrites the profile's mask and incoming forms to
+    `generatedCarry` and `incomingCarry`. -/
 macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   rintro ⟨left, right, output, result, mask, incoming, full⟩ memory ⟨valid, distinct⟩
   simp only [List.pairwise_cons, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
@@ -119,14 +113,6 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftOld, rightOld,
     valid.wellFormed]
-  -- The speculative sum rereads the sum, whose readback precedes two later output writes.
-  cil_contract_steps (snapshots := localSnapshots_1)
-    [load_vector (read_apart (read_apart readback written_1 rM) written_2 rI),
-      load_vector readback_2, valid.wellFormed]
-  -- The full lanes reread the sum.
-  cil_contract_steps (snapshots := localSnapshots_1)
-    [load_vector (read_apart (read_apart (read_apart readback written_1 rM) written_2 rI)
-        written_3 (Ne.symm oR)), valid.wellFormed]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have grownE := enter.entryMemory.grown
   have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
@@ -165,24 +151,13 @@ macro "add_finish" : tactic => `(tactic| (
   have validIn := valid.after_enterFrame enter.setup
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, outputOld, valid.wellFormed]
-  cil_contract_call lookup_holds () at lookupSite []
-  case precondition => exact ⟨localFormed_4, worldE⟩
-  intro final table call
-  obtain ⟨finalFormed, finalWorld, tableRead, tableView⟩ := call.post
-  have snap := LocalSnapshots.after_confined_below localSnapshots_4 homes localFormed_4 call.framed
-    (by simp [UInt256Proof.SubtractVector.lookupContract])
-  rename ValidCall storedLocal_4 _ _ => valid4
-  have validF := valid4.after_confined call.framed finalFormed (by simp [UInt256Proof.SubtractVector.lookupContract])
-  rename WritableHomes storedLocal_4 _ _ _ => homes4
-  have homesF := homes4.after_confined call.framed localFormed_4
-  cil_contract_steps (snapshots := snap) [validF, homesF, outputOld, tableRead, tableView,
-    UInt256Proof.SubtractVector.table_row final table finalFormed tableRead]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, outputOld, valid.wellFormed, lookup_holds,
+    UInt256Proof.SubtractVector.table_row]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
     (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
   have before := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
-    (call.framed.widen (by simp [UInt256Proof.SubtractVector.lookupContract]))
+    (call_1.framed.widen (by simp [UInt256Proof.SubtractVector.lookupContract]))
   have framed := (before.then_below localBelow_5 localGrown_5).trans
     (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
   refine ⟨framed.after_leaveFrame owned, _, rfl, rfl, ?_⟩

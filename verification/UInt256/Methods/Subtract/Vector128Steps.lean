@@ -90,24 +90,6 @@ theorem numberBytes_halves (x : V256) :
   simp only [show (256 : Nat) ^ 16 = 2 ^ 128 by decide] at *
   omega
 
-/-- Two 16-byte stores to the halves of a 32-byte output write it, confined to it. -/
-theorem two_half_writes {m m1 m2 : CIL.Safety.Memory} {this : Reference} {lo hi : Nat}
-    (w0 : write m this (numberBytes lo 16) 1 = .ok m1)
-    (w1 : write m1 { this with offset := this.offset + 16 } (numberBytes hi 16) 1 = .ok m2)
-    (formed : m.WellFormed) (writable : access m this 32 1 true = .ok ()) :
-    Confined [(this, 32)] m m2 ∧ read m2 this 32 1 = .ok (numberBytes lo 16 ++ numberBytes hi 16) := by
-  have framed := (Confined.write_within (footprint := [(this, 32)]) w0
-      ⟨(this, 32), List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩).trans
-    (Confined.write_within (footprint := [(this, 32)]) w1
-      ⟨(this, 32), List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-  obtain ⟨allocation, ready⟩ :=
-    access_requirements ((framed.access_write this (formed.access_bound writable) 32 1).trans writable)
-  have r0 := write_readback _ _ _ _ _ w0
-  have r1 := write_readback _ _ _ _ _ w1
-  rw [numberBytes_length] at r0 r1
-  have kept := write_preserves_disjoint_read w1 r0 (Or.inr (Or.inl (by simp)))
-  exact ⟨framed, read_append (left := 16) (right := 16) ready.access kept r1⟩
-
 theorem mask64_positive (p : Bool) : (if 0#64 < mask64 p then (1#32) else 0#32) = if p then 1 else 0 := by
   cases p <;> decide
 
@@ -142,14 +124,10 @@ macro "sub_vector128" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  have d12 := homes.distinct 11 12 _ _ _ _ (by decide) rfl rfl
-  have d13 := homes.distinct 11 13 _ _ _ _ (by decide) rfl rfl
-  have d14 := homes.distinct 11 14 _ _ _ _ (by decide) rfl rfl
-  have d15 := homes.distinct 11 15 _ _ _ _ (by decide) rfl rfl
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, borrow_holds, stored]
   split
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn, d12, d13, d14, d15]
+    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
@@ -161,9 +139,8 @@ macro "sub_vector128" : tactic => `(tactic| (
         | (simp only [zip128, lane128_0, lane128_1, sse_incoming_high]; done)
         | (simp only [zip128, lane128_0, lane128_1, adv_incoming]; done))
       guard
-    have validLast := ‹ValidCall storedLocal_9 _ _›
-    obtain ⟨framed, readback⟩ := two_half_writes written_1 written_2 validLast.wellFormed
-      (validLast.writable ⟨output, 32⟩ (by simp))
+    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+      written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
@@ -171,7 +148,7 @@ macro "sub_vector128" : tactic => `(tactic| (
     · exact flag
     · exact congrArg Except.ok bytes
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn, d12, d13, d14, d15]
+    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn]
     chain_finish borrow_chain))
 
 set_option hygiene false in

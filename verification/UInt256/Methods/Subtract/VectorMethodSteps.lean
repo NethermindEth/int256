@@ -279,17 +279,13 @@ end Lanes
 
 set_option hygiene false in
 /-- The `BroadcastLookup` getter: `ldsflda` of the table, a 512-byte span, `ret`. -/
-macro "subtract_lookup" : tactic => `(tactic| set_option maxRecDepth 16384 in (
+macro "subtract_lookup" : tactic => `(tactic| (
     rintro ⟨⟩ memory ⟨formed, world⟩
     cil_contract_steps []
-    obtain ⟨_, _, _, _, _, _, _, _, loaded, known⟩ := ‹StaticBindingValid _ _ _›
-    refine ⟨Confined.ofMemoryBelow (by assumption) (Nat.le_refl _) (by assumption), _, rfl, by assumption,
+    refine ⟨Confined.ofMemoryBelow staticBelow (Nat.le_refl _) staticGrown, _, rfl, by assumption,
       by assumption, ?_, by assumption⟩
-    rw [known rfl] at loaded
-    have table : ∀ {m : Memory} {r : Reference} {bytes : List (BitVec 8)}, bytes = cascadeTable →
-        read m r bytes.length 1 = .ok bytes → read m r 512 1 = .ok cascadeTable := by
-      rintro _ _ _ rfl h; rwa [show cascadeTable.length = 512 by decide +kernel] at h
-    exact table (by decide +kernel) loaded))
+    rw [staticRead]
+    exact congrArg Except.ok (by decide +kernel)))
 
 set_option hygiene false in
 /-- `SubtractImpl` to both returns; `guarded`, `incoming` and `borrow` rewrite the profile's masks in the fast-path

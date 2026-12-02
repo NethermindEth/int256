@@ -13,10 +13,8 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
   obtain ⟨valid, world⟩ := call
   simp only [List.map, wordView] at valid
   cil_contract_steps [$callee:term, swapped] with middle value called
-  have post := called.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
+  -- A wrapper that computes on the callee's result stops before `ret`; substitute it and resume.
+  try (have post := called.post; simp only [readOnlyPair] at post; subst post; cil_contract_steps [])
   refine ⟨called.framed, _, rfl, ?_⟩
   show _ = _
   generalize inputValue memory input.left = a at *
@@ -75,13 +73,10 @@ macro "wide_value " callee:term : tactic => `(tactic| (
   case precondition =>
     exact CallingConditions.with_readable_input (inputs := [this])
       ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded
-  have post := called.post
-  simp only [readOnlyPair] at post
-  subst post
-  cil_contract_steps []
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _
+  simp only [extend_flag]
   have thisValue : inputValue entered this = inputValue memory this :=
     inputValue_below enter.entryMemory.kept (valid.input_bound (input := wordView this) (by simp))
   rw [thisValue, inputValue_of_encoded_read loaded]))

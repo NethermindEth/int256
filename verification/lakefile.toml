@@ -5,7 +5,7 @@ defaultTargets = ["UInt256"]
 [[require]]
 name = "leancil"
 git = "https://github.com/NethermindEth/LeanCIL.git"
-rev = "61c80b8490c123670dae05447ca4c7bb52636505"
+rev = "00fce0492d20aed3d6233a237922268b061e1032"
 
 [[lean_lib]]
 name = "UInt256"

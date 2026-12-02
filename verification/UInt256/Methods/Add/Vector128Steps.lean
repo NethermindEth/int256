@@ -208,30 +208,6 @@ theorem repair_flag (a b : V256) (inLow inHigh : V128)
   rw [(halves_sum a b inLow inHigh inLowIs inHighIs second secondIs).2, mask64_positive,
     UInt256Proof.AddSubtractScalar.flagWord_eq, UInt256Proof.AddSubtractScalar.addFlag]
 
-/-- The ARM repair path's readback: both halves stored early, private stores, then the high half stored again. -/
-theorem repair_readback {m0 m m1 m2 m2' m3 : CIL.Safety.Memory} {this : Reference} {lo hi hi' watermark : Nat}
-    (w0 : write m this (numberBytes lo 16) 1 = .ok m1)
-    (w1 : write m1 { this with offset := this.offset + 16 } (numberBytes hi 16) 1 = .ok m2)
-    (between : MemoryBelow watermark m2 m2') (old : this.allocation < watermark)
-    (w2 : write m2' { this with offset := this.offset + 16 } (numberBytes hi' 16) 1 = .ok m3)
-    (framed : Confined [(this, 32)] m0 m3) (formed : m0.WellFormed) (writable : access m0 this 32 1 true = .ok ()) :
-    read m3 this 32 1 = .ok (numberBytes lo 16 ++ numberBytes hi' 16) := by
-  obtain ⟨allocation, ready⟩ :=
-    access_requirements ((framed.access_write this (formed.access_bound writable) 32 1).trans writable)
-  have r0 := write_readback _ _ _ _ _ w0
-  have r2 := write_readback _ _ _ _ _ w2
-  rw [numberBytes_length] at r0 r2
-  have kept := write_preserves_disjoint_read w1 r0 (Or.inr (Or.inl (by simp)))
-  rw [← between.read this old] at kept
-  exact read_append (left := 16) (right := 16) ready.access
-    (write_preserves_disjoint_read w2 kept (Or.inr (Or.inl (by simp)))) r2
-
-/-- A 16-byte store to the high half of a 32-byte output stays within it. -/
-theorem high_write_within {m m' : CIL.Safety.Memory} {this : Reference} {v : Nat}
-    (w : write m { this with offset := this.offset + 16 } (numberBytes v 16) 1 = .ok m') : Confined [(this, 32)] m m' :=
-  Confined.write_within (footprint := [(this, 32)]) w
-    ⟨(this, 32), List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩
-
 theorem ripple_arm_n2 (l0 l1 l2 l3 b : BitVec 64) (h0 : l0 + b < l0) (h1 : l1 + 1#64 = 0#64) (h2 : ¬l2 + 1#64 = 0#64) :
     words (l0 + b) (l1 + 1#64) (l2 + 1#64) l3 = words l0 l1 l2 l3 + b.setWidth 256 ∧
       ¬2 ^ 256 ≤ (words l0 l1 l2 l3).toNat + (b.setWidth 256).toNat := by
@@ -267,13 +243,12 @@ macro "arm_vector_enter" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  have entryWritable := valid.writable ⟨output, 32⟩ (by simp)
-  have entryFormed := valid.wellFormed
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
-  have early := two_half_writes written_1 written_2 validIn.wellFormed (validIn.writable ⟨output, 32⟩ (by simp))
+  have early := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+    written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
   have entered := (Confined.ofMemoryBelow (footprint := [(output, 32)]) preserved (Nat.le_refl _) (by omega)).trans
     early.1
   split))
@@ -285,7 +260,7 @@ macro "arm_vector_quiet" : tactic => `(tactic| (
   simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 early entered ⊢
   have framed := ((entered.then_below localBelow_11 localGrown_11).then_below localBelow_12 localGrown_12).then_below
     localBelow_13 localGrown_13
-  have readback := ((localBelow_11.trans (localBelow_12.trans localBelow_13)).read output outputOld 32 1).trans early.2
+  have readback := ((localBelow_11.trans (localBelow_12.trans localBelow_13)).read output outputOld 32 1).trans early.2.2
   obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed owned readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
@@ -295,14 +270,10 @@ set_option hygiene false in
 macro "arm_vector_repaired" : tactic => `(tactic| (
   cil_contract_steps (snapshots := localSnapshots_13) [leftIn, rightIn]
   simp only [leftLow, leftHigh, rightLow, rightHigh] at written_1 written_2 written_3 early entered ⊢
-  have framed := (((((((((entered.then_below localBelow_11 localGrown_11).then_below localBelow_12
-    localGrown_12).then_below localBelow_13 localGrown_13).then_below localBelow_14 localGrown_14).then_below
-    localBelow_15 localGrown_15).then_below localBelow_16 localGrown_16).then_below localBelow_17
-    localGrown_17).then_below localBelow_18 localGrown_18).then_below localBelow_19 localGrown_19).trans
-    (high_write_within written_3)
   have between := localBelow_11.trans (localBelow_12.trans (localBelow_13.trans (localBelow_14.trans
     (localBelow_15.trans (localBelow_16.trans (localBelow_17.trans (localBelow_18.trans localBelow_19)))))))
-  have readback := repair_readback written_1 written_2 between outputOld written_3 framed entryFormed entryWritable
+  obtain ⟨framed, -, readback⟩ := Confined.repair_upper_write (left := 16) (right := 16) entered early.2.1 between
+    (by omega) outputOld (Nat.le_refl _) written_3 (numberBytes_length _ _) ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
   obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed owned readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
@@ -430,20 +401,15 @@ macro "add_vector128_sse" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  have d16 := homes.distinct 15 16 _ _ _ _ (by decide) rfl rfl
-  have d17 := homes.distinct 15 17 _ _ _ _ (by decide) rfl rfl
-  have d18 := homes.distinct 15 18 _ _ _ _ (by decide) rfl rfl
-  have d19 := homes.distinct 15 19 _ _ _ _ (by decide) rfl rfl
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, carry_holds, stored]
   split
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn, d16, d17, d18, d19]
+    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
-    have validLast := ‹ValidCall storedLocal_13 _ _›
-    obtain ⟨framed, readback⟩ := two_half_writes written_1 written_2 validLast.wellFormed
-      (validLast.writable ⟨output, 32⟩ (by simp))
+    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+      written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
@@ -451,7 +417,7 @@ macro "add_vector128_sse" : tactic => `(tactic| (
     · exact (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).2
     · exact congrArg Except.ok (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).1
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn, d16, d17, d18, d19]
+    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn]
     chain_finish carry_chain))
 
 set_option hygiene false in

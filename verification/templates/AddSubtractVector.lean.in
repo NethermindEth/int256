@@ -8,7 +8,6 @@ open CIL.Safety CIL.Vector UInt256Model.Safety UInt256Proof.Add.Safety UInt256Pr
 bind_callee prepareIndex prepareBody := call 7 from Extracted.method0
 bind_callee finishIndex finishBody := call 4 from Extracted.method0
 bind_callee lookupIndex lookupBody := call 0 from finishBody
-bind_call lookupSite := lookupIndex from finishBody
 
 theorem lookup_holds : (lookupContract cascadeTable Extracted.program).Holds Extracted.program lookupIndex := by
   subtract_lookup

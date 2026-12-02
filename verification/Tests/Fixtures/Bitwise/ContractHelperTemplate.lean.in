@@ -37,11 +37,8 @@ theorem correct : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERATION@
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, word_operation, wordOperation]
   obtain ⟨rfl, rfl⟩ := call.post
-  cil_contract_steps [binaryArguments, word_operation, wordOperation]
   obtain ⟨rfl, rfl⟩ := call_1.post
-  cil_contract_steps [binaryArguments, word_operation, wordOperation]
   obtain ⟨rfl, rfl⟩ := call_2.post
-  cil_contract_steps [binaryArguments, word_operation, wordOperation]
   obtain ⟨rfl, rfl⟩ := call_3.post
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   case wellFormed => exact valid.wellFormed
