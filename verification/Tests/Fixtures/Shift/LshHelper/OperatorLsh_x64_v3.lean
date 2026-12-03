@@ -48,12 +48,6 @@ theorem correctness : (shiftValue .left Extracted.program).Holds Extracted.progr
   have enteredInput := validEntered.input_formed ⟨input.input, 32⟩ (by simp)
   have same := shift_inputValue_below enter.entryMemory.kept input.input
     (valid.input_bound (input := ⟨input.input, 32⟩) (by simp))
-  have permitted : (shiftOut .left Extracted.program).pre ⟨input.input, input.count, home⟩ entered :=
-    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by
-        simp only [List.map, wordView, List.mem_singleton] at member
-        subst member
-        exact context.homes.writable_at (index := 0) rfl⟩,
-      enter.staticWorld _ valid.wellFormed world⟩
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [operatorEntry.frame, enteredInput, wrapper_holds]
   exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 

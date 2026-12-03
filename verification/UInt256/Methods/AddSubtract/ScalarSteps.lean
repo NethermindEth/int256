@@ -250,11 +250,6 @@ macro "sub_borrow" " [" facts:term,* "]" : tactic => `(tactic| (
   have valid : ValidCall memory [⟨carry, 8⟩] [⟨carry, 8⟩, ⟨sum, 8⟩] :=
     ⟨formed, by simpa using ⟨_, carryRead⟩, by simpa using ⟨carryWritable, sumWritable⟩⟩
   cil_contract_steps [carryRead, valid, $facts,*]
-  -- A pure difference call keeps memory; substituting its post lets `carryRead` apply after it.
-  try (obtain ⟨pairValue, pairSame⟩ := call.post; subst pairSame pairValue)
-  have carryMid : read stored carry 8 1 = .ok (numberBytes c.toNat 8) :=
-    write_preserves_disjoint_read written carryRead (Or.inl apart)
-  cil_contract_steps [carryMid]
   simp only [Nat.add_zero] at written written_1 readback readback_1
   have framed := (Confined.write_within (footprint := [(carry, 8), (sum, 8)]) written
     ⟨(sum, 8), by simp, rfl, Nat.le_refl _, by simp [numberBytes_length]⟩).trans

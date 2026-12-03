@@ -283,9 +283,7 @@ macro "subtract_lookup" : tactic => `(tactic| (
     rintro ⟨⟩ memory ⟨formed, world⟩
     cil_contract_steps []
     refine ⟨Confined.ofMemoryBelow staticBelow (Nat.le_refl _) staticGrown, _, rfl, by assumption,
-      by assumption, ?_, by assumption⟩
-    rw [staticRead]
-    exact congrArg Except.ok (by decide +kernel)))
+      by assumption, staticRead, by assumption⟩))
 
 set_option hygiene false in
 /-- `SubtractImpl` to both returns; `guarded`, `incoming` and `borrow` rewrite the profile's masks in the fast-path
@@ -333,17 +331,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       · rw [$borrow,*]
         rw [fast_reported, fast_flag _ _ guard, lv, rv]
     next guard =>
-      cil_contract_steps (snapshots := localSnapshots_5) [storedCall, outputOld]
-      cil_contract_call lookup_holds () at lookupSite []
-      case precondition => exact ⟨localFormed_10, worldE⟩
-      intro final table call
-      obtain ⟨finalFormed, finalWorld, tableRead, tableView⟩ := call.post
-      have snap11 := LocalSnapshots.after_confined_below localSnapshots_10 homes localFormed_10 call.framed (by simp [lookupContract])
-      rename ValidCall storedLocal_10 _ _ => valid10
-      have validF := valid10.after_confined call.framed finalFormed (by simp [lookupContract])
-      rename WritableHomes storedLocal_10 _ _ _ => homes10
-      have homesF := homes10.after_confined call.framed localFormed_10
-      cil_contract_steps (snapshots := snap11) [validF, outputOld, tableRead, tableView, table_row final table finalFormed tableRead, bextr_bit]
+      cil_contract_steps (snapshots := localSnapshots_5) [storedCall, outputOld, lookup_holds, table_row, bextr_bit]
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       have f2 := (f1.then_below (by assumption) (by omega)).trans (call.framed.widen (by simp [lookupContract]))

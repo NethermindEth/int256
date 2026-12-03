@@ -247,7 +247,7 @@ macro "arm_vector_enter" : tactic => `(tactic| (
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
-  have early := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+  have early := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
     written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
   have entered := (Confined.ofMemoryBelow (footprint := [(output, 32)]) preserved (Nat.le_refl _) (by omega)).trans
     early.1
@@ -273,7 +273,7 @@ macro "arm_vector_repaired" : tactic => `(tactic| (
   have between := localBelow_11.trans (localBelow_12.trans (localBelow_13.trans (localBelow_14.trans
     (localBelow_15.trans (localBelow_16.trans (localBelow_17.trans (localBelow_18.trans localBelow_19)))))))
   obtain ⟨framed, -, readback⟩ := Confined.repair_upper_write (left := 16) (right := 16) entered early.2.1 between
-    (by omega) outputOld (Nat.le_refl _) written_3 (numberBytes_length _ _) ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+    (by omega) outputOld (Nat.le_refl _) written_3 (numberBytes_length _ _) (‹ValidCall _ _ _›).wellFormed
   obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed owned readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
@@ -408,7 +408,7 @@ macro "add_vector128_sse" : tactic => `(tactic| (
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
-    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
       written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback

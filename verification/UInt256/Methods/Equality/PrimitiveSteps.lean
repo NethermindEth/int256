@@ -62,13 +62,6 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     enter.entryMemory.kept.trans (link.weaken enter.entryMemory.grown)
   have validF := validE.after_confined (storage.confined_nil built.framed) inv.formed (by simp)
   cil_contract_steps (snapshots := snap) [enter.setup, hw, leaf_holds]
-  rotate_left
-  · have readback := write_readback _ _ _ _ _ localWrite
-    simp only [numberBytes_length] at readback
-    have worldE := enter.staticWorld _ valid.wellFormed world
-    have worldS := write_preserves_static_world _ _ _ _ _ _ (inv.staticWorld worldE) localWrite
-    exact CallingConditions.with_readable_input (program := Extracted.program) (inputs := [this]) (outputs := [])
-      ⟨validF, worldS⟩ readback
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
   refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
@@ -126,8 +119,6 @@ macro "prim_eq_forward" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [$holds] with middle value called
-  -- A wrapper that computes on the callee's result stops before `ret`; substitute it and resume.
-  try (have post : value = _ := called.post; subst post; cil_contract_steps [])
   exact ⟨called.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
 
 /-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/

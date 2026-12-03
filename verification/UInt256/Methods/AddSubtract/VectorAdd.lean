@@ -179,27 +179,8 @@ macro "add_enter" : tactic => `(tactic| (
   have validIn := valid.after_enterFrame enter.setup
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
-  have prePrep : prepareContract.pre ⟨left, right, output, h0, h1, h2, h3⟩ entered := by
-    refine ⟨⟨formed, validIn.readable, ?_⟩, ?_⟩
-    · intro o member
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-      rcases member with rfl | rfl | rfl | rfl | rfl
-      · exact validIn.writable ⟨output, 32⟩ (by simp)
-      · exact homes.writable_at (index := 0) rfl
-      · exact homes.writable_at (index := 1) rfl
-      · exact homes.writable_at (index := 2) rfl
-      · exact homes.writable_at (index := 3) rfl
-    · have young := fun k kind home slot =>
-        Nat.ne_of_lt (Nat.lt_of_lt_of_le outputOld (homes.home_bound k kind home slot))
-      simp only [List.pairwise_cons, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
-        List.Pairwise.nil, and_true]
-      exact ⟨⟨young 0 _ _ rfl, young 1 _ _ rfl, young 2 _ _ rfl, young 3 _ _ rfl⟩,
-        ⟨homes.distinct 0 1 _ _ _ _ (by decide) rfl rfl, homes.distinct 0 2 _ _ _ _ (by decide) rfl rfl,
-          homes.distinct 0 3 _ _ _ _ (by decide) rfl rfl⟩,
-        ⟨homes.distinct 1 2 _ _ _ _ (by decide) rfl rfl, homes.distinct 1 3 _ _ _ _ (by decide) rfl rfl⟩,
-        homes.distinct 2 3 _ _ _ _ (by decide) rfl rfl⟩
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, validIn, outputOld,
-    valid.wellFormed, prepare_holds, prePrep]
+    valid.wellFormed, prepare_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept := enter.entryMemory.kept
   have leftKept := value_kept kept leftOld

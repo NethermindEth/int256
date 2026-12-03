@@ -57,9 +57,6 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredX, implicit_holds]
   all_goals try exact validE.wellFormed
-  have post : output = _ := call.post
-  subst post
-  cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) [opEntry.frame]
   have kept : MemoryBelow memory.nextIdentity memory storedLocal :=
     (enter.entryMemory.kept.trans ((show Confined [] entered called from call.framed).nil_memoryBelow.weaken
       enter.entryMemory.grown)).trans localBelow

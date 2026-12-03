@@ -139,7 +139,7 @@ macro "sub_vector128" : tactic => `(tactic| (
         | (simp only [zip128, lane128_0, lane128_1, sse_incoming_high]; done)
         | (simp only [zip128, lane128_0, lane128_1, adv_incoming]; done))
       guard
-    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes ((‹ValidCall _ _ _›).writable ⟨output, 32⟩ (by simp))
+    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
       written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback

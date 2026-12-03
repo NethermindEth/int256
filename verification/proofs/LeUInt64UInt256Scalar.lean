@@ -48,9 +48,6 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   apply WP.enter (by rfl)
     (by simp [checkedValue, numericValue, valueEncoding, Bind.bind, Except.bind, Pure.pure, Except.pure]) enter.setup
   cil_contract_steps [valueEntry.frame, leaf_correctness] with middle value called
-  case precondition =>
-    exact CallingConditions.with_readable_input (inputs := [])
-      ⟨valid.after_enterFrame enter.setup, enter.staticWorld _ valid.wellFormed world⟩ loaded
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _

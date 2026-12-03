@@ -672,7 +672,6 @@ macro "multiply_proofs" product:ident : command => `(
                 simp only [BitVec.or_eq_zero_iff] at yLow
                 obtain ⟨y2, y3⟩ := yLow
                 cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-                all_goals try exact ⟨now.mono (by simp) (by simp), (ArgumentView.word_below entryMemory ⟨y, 32⟩ yOld 16).trans y2, (ArgumentView.word_below entryMemory ⟨y, 32⟩ yOld 24).trans y3⟩
                 obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
                 dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
                 refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
@@ -683,7 +682,6 @@ macro "multiply_proofs" product:ident : command => `(
               simp only [BitVec.or_eq_zero_iff] at xLow
               obtain ⟨x2, x3⟩ := xLow
               cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-              all_goals try exact ⟨now, (ArgumentView.word_below entryMemory ⟨x, 32⟩ xOld 16).trans x2, (ArgumentView.word_below entryMemory ⟨x, 32⟩ xOld 24).trans x3⟩
               obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
               dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
               refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
@@ -694,7 +692,6 @@ macro "multiply_proofs" product:ident : command => `(
             simp only [BitVec.or_eq_zero_iff] at low
             obtain ⟨⟨x2, x3⟩, y2, y3⟩ := low
             cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-            all_goals try exact ⟨now, (ArgumentView.word_below entryMemory ⟨x, 32⟩ xOld 16).trans x2, (ArgumentView.word_below entryMemory ⟨x, 32⟩ xOld 24).trans x3, (ArgumentView.word_below entryMemory ⟨y, 32⟩ yOld 16).trans y2, (ArgumentView.word_below entryMemory ⟨y, 32⟩ yOld 24).trans y3⟩
             obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
             dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
             refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩

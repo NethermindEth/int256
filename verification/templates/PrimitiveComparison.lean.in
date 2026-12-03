@@ -42,8 +42,6 @@ theorem scalar_correctness : (readOnlyScalar @first@ CIL.Value.i@width@
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [leaf_correctness]
-  -- A wrapper that computes on the callee's result stops before `ret`; substitute it and resume.
-  try (have post := call.post; simp only [readOnlyScalar] at post; subst post; cil_contract_steps [])
   refine ⟨call.framed, _, rfl, ?_⟩
   show _ = _
   try simp only [@widen@]

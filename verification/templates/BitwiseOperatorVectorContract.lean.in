@@ -54,13 +54,6 @@ theorem vector_correctness : (returningBinary (UInt256Model.Bitwise.applyBinary 
   have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)
   have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))
   have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))
-  have permitted : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@operation@) Extracted.program).pre
-      ⟨input.left, input.right, home⟩ entered :=
-    ⟨⟨validEntered.wellFormed, validEntered.readable, fun output member => by
-        simp only [List.map, wordView, List.mem_singleton] at member
-        subst member
-        exact context.homes.writable_at (index := 0) rfl⟩,
-      enter.staticWorld _ valid.wellFormed world⟩
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredLeft, enteredRight, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩
 
