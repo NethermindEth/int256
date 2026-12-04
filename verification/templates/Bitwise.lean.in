@@ -1,0 +1,14 @@
+import Extracted
+import UInt256.Methods.Bitwise.Steps
+
+namespace UInt256Proof.@op@
+open CIL.Safety UInt256Model.Safety
+
+bitwise_wrapping_@family@ @family@_correctness (@wrapping@ @operation@) 0 1 [@operands@]
+
+theorem @family@_family_correctness (profile : CIL.FeatureProfile)
+    (storageProfile : profile.vector256Accelerated = @accelerated@) :
+    (@wrapping@ @operation@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  vector_family @wrapping@_reprofile @family@_correctness
+
+end UInt256Proof.@op@

@@ -1,6 +1,5 @@
 import Extracted
-import UInt256.Safety.BinaryMethodContract
-import UInt256.Methods.Bitwise.Contract
+import UInt256.Methods.Bitwise.Steps
 
 namespace HelperFixture
 open CIL.Safety UInt256Model.Safety
@@ -23,37 +22,11 @@ theorem word_operation : wordOperation.Holds Extracted.program 2 := by
   cases a[i] <;> cases b[i] <;> rfl
 
 theorem word_holds : wordContract.Holds Extracted.program 1 := by
-  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-  cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩
+  limbs_store_scalar
 
 -- A compiled word helper still meets the production contract, stated as production states it.
 theorem correct : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERATION@) Extracted.program).Holds
     Extracted.program 0 := by
-  intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [binaryArguments, word_operation, wordOperation]
-  obtain ⟨rfl, rfl⟩ := call.post
-  obtain ⟨rfl, rfl⟩ := call_1.post
-  obtain ⟨rfl, rfl⟩ := call_2.post
-  obtain ⟨rfl, rfl⟩ := call_3.post
-  cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
-  case wellFormed => exact valid.wellFormed
-  case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
-  intro temporary updated final _ storage built _
-  generalize stack : limbBytes _ _ _ _ = bytes
-  obtain ⟨stored, written, formed, finish⟩ := store_constructed valid.wellFormed
-    (valid.writable ⟨input.output, 32⟩ (by simp)) storage built.framed (stack ▸ limbBytes_length _ _ _ _)
-  cil_contract_steps [written, formed, stack ▸ limbBytes_length _ _ _ _]
-  obtain ⟨framed, readback⟩ := finish { activation := called_3.nextIdentity, locals := [], owned := [temporary.allocation] }
-    (by simp [storage.fresh])
-  refine ⟨framed, (), rfl, ?_⟩
-  dsimp only [wrappingBinary]
-  rw [readback, ← stack, limbBytes, inputValue_words called_3 input.left, inputValue_words called_3 input.right]
-  simp only [UInt256Model.Bitwise.applyBinary, words_@OPERATION@]
-  all_goals rfl
+  bitwise_scalar_steps word_holds [word_operation, wordOperation]
 
 end HelperFixture

@@ -39,24 +39,4 @@ theorem effectiveCount_negative (count : W32) (negative : count.toInt < 0)
     (nonmultiple : count.toNat % 64 ≠ 0) : effectiveCount count = some (count.toNat % 64) := by
   simp [effectiveCount, negative, nonmultiple]
 
-theorem effectiveCount_bound (count : W32) (n : Nat) (selected : effectiveCount count = some n) :
-    n < 256 := by
-  unfold effectiveCount at selected
-  split at selected
-  · split at selected
-    · contradiction
-
-    · have bound := Nat.mod_lt count.toNat (show 0 < 64 by decide)
-      simp only [Option.some.injEq] at selected
-      omega
-  · split at selected
-    · simp only [Option.some.injEq] at selected
-      omega
-    · contradiction
-
-theorem signed_count_mod64 (count : W32) :
-    (count.toInt % 64).toNat = count.toNat % 64 := by
-  rw [BitVec.toInt_eq_toNat_cond]
-  split <;> omega
-
 end UInt256Proof.Shift
