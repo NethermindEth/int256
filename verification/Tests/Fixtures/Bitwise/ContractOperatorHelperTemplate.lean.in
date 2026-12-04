@@ -36,10 +36,6 @@ theorem inner_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERAT
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, word_operation, wordOperation]
-  obtain ⟨rfl, rfl⟩ := call.post
-  obtain ⟨rfl, rfl⟩ := call_1.post
-  obtain ⟨rfl, rfl⟩ := call_2.post
-  obtain ⟨rfl, rfl⟩ := call_3.post
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   case wellFormed => exact valid.wellFormed
   case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
@@ -48,11 +44,11 @@ theorem inner_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERAT
   obtain ⟨stored, written, formed, finish⟩ := store_constructed valid.wellFormed
     (valid.writable ⟨input.output, 32⟩ (by simp)) storage built.framed (stack ▸ limbBytes_length _ _ _ _)
   cil_contract_steps [written, formed, stack ▸ limbBytes_length _ _ _ _]
-  obtain ⟨framed, readback⟩ := finish { activation := called_3.nextIdentity, locals := [], owned := [temporary.allocation] }
+  obtain ⟨framed, readback⟩ := finish { activation := memory.nextIdentity, locals := [], owned := [temporary.allocation] }
     (by simp [storage.fresh])
   refine ⟨framed, (), rfl, ?_⟩
   dsimp only [wrappingBinary]
-  rw [readback, ← stack, limbBytes, inputValue_words called_3 input.left, inputValue_words called_3 input.right]
+  rw [readback, ← stack, limbBytes, inputValue_words memory input.left, inputValue_words memory input.right]
   simp only [UInt256Model.Bitwise.applyBinary, words_@OPERATION@]
   all_goals rfl
 
@@ -77,12 +73,9 @@ theorem correct : (returningBinary (UInt256Model.Bitwise.applyBinary .@OPERATION
     · exact formedRight
   dsimp only [returningBinary]
   apply WP.enter (by rfl) checked enter.setup
-  have validEntered := valid.after_enterFrame enter.setup
-  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)
-  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)
   have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))
   have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredLeft, enteredRight, inner_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩
 
 end HelperFixture

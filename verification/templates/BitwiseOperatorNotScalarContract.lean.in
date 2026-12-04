@@ -49,10 +49,8 @@ theorem scalar_correctness : (returningUnary (~~~·) Extracted.program).Holds Ex
     exact formed
   dsimp only [returningUnary]
   apply WP.enter (by rfl) checked enter.setup
-  have validEntered := valid.after_enterFrame enter.setup
-  have enteredInput := validEntered.input_formed ⟨input, 32⟩ (by simp)
   have same := inputValue_below enter.entryMemory.kept input (valid.input_bound (input := ⟨input, 32⟩) (by simp))
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredInput, inner_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 
 theorem scalar_family_correctness (profile : CIL.FeatureProfile) (disabled : profile.vector256Accelerated = false) :

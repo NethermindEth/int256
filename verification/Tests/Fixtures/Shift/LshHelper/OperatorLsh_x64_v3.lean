@@ -44,11 +44,9 @@ theorem correctness : (shiftValue .left Extracted.program).Holds Extracted.progr
     · first | trivial | rfl | simp [Value.Valid]
   dsimp only [shiftValue]
   apply WP.enter (by rfl) checked enter.setup
-  have validEntered := valid.after_enterFrame enter.setup
-  have enteredInput := validEntered.input_formed ⟨input.input, 32⟩ (by simp)
   have same := shift_inputValue_below enter.entryMemory.kept input.input
     (valid.input_bound (input := ⟨input.input, 32⟩) (by simp))
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [operatorEntry.frame, enteredInput, wrapper_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [operatorEntry.frame, wrapper_holds]
   exact ⟨frameConfined, _, rfl, by simp only [same]⟩
 
 end UInt256Proof.Shift.Fixture
