@@ -52,8 +52,8 @@ theorem vector_correctness : (returningBinary (UInt256Model.Bitwise.applyBinary 
   have validEntered := valid.after_enterFrame enter.setup
   have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)
   have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)
-  have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))
-  have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))
+  have sameLeft := inputValue_below (reference := input.left) enter.entryMemory.kept (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))
+  have sameRight := inputValue_below (reference := input.right) enter.entryMemory.kept (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [entry.frame, enteredLeft, enteredRight, inner_holds]
   exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩
 
