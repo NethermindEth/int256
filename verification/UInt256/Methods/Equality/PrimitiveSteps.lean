@@ -42,7 +42,6 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     (link.access h0 enter.numeric0.bounded 32 1 true).trans enter.numeric0.writable
   have kept : MemoryBelow memory.nextIdentity memory final :=
     enter.entryMemory.kept.trans (link.weaken enter.entryMemory.grown)
-  have validF := validE.after_confined (storage.confined_nil built.framed) inv.formed (by simp)
   cil_contract_steps (snapshots := snap) [enter.setup, hw, leaf_holds]
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown

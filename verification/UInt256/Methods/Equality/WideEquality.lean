@@ -1,8 +1,8 @@
 import UInt256.Safety.WideComparison
 import UInt256.Methods.Compare.Contract
 
-/-! Stepping tactics shared by the UInt256 equality and comparison proofs; the SSE leaf and by-value macros keep
-    hygiene off to see a proof's `leafEntry` and `valueEntry` bindings. -/
+/-! Stepping tactics shared by the UInt256 equality and comparison proofs; the SSE leaf, helper and by-value macros
+    keep hygiene off to see a proof's `leafEntry`, `helperEntry` and `valueEntry` bindings. -/
 
 namespace UInt256Proof.WideEquality
 open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
@@ -132,5 +132,31 @@ macro "scalar_ladder " operand:ident : tactic => `(tactic| (
     simp only [$operand:ident, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj,
       BitVec.toNat_ofNat, BitVec.toInt_eq_toNat_cond, sign, Nat.zero_mod, Nat.not_lt, ↓reduceIte] at * <;>
     (repeat' split) <;> first | rfl | (exfalso; omega)))
+
+set_option hygiene false in
+/-- A helper entering `helperEntry`'s vector frame returns `callee`'s flag; the frame is retired on return. -/
+macro "wide_helper " callee:term : tactic => `(tactic| (
+  intro input memory ⟨valid, world⟩
+  obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
+  have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
+  have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)
+  apply WP.enter (by rfl)
+    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
+    enter.setup
+  cil_contract_steps [$callee:term, helperEntry.frame] with middle value called
+  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
+  refine ⟨Confined.frame_round_trip enter.setup
+    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
+  show _ = _
+  have l : inputValue entered input.left = inputValue memory input.left :=
+    inputValue_below below (valid.input_bound (input := wordView input.left) (by simp))
+  have r : inputValue entered input.right = inputValue memory input.right :=
+    inputValue_below below (valid.input_bound (input := wordView input.right) (by simp))
+  simp only [l, r]
+  all_goals
+    generalize inputValue memory input.left = a at *
+    generalize inputValue memory input.right = b at *
+    try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
+    all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
 
 end UInt256Proof.WideEquality
