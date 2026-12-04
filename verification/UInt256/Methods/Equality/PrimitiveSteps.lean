@@ -46,8 +46,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   have validE := valid.after_enterFrame enter.setup
-  have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   case wellFormed => exact validE.wellFormed
   case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
@@ -65,7 +64,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
   refine ⟨((Confined.ofMemoryBelow ‹MemoryBelow memory.nextIdentity memory storedLocal› (Nat.le_refl _) grows).trans
-    (‹CallResult (readOnlyPair _ _) _ _ _ storedLocal _ _›).framed).after_leaveFrame ?_, _, rfl, ?_⟩
+    lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
     rintro id (rfl | rfl)
     · exact storage.fresh ▸ enter.entryMemory.grown
@@ -104,10 +103,7 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
-  have validE := valid.after_enterFrame enter.setup
-  have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
-  have worldE := enter.staticWorld _ valid.wellFormed world
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et, leaf_holds]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
   refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
     call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simpa [coreEntry.frame] using enter.numeric0.fresh
