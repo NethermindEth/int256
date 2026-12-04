@@ -8,7 +8,7 @@ open CIL.Safety UInt256Model.Safety
 /-- The xor-or limb reduction is zero exactly when the two values are equal. -/
 theorem method2_correctness : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
     Extracted.program 2 := by
-  prim_eq_scalar_leaf
+  wide_scalar_leaf
 
 theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
     Extracted.program 1 := by

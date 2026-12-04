@@ -8,33 +8,7 @@ open CIL.Safety UInt256Model.Safety
 /-- The strict-less then strict-greater limb ladder is unsigned 256-bit less-than. -/
 theorem method3_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
     Extracted.program 3 := by
-  intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
-  cil_contract_steps []
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
-    rw [inputValue_words memory input.left, inputValue_words memory input.right]
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 0 = a0 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 8 = a1 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 16 = a2 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 24 = a3 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 0 = b0 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 8 = b1 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 16 = b2 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 24 = b3 at *
-    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt
-    have := b0.isLt; have := b1.isLt; have := b2.isLt; have := b3.isLt
-    simp only [extend_flag, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, BitVec.le_def, ← BitVec.toNat_inj] at *
-    (repeat' split) <;> first | rfl | (exfalso; omega)
+  wide_ladder
 
 theorem method2_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
     Extracted.program 2 := by
@@ -46,8 +20,7 @@ bind_entry helperEntry (memory : Memory) (left right : Reference) (formed : memo
 /-- The helper's vector locals are allocated and retired, so caller memory is unchanged. -/
 theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if b.toNat < a.toNat then 1 else 0)) Extracted.program).Holds
     Extracted.program 1 := by
-  intro input memory call
-  obtain ⟨valid, world⟩ := call
+  intro input memory ⟨valid, world⟩
   obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
   have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
   have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)
