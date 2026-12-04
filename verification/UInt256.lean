@@ -10,6 +10,7 @@ import UInt256.Arithmetic.SIMDBorrow
 import UInt256.Arithmetic.SIMDCarry
 import UInt256.LookupTable
 import UInt256.Methods.Bitwise.Contract
+import UInt256.Methods.Bitwise.Steps
 import UInt256.Methods.Compare.Contract
 import UInt256.Methods.Equality.PrimitiveSteps
 import UInt256.Methods.Shift.Contract
