@@ -243,7 +243,7 @@ macro "arm_vector_enter" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
@@ -325,13 +325,11 @@ macro "add_operand_arm" : tactic => `(tactic| (
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
   have homes := frame.homes
-  have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have preserved := enter.entryMemory.kept
   have grown := enter.entryMemory.grown
   let W := (⟨source, 32⟩ : ArgumentView).word memory
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
   split
   next n0 =>
     cil_contract_steps (snapshots := localSnapshots_5) [stored]
@@ -378,7 +376,7 @@ set_option hygiene false in
 /-- ARM `AddScalar`: both operands wide take `AddVector128`; a narrow operand takes `AddScalarUInt64`. -/
 macro "add_scalar128_arm" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, vector_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, operand_holds, vector_holds, stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
@@ -401,7 +399,7 @@ macro "add_vector128_sse" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, carry_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, carry_holds, stored]
   split
   next guard =>
     cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn]
@@ -425,7 +423,7 @@ set_option hygiene false in
 macro "add_scalar128_sse" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output detect)
   cil_contract_steps (snapshots := frame.snapshots)
-    [enter.setup, validIn, operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
+    [enter.setup, operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots)

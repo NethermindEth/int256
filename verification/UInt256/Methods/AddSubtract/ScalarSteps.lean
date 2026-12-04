@@ -226,12 +226,9 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   have validIn := valid.after_enterFrame enter.setup
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, validIn, $facts,*]
   have grownE := enter.entryMemory.grown
-  -- An extracted pure pair helper leaves its result symbolic; its post gives the sum.
-  try (have pairPost : output = x + y := call.post; subst pairPost)
   have sumOld := formed.access_bound sumWritable
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have kept : MemoryBelow memory.nextIdentity memory storedLocal_1 := by
-    first | exact enter.entryMemory.kept.trans (localBelow.trans localBelow_1) | exact enter.entryMemory.kept.trans (‹MemoryBelow memory.nextIdentity _ called›.trans (localBelow.trans localBelow_1))
+  have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
   simp only [Nat.add_zero] at written written_1 readback readback_1
   have framed := ((Confined.ofMemoryBelow (footprint := [(carry, 8), (sum, 8)]) kept (Nat.le_refl _) (by omega)).trans
     (Confined.write_within written ⟨_, List.mem_cons_self .., rfl, by simp, by simp [numberBytes_length]⟩)).trans
@@ -250,8 +247,6 @@ macro "sub_borrow" " [" facts:term,* "]" : tactic => `(tactic| (
   have valid : ValidCall memory [⟨carry, 8⟩] [⟨carry, 8⟩, ⟨sum, 8⟩] :=
     ⟨formed, by simpa using ⟨_, carryRead⟩, by simpa using ⟨carryWritable, sumWritable⟩⟩
   cil_contract_steps [carryRead, valid, $facts,*]
-  -- A pure difference call keeps memory; substituting its post puts the stores and the goal at one memory.
-  try (obtain ⟨pairValue, pairSame⟩ := call.post; subst pairSame pairValue)
   simp only [Nat.add_zero] at written written_1 readback readback_1
   have framed := (Confined.write_within (footprint := [(carry, 8), (sum, 8)]) written
     ⟨(sum, 8), by simp, rfl, Nat.le_refl _, by simp [numberBytes_length]⟩).trans
@@ -304,13 +299,11 @@ macro "scalar_operand " n0:ident n1:ident n2:ident n3:ident c3:ident s0:ident s1
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
   have homes := frame.homes
-  have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have preserved := enter.entryMemory.kept
   have grown := enter.entryMemory.grown
   let W := (⟨source, 32⟩ : ArgumentView).word memory
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
   split
   next c0 =>
     cil_contract_steps (snapshots := $s0) [stored]
@@ -370,11 +363,9 @@ macro "scalar_frame " checked:term : tactic => `(tactic| (
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
   have homes := frame.homes
-  have formed := frame.wellFormed
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have preserved := enter.entryMemory.kept
   have grown := enter.entryMemory.grown))
 
@@ -406,7 +397,7 @@ set_option hygiene false in
 /-- `AddScalar`: the two narrow delegations, then four `AddWithCarry` steps and `StoreLimbs`. -/
 macro "add_scalar" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output detect)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, carry_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, operand_holds, carry_holds, stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, carry_holds, stored]
@@ -425,7 +416,7 @@ set_option hygiene false in
 /-- `SubtractScalar`: the narrow right delegation, then four `SubtractWithBorrow` steps and `StoreLimbs`. -/
 macro "sub_scalar" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, borrow_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, operand_holds, borrow_holds, stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, borrow_holds, stored]
@@ -438,7 +429,7 @@ set_option hygiene false in
 /-- A dispatcher that enters its frame and returns its limb helper's flag. -/
 macro "scalar_impl" : tactic => `(tactic| (
   scalar_frame (implEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, scalar_holds]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, scalar_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨reported, readback⟩ := call_1.post
   first
@@ -456,14 +447,12 @@ macro "scalar_entry " helper:term : tactic => `(tactic| (
   repeat obtain ⟨_, checked⟩ : ∃ _, _ := checked
   have frame := checked.frame [(output, 32)]
   have homes := frame.homes
-  have formed := frame.wellFormed
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame checked.setup
   have preserved := checked.entryMemory.kept
   have grown := checked.entryMemory.grown
-  cil_contract_steps (snapshots := frame.snapshots) [checked.setup, validIn, $helper]
+  cil_contract_steps (snapshots := frame.snapshots) [checked.setup, $helper]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ checked.setup).2 id member).1
   obtain ⟨reported, readback⟩ := call_1.post
   first

@@ -10,18 +10,18 @@ bind_callee operandIndex operandBody := call 3 from scalarBody [0]
 bind_callee storeIndex storeBody := call 5 from scalarBody
 bind_callee pairIndex pairBody := call 2 from carryBody
 
-/-- `AddPair` returns the wrapping word sum and touches no memory. -/
+/-- `AddPair` returns the wrapping word sum and leaves memory as it was. -/
 def pairContract : MethodContract (BitVec 64 × BitVec 64) (BitVec 64) where
   args i := [.scalar (.i64 i.1), .scalar (.i64 i.2)]
   results v := [.scalar (.i64 v)]
   pre _ m := m.WellFormed
   footprint _ := []
-  post i _ _ v := v = i.1 + i.2
+  post i m final v := v = i.1 + i.2 ∧ final = m
 
 theorem pair_holds : pairContract.Holds Extracted.program pairIndex := by
   rintro ⟨x, y⟩ memory formed
   cil_contract_steps []
-  exact ⟨Confined.refl _ _, _, rfl, rfl⟩
+  exact ⟨Confined.refl _ _, _, rfl, rfl, rfl⟩
 
 bind_entry carryEntry (memory : Memory) (x y : BitVec 64) (carry sum : Reference) (wellFormed : memory.WellFormed) :=
   carryBody with [.scalar (.i64 x), .scalar (.i64 y), .reference (.address carry), .reference (.address sum)]

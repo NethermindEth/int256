@@ -124,7 +124,7 @@ macro "sub_vector128" : tactic => `(tactic| (
   have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
   have leftIn := (preserved.read left leftOld 32 1).trans leftRead
   have rightIn := (preserved.read right rightOld 32 1).trans rightRead
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, borrow_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, borrow_holds, stored]
   split
   next guard =>
     cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn]
@@ -155,7 +155,7 @@ set_option hygiene false in
 /-- `SubtractScalar` on a Vector128 profile: the narrow right delegation, else `SubtractVector128`. -/
 macro "sub_scalar128" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, operand_holds, vector_holds, stored]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, operand_holds, vector_holds, stored]
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]

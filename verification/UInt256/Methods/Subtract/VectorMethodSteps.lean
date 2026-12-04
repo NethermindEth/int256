@@ -312,7 +312,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have worldE := enter.staticWorld _ valid.wellFormed world
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
     cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftIn, rightIn, leftOld, rightOld,
-      (valid.after_enterFrame enter.setup), outputOld]
+      outputOld]
     have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
       (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
@@ -335,7 +335,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       have f2 := (f1.then_below (localBelow_5.trans (localBelow_6.trans (localBelow_7.trans (localBelow_8.trans
-        (localBelow_9.trans localBelow_10))))) (by omega)).trans ((‹CallResult (lookupContract _ _) _ _ _ _ _ _›).framed.widen (by simp [lookupContract]))
+        (localBelow_9.trans localBelow_10))))) (by omega)).trans (lastCall.framed.widen (by simp [lookupContract]))
       have f3 := (f2.then_below localBelow_11 localGrown_11).trans
         (Confined.write_within written_1 ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       refine reporting_finish outputOld f3 readback_1 ?_ ?_ ?_
