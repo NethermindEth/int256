@@ -22,20 +22,6 @@ theorem inputValue_of_encoded_read {memory : Memory} {reference : Reference}
   rw [← encoded]
   simp
 
-/-- A proved initialized copy can be passed as an additional read-only input. -/
-theorem CallingConditions.with_readable_input {program : CIL.Program}
-    {memory : Memory} {inputs outputs : List Reference} {reference : Reference}
-    (call : CallingConditions program memory inputs outputs)
-    {bytes : List (BitVec 8)} (loaded : read memory reference 32 1 = .ok bytes) :
-    CallingConditions program memory (inputs ++ [reference]) outputs := by
-  refine ⟨⟨call.1.1, ?_, call.1.writable⟩, call.2⟩
-  intro view member
-  simp only [List.map_append, List.map_cons, List.map_nil, List.mem_append,
-    List.mem_singleton] at member
-  rcases member with member | rfl
-  · exact call.1.readable view member
-  · exact ⟨bytes, loaded⟩
-
 end UInt256Model.Safety
 
 namespace UInt256Model.Safety

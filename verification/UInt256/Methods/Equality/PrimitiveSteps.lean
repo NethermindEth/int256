@@ -64,7 +64,8 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   cil_contract_steps (snapshots := snap) [enter.setup, hw, leaf_holds]
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
-  refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
+  refine ⟨((Confined.ofMemoryBelow ‹MemoryBelow memory.nextIdentity memory storedLocal› (Nat.le_refl _) grows).trans
+    (‹CallResult (readOnlyPair _ _) _ _ _ storedLocal _ _›).framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
     rintro id (rfl | rfl)
     · exact storage.fresh ▸ enter.entryMemory.grown
@@ -79,7 +80,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     have := w.isLt
     simp [words_toNat]
     omega
-  rw [inputValue_below kept thisOld, homeValue]
+  rw [inputValue_below ‹MemoryBelow memory.nextIdentity memory storedLocal› thisOld, homeValue]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/

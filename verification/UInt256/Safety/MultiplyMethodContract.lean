@@ -384,7 +384,7 @@ macro "kernel_walk" entry:ident : tactic => do
   have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
   subst_call_posts
-  obtain ⟨framed, readback⟩ := kernel_finish (by assumption) (by assumption) (by assumption) rfl (by assumption) owned outOld
+  obtain ⟨framed, readback⟩ := kernel_finish (call := ‹CallResult wordContract _ _ _ _ _ _›) (by assumption) (by assumption) (by assumption) rfl owned outOld
   refine ⟨framed, (), rfl, readback.trans ?_⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
@@ -481,8 +481,7 @@ macro "multiply_proofs" product:ident : command => `(
       (enter.entryMemory.kept.read carry old 8 1).trans readable
     have validE := valid.after_enterFrame enter.setup
     apply WP.enter (by rfl) (by cil_checked_side [formC]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [addcEntry.frame]
-    cil_contract_steps (snapshots := localSnapshots) [load_word64_of_read readE]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [addcEntry.frame, load_word64_of_read readE]
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     simp only [Nat.add_zero] at written readback
     refine ⟨((Confined.ofMemoryBelow (enter.entryMemory.kept.trans localBelow) (Nat.le_refl _)
@@ -727,7 +726,7 @@ macro "multiply_proofs" product:ident : command => `(
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mul64_holds, store_holds]
       subst_call_posts
-      obtain ⟨framed, readback⟩ := kernel_finish (by assumption) (by assumption) (by assumption) rfl (by assumption) owned outOld
+      obtain ⟨framed, readback⟩ := kernel_finish (call := ‹CallResult wordContract _ _ _ _ _ _›) (by assumption) (by assumption) (by assumption) rfl owned outOld
       refine ⟨framed, (), rfl, readback.trans ?_⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]

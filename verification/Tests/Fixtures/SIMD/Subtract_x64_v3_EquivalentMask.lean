@@ -6,7 +6,6 @@ open CIL.Safety UInt256Model.Safety UInt256Proof.SubtractVector
 
 bind_callee implIndex implBody := call 3 from Extracted.method0
 bind_callee lookupIndex lookupBody := call 0 from implBody
-bind_call lookupSite := lookupIndex from implBody
 
 theorem lookup_holds : (lookupContract cascadeTable Extracted.program).Holds Extracted.program lookupIndex := by
   subtract_lookup

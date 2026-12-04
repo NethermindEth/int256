@@ -4,7 +4,7 @@ import UInt256.LookupTable
 
 /-! The vector `SubtractImpl` against `reportingBinary`: the speculative borrow lanes, the cascade table
     read through `BroadcastLookup`, and tactics that step each extraction; hygiene is off so they see
-    the names a proof binds (`lookup_holds`, `lookupSite`, `impl_holds`, `entry`). -/
+    the names a proof binds (`lookup_holds`, `impl_holds`, `entry`). -/
 
 namespace UInt256Proof.SubtractVector
 open CIL.Vector CIL.Safety UInt256Model.Safety
@@ -319,7 +319,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
     split
     next guard =>
-      cil_contract_steps (snapshots := localSnapshots_5) [storedCall, outputOld]
+      cil_contract_steps (snapshots := localSnapshots_5) [outputOld]
       have framed := ((Confined.ofMemoryBelow kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)).then_below
           localBelow_5 localGrown_5
@@ -331,10 +331,11 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       · rw [$borrow,*]
         rw [fast_reported, fast_flag _ _ guard, lv, rv]
     next guard =>
-      cil_contract_steps (snapshots := localSnapshots_5) [storedCall, outputOld, lookup_holds, table_row, bextr_bit]
+      cil_contract_steps (snapshots := localSnapshots_5) [outputOld, lookup_holds, table_row, bextr_bit]
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-      have f2 := (f1.then_below (by assumption) (by omega)).trans (call.framed.widen (by simp [lookupContract]))
+      have f2 := (f1.then_below (localBelow_5.trans (localBelow_6.trans (localBelow_7.trans (localBelow_8.trans
+        (localBelow_9.trans localBelow_10))))) (by omega)).trans ((‹CallResult (lookupContract _ _) _ _ _ _ _ _›).framed.widen (by simp [lookupContract]))
       have f3 := (f2.then_below localBelow_11 localGrown_11).trans
         (Confined.write_within written_1 ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       refine reporting_finish outputOld f3 readback_1 ?_ ?_ ?_
