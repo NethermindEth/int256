@@ -238,11 +238,7 @@ def discardingHelper (operation : BitVec 256 → BitVec 256 → BitVec 256) (det
 set_option hygiene false in
 /-- `AddVector128` on ARM up to the guard split: both halves stored early, carry masks staged in locals. -/
 macro "arm_vector_enter" : tactic => `(tactic| (
-  scalar_frame (vectorEntry.checked memory left right output)
-  have leftRead := valid.input_snapshot ⟨left, 32⟩ (by simp)
-  have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
-  have leftIn := (preserved.read left leftOld 32 1).trans leftRead
-  have rightIn := (preserved.read right rightOld 32 1).trans rightRead
+  vector_frame (vectorEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
@@ -383,11 +379,7 @@ macro "add_scalar128_arm" : tactic => `(tactic| (
 set_option hygiene false in
 /-- SSE `AddVector128`: quiet carries store both halves, otherwise four `AddWithCarry` steps and `StoreLimbs`. -/
 macro "add_vector128_sse" : tactic => `(tactic| (
-  scalar_frame (vectorEntry.checked memory left right output detect)
-  have leftRead := valid.input_snapshot ⟨left, 32⟩ (by simp)
-  have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
-  have leftIn := (preserved.read left leftOld 32 1).trans leftRead
-  have rightIn := (preserved.read right rightOld 32 1).trans rightRead
+  vector_frame (vectorEntry.checked memory left right output detect)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, carry_holds, stored]
   split
   next guard =>

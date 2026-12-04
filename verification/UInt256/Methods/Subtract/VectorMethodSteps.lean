@@ -289,8 +289,6 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     " [" borrow:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
     rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
     simp only [List.map, wordView] at valid
-    have leftRead := valid.input_snapshot ⟨left, 32⟩ (by simp)
-    have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ :=
       entry.checked memory left right output valid.wellFormed
     have frame := enter.frame [(output, 32)]
@@ -299,8 +297,8 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have snapshots := frame.snapshots
     have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
     have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-    have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans leftRead
-    have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans rightRead
+    have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
+    have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
     have grownE := enter.entryMemory.grown
     have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation, h5.allocation,
         h6.allocation, h7.allocation, h8.allocation], memory.nextIdentity ≤ id := by

@@ -116,14 +116,17 @@ theorem fast_difference (a b : V256) (inLow inHigh : V128)
 
 
 set_option hygiene false in
+/-- Enters a 128-bit helper's frame with both 32-byte operands read at the entered memory. -/
+macro "vector_frame " checked:term : tactic => `(tactic| (
+  scalar_frame $checked
+  have leftIn := (preserved.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
+  have rightIn := (preserved.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))))
+
+set_option hygiene false in
 /-- `SubtractVector128`: the walk reads both 16-byte halves of each input, then either stores the two
     speculative halves or falls back to four `SubtractWithBorrow` steps and `StoreLimbs`. -/
 macro "sub_vector128" : tactic => `(tactic| (
-  scalar_frame (vectorEntry.checked memory left right output)
-  have leftRead := valid.input_snapshot ⟨left, 32⟩ (by simp)
-  have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
-  have leftIn := (preserved.read left leftOld 32 1).trans leftRead
-  have rightIn := (preserved.read right rightOld 32 1).trans rightRead
+  vector_frame (vectorEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, borrow_holds, stored]
   split
   next guard =>
