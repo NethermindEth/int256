@@ -324,17 +324,32 @@
         "profiles": ["@profile@"],
         "proof": "@method@Profile_@file@.lean",
         "theorem": "UInt256Proof.Add.@flag@profile_correctness"
-      },
-      "handwritten": [
-        {
-          "method": "Add", "profile": "scalar", "proof": "proofs/AddScalar.lean",
-          "theorem": "UInt256Proof.Add.scalar_correctness"
-        },
-        {
-          "method": "AddOverflow", "profile": "scalar", "proof": "proofs/AddOverflowScalar.lean",
-          "theorem": "UInt256Proof.Add.overflow_scalar_correctness"
-        }
-      ]
+      }
+    },
+    {
+      "template": "templates/AddScalar.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Add", "detect": "0", "correctness": "scalar_correctness",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `Add`: wrapping arithmetic on the initial operands, overlap allowed, writing only the output."
+          },
+          {
+            "method": "AddOverflow", "detect": "1", "correctness": "overflow_scalar_correctness",
+            "statement": "(reportingBinary (fun left right => left + right)\n    (fun left right => decide (2^256 ≤ left.toNat + right.toNat)) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `AddOverflow`: the exact unsigned carry and the wrapping sum of the initial operands."
+          }
+        ],
+        [{ "profile": "scalar" }]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@profile@.lean",
+        "theorem": "UInt256Proof.Add.@correctness@"
+      }
     },
     {
       "template": "templates/AddVector128Sse.lean.in",
@@ -389,17 +404,32 @@
         "profiles": ["@profile@"],
         "proof": "@method@Profile_@file@.lean",
         "theorem": "UInt256Proof.Subtract.@ssePrefix@@flag@profile_correctness"
-      },
-      "handwritten": [
-        {
-          "method": "Subtract", "profile": "scalar", "proof": "proofs/SubtractScalar.lean",
-          "theorem": "UInt256Proof.Subtract.scalar_correctness"
-        },
-        {
-          "method": "SubtractUnderflow", "profile": "scalar", "proof": "proofs/SubtractUnderflowScalar.lean",
-          "theorem": "UInt256Proof.Subtract.underflow_scalar_correctness"
-        }
-      ]
+      }
+    },
+    {
+      "template": "templates/SubtractScalar.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Subtract", "correctness": "scalar_correctness",
+            "statement": "(wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `Subtract`: wrapping arithmetic on the initial operands, overlap allowed, writing only the output."
+          },
+          {
+            "method": "SubtractUnderflow", "correctness": "underflow_scalar_correctness",
+            "statement": "(reportingBinary (fun left right => left - right)\n    (fun left right => decide (left.toNat < right.toNat)) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `SubtractUnderflow`: the exact unsigned borrow and the wrapping difference of the initial operands."
+          }
+        ],
+        [{ "profile": "scalar" }]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@profile@.lean",
+        "theorem": "UInt256Proof.Subtract.@correctness@"
+      }
     },
     {
       "template": "templates/AddSubtractVector.lean.in",
