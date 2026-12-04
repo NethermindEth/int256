@@ -5,7 +5,7 @@ namespace UInt256Proof.@short@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
 
 theorem word_holds : wordContract.Holds Extracted.program 1 := by
-  shift_store_@family@
+  limbs_store_@family@
 
 bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
     (wellFormed : memory.WellFormed) := Extracted.method0
@@ -18,11 +18,6 @@ theorem @family@_correctness : (shiftOut .@direction@ Extracted.program).Holds E
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :
     (shiftOut .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
-  have reads : Extracted.program.profileReads = [.vector256Accelerated] := by decide +kernel
-  refine shiftOut_reprofile Extracted.profile (by decide +kernel)
-    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) @family@_correctness
-  simp only [reads, List.mem_singleton] at read
-  subst read
-  simp [CIL.FeatureProfile.evaluate, Extracted.profile, storageProfile]
+  vector_family shiftOut_reprofile @family@_correctness
 
 end UInt256Proof.@short@

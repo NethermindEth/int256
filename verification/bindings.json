@@ -85,133 +85,81 @@
       }
     },
     {
-      "template": "templates/BitwiseScalarContract.lean.in",
+      "template": "templates/Bitwise.lean.in",
       "dimensions": [
         [
-          {
-            "op": "And", "operation": "and",
-            "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Or", "operation": "or",
-            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "operation": "xor",
-            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+          { "op": "And", "operation": "(UInt256Model.Bitwise.applyBinary .and)", "arity": "binary" },
+          { "op": "Or", "operation": "(UInt256Model.Bitwise.applyBinary .or)", "arity": "binary" },
+          { "op": "Xor", "operation": "(UInt256Model.Bitwise.applyBinary .xor)", "arity": "binary" },
+          { "op": "Not", "operation": "(~~~·)", "arity": "unary" }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "assign": [
+        {
+          "match": { "arity": "binary" },
+          "set": {
+            "wrapping": "wrappingBinary", "operands": "input.left, input.right",
+            "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
           }
-        ]
-      ],
-      "gate": {
-        "name": "@op@-scalar",
-        "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "@op@Scalar.lean",
-        "theorem": "UInt256Proof.@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseVectorContract.lean.in",
-      "dimensions": [
-        [
-          {
-            "op": "And", "operation": "and",
-            "call": "And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Or", "operation": "or",
-            "call": "Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
-          },
-          {
-            "op": "Xor", "operation": "xor",
-            "call": "Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
+        },
+        {
+          "match": { "arity": "unary" },
+          "set": {
+            "wrapping": "wrappingUnary", "operands": "input.input",
+            "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
           }
-        ]
+        }
       ],
       "gate": {
-        "name": "@op@-x64-v3",
-        "method": "UInt256::@call@",
-        "profiles": ["x64-v3"],
-        "proof": "@op@Vector.lean",
-        "theorem": "UInt256Proof.@op@.vector_correctness"
+        "name": "@op@-@profile@",
+        "method": "UInt256::@op@(@signature@)",
+        "profiles": ["@profile@"],
+        "proof": "@op@@storage@.lean",
+        "theorem": "UInt256Proof.@op@.@family@_correctness"
       }
     },
     {
-      "template": "templates/BitwiseNotScalarContract.lean.in",
-      "dimensions": [[{ "op": "Not", "call": "Not(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }]],
-      "gate": {
-        "name": "@op@-scalar",
-        "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "@op@Scalar.lean",
-        "theorem": "UInt256Proof.@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseNotVectorContract.lean.in",
-      "dimensions": [[{ "op": "Not", "call": "Not(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }]],
-      "gate": {
-        "name": "@op@-x64-v3",
-        "method": "UInt256::@call@",
-        "profiles": ["x64-v3"],
-        "proof": "@op@Vector.lean",
-        "theorem": "UInt256Proof.@op@.vector_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseOperatorScalarContract.lean.in",
+      "template": "templates/BitwiseOperator.lean.in",
       "dimensions": [
         [
-          { "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
-          { "op": "Or", "operation": "or", "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
-          { "op": "Xor", "operation": "xor", "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }
-        ]
-      ],
-      "gate": {
-        "name": "Operator@op@-scalar",
-        "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "Operator@op@Scalar.lean",
-        "theorem": "UInt256Proof.Operator@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseOperatorVectorContract.lean.in",
-      "dimensions": [
+          { "op": "And", "call": "op_BitwiseAnd", "operation": "(UInt256Model.Bitwise.applyBinary .and)", "arity": "binary" },
+          { "op": "Or", "call": "op_BitwiseOr", "operation": "(UInt256Model.Bitwise.applyBinary .or)", "arity": "binary" },
+          { "op": "Xor", "call": "op_ExclusiveOr", "operation": "(UInt256Model.Bitwise.applyBinary .xor)", "arity": "binary" },
+          { "op": "Not", "call": "op_OnesComplement", "operation": "(~~~·)", "arity": "unary" }
+        ],
         [
-          { "op": "And", "operation": "and", "call": "op_BitwiseAnd(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
-          { "op": "Or", "operation": "or", "call": "op_BitwiseOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" },
-          { "op": "Xor", "operation": "xor", "call": "op_ExclusiveOr(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)" }
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
         ]
       ],
+      "assign": [
+        {
+          "match": { "arity": "binary" },
+          "set": {
+            "wrapping": "wrappingBinary", "returning": "returningBinary", "operands": "input.left, input.right",
+            "parameters": "left right", "arguments": ".reference (.address left), .reference (.address right)",
+            "entered": "input.left input.right", "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
+          }
+        },
+        {
+          "match": { "arity": "unary" },
+          "set": {
+            "wrapping": "wrappingUnary", "returning": "returningUnary", "operands": "input.input",
+            "parameters": "input", "arguments": ".reference (.address input)",
+            "entered": "input", "signature": "Nethermind.Int256.UInt256&"
+          }
+        }
+      ],
       "gate": {
-        "name": "Operator@op@-x64-v3",
-        "method": "UInt256::@call@",
-        "profiles": ["x64-v3"],
-        "proof": "Operator@op@Vector.lean",
-        "theorem": "UInt256Proof.Operator@op@.vector_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseOperatorNotScalarContract.lean.in",
-      "dimensions": [[{ "op": "Not", "call": "op_OnesComplement(Nethermind.Int256.UInt256&)" }]],
-      "gate": {
-        "name": "Operator@op@-scalar",
-        "method": "UInt256::@call@",
-        "profiles": ["scalar"],
-        "proof": "Operator@op@Scalar.lean",
-        "theorem": "UInt256Proof.Operator@op@.scalar_correctness"
-      }
-    },
-    {
-      "template": "templates/BitwiseOperatorNotVectorContract.lean.in",
-      "dimensions": [[{ "op": "Not", "call": "op_OnesComplement(Nethermind.Int256.UInt256&)" }]],
-      "gate": {
-        "name": "Operator@op@-x64-v3",
-        "method": "UInt256::@call@",
-        "profiles": ["x64-v3"],
-        "proof": "Operator@op@Vector.lean",
-        "theorem": "UInt256Proof.Operator@op@.vector_correctness"
+        "name": "Operator@op@-@profile@",
+        "method": "UInt256::@call@(@signature@)",
+        "profiles": ["@profile@"],
+        "proof": "Operator@op@@storage@.lean",
+        "theorem": "UInt256Proof.Operator@op@.@family@_correctness"
       }
     },
     {
@@ -597,7 +545,7 @@
             "method": "OperatorMultiplyUInt256UInt256",
             "selector": "op_Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
             "imports": "import UInt256.Safety.BitwiseContract\n",
-            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  have checked : [Value.reference (.address input.left), .reference (.address input.right)].mapM (checkedValue memory) =\n      .ok [.reference (.address input.left), .reference (.address input.right)] := by\n    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])\n    simp only [List.mem_cons, List.not_mem_nil, or_false] at member\n    rcases member with rfl | rfl\n    · exact formedLeft\n    · exact formedRight\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) checked enter.setup\n  have validEntered := valid.after_enterFrame enter.setup\n  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)\n  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)\n  have sameLeft := inputValue_below enter.entryMemory.kept input.left (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below enter.entryMemory.kept input.right (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredLeft, enteredRight, multiply_holds]\n  exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩\n"
+            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  have checked : [Value.reference (.address input.left), .reference (.address input.right)].mapM (checkedValue memory) =\n      .ok [.reference (.address input.left), .reference (.address input.right)] := by\n    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])\n    simp only [List.mem_cons, List.not_mem_nil, or_false] at member\n    rcases member with rfl | rfl\n    · exact formedLeft\n    · exact formedRight\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) checked enter.setup\n  have validEntered := valid.after_enterFrame enter.setup\n  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)\n  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)\n  have sameLeft := inputValue_below (reference := input.left) enter.entryMemory.kept (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below (reference := input.right) enter.entryMemory.kept (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredLeft, enteredRight, multiply_holds]\n  exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩\n"
           }
         ]
       ],

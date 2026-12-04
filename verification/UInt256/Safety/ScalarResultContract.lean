@@ -192,11 +192,4 @@ theorem setWidth64_toInt (x : BitVec 32) : (x.setWidth 64).toInt = (x.toNat : In
 theorem flag_eq_zero (p : Prop) [Decidable p] : ((if p then (1 : BitVec 32) else 0) = 0) ↔ ¬p := by
   split <;> simp_all
 
-/-- Caller bytes, and so input values, survive storage changes that keep their allocation. -/
-theorem inputValue_below {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
-    {reference : Reference} (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  unfold inputValue
-  simp only [below.cells _ old]
-
 end UInt256Model.Safety

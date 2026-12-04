@@ -14,13 +14,6 @@ theorem inputValue_bytes (memory : Memory) (reference : Reference) :
   simp only [inputValue, UInt256Model.byteValue, ArgumentView.bytes]
   rw [byteNumber_snapshot (fun offset => (memory.cells reference.allocation offset).bits) reference.offset 32]
 
-theorem snapshotValue_known (width : Nat) (bytes : List (BitVec 8)) :
-    snapshotValue (.aggregate width) (bytes.map fun b => (b, true)) = .aggregate bytes := by
-  simp [snapshotValue, List.all_map, Function.comp_def]
-
-theorem map_known (bytes : List (BitVec 8)) : bytes.map (Prod.fst ∘ fun b => (b, true)) = bytes := by
-  simp [Function.comp_def]
-
 /-- A 32-byte store into a writable output changes only that output and reads back. -/
 theorem store_output {memory : Memory} {output : Reference} {bytes : List (BitVec 8)}
     (length : bytes.length = 32) (writable : access memory output 32 1 true = .ok ()) :
@@ -30,12 +23,6 @@ theorem store_output {memory : Memory} {output : Reference} {bytes : List (BitVe
   have readback := write_readback _ _ _ _ _ written
   rw [length] at readback
   exact ⟨stored, written, Confined.write written (by simp [length]), readback⟩
-
-/-- A caller operand below the watermark of kept memory denotes the same value. -/
-theorem inputValue_below {before after : Memory} {watermark : Nat} (kept : MemoryBelow watermark before after)
-    (reference : Reference) (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  rw [inputValue_bytes, inputValue_bytes, ArgumentView.bytes_below kept ⟨reference, 32⟩ old]
 
 theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
