@@ -12,7 +12,7 @@ mutation reaches. Each positive must change its targeted extracted program relat
 Baseline (Renamed: method names only, identical bodies) and pass the production gate
 proof (EquivalentMask: its fixture proof). Each negative needs a kernel-checked
 refutation of the gate's `wrappingBinary` contract from the concrete byte witness in its
-variant's `refutation.values` (`ContractRefutationTemplate.lean.in`, via
+variant's `refutation.values` (`../Common/RefutationTemplate.lean.in`, via
 `wrappingBinary_byte_refuted`): left input at 0, right at 64, output at the witness
 base, and the actual byte the mutation stores. The unchanged production proof must
 then fail in proof checking without leaving a certificate.
