@@ -1,6 +1,8 @@
 import CIL
 import CIL.Safety.LoopScaffold
 import UInt256.Safety.ShiftMethodContract
+import UInt256.Methods.Bitwise.Steps
+import CIL.Safety.Forwarders
 
 /-! Tactics that step an extraction's shift methods against the LeanCIL shift contracts; each
     expects `entry` bound to the `Lsh`/`Rsh` body and the `SetLimbs` contract named `word_holds`. -/
@@ -8,21 +10,8 @@ import UInt256.Safety.ShiftMethodContract
 namespace UInt256Model.Safety
 open CIL.Safety
 
-/-- The scalar `SetLimbs` stores the four limbs in order through `Unsafe.Add`. -/
-macro "shift_store_scalar" : tactic => `(tactic| (
-    rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-    have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-    obtain ⟨m1, -, w0, -, c1⟩ := valid.store_word ⟨this, 32⟩ (by simp) 0 (by simp) u0
-    obtain ⟨m2, -, w1, -, c2⟩ := c1.store_word ⟨this, 32⟩ (by simp) 8 (by simp) u1
-    obtain ⟨m3, -, w2, -, c3⟩ := c2.store_word ⟨this, 32⟩ (by simp) 16 (by simp) u2
-    obtain ⟨m4, -, w3, -, c4⟩ := c3.store_word ⟨this, 32⟩ (by simp) 24 (by simp) u3
-    simp only at w0 w1 w2 w3
-    cil_contract_steps [w0, w1, w2, w3]
-    obtain ⟨framed, readback⟩ := four_limb_writes w0 w1 w2 w3 c4.wellFormed (by simpa using c4.writable ⟨this, 32⟩ (by simp))
-    exact ⟨framed, (), rfl, readback⟩))
-
 /-- The accelerated `SetLimbs` stores `Vector256.Create(u0, u1, u2, u3)` with one 32-byte write. -/
-macro "shift_store_vector" : tactic => `(tactic| (
+macro "limbs_store_vector" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
     have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
     obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
@@ -138,6 +127,13 @@ macro "shift_out_steps" dir:term:max : tactic => `(tactic| (
     shift_out_enter
     cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
     shift_out_route $dir))
+
+set_option hygiene false in
+/-- A wrapper that passes its three arguments unchanged to the method `holds` proves. -/
+macro "shift_forward" dir:term:max holds:term:max : tactic => `(tactic|
+  exact ($holds).forward (forwarded := (shiftOut $dir Extracted.program).args) (loads := [0, 1, 2]) rfl rfl
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun _ => rfl) (fun _ _ _ => plainLoads_unchanged (by decide) _)
+    (fun _ _ _ _ member => .inl member) (fun _ _ _ => rfl) (fun _ _ _ _ _ => trivial))
 
 /-- A compiled `count >> 6` helper returns the whole-limb count and leaves memory unchanged. -/
 def wordCountContract : MethodContract (BitVec 32) (BitVec 32) where

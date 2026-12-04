@@ -14,13 +14,6 @@ theorem inputValue_bytes (memory : Memory) (reference : Reference) :
   simp only [inputValue, UInt256Model.byteValue, ArgumentView.bytes]
   rw [byteNumber_snapshot (fun offset => (memory.cells reference.allocation offset).bits) reference.offset 32]
 
-theorem snapshotValue_known (width : Nat) (bytes : List (BitVec 8)) :
-    snapshotValue (.aggregate width) (bytes.map fun b => (b, true)) = .aggregate bytes := by
-  simp [snapshotValue, List.all_map, Function.comp_def]
-
-theorem map_known (bytes : List (BitVec 8)) : bytes.map (Prod.fst ∘ fun b => (b, true)) = bytes := by
-  simp [Function.comp_def]
-
 /-- A 32-byte store into a writable output changes only that output and reads back. -/
 theorem store_output {memory : Memory} {output : Reference} {bytes : List (BitVec 8)}
     (length : bytes.length = 32) (writable : access memory output 32 1 true = .ok ()) :

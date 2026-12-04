@@ -132,13 +132,6 @@ theorem shiftOut_finish {direction : Direction} {program : CIL.Program} {memory 
   show read (leaveFrame frame final) output 32 1 = _
   rw [(leaveFrame_preserves_memory_below frame final _ owned).read output outputOld, readback, value]
 
-/-- A caller operand below the watermark of kept memory denotes the same value. -/
-theorem shift_inputValue_below {before after : Memory} {watermark : Nat} (kept : MemoryBelow watermark before after)
-    (reference : Reference) (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  rw [inputValue_words, inputValue_words]
-  simp only [ArgumentView.word_below kept ⟨reference, 32⟩ old]
-
 /-- A run whose output denotes another value refutes the out-parameter contract. -/
 theorem shiftOut_refuted {direction : Direction} {program : CIL.Program} {method : Nat} (fuel : Nat)
     (memory : Memory) (input : Reference) (count : BitVec 32) (output : Reference) (actual : BitVec 256)
