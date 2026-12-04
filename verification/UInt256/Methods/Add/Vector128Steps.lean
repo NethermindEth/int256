@@ -319,18 +319,7 @@ macro "add_vector128_arm_carry" : tactic => `(tactic| (
 set_option hygiene false in
 /-- ARM `AddScalarUInt64`: limb 0 adds the word, then each carry increments the next limb; limb 3's wrap is the flag. -/
 macro "add_operand_arm" : tactic => `(tactic| (
-  rintro ⟨source, word, output⟩ memory (valid : ValidCall memory [⟨source, 32⟩] [⟨output, 32⟩])
-  store_order
-  have enter := operandEntry.checked memory source word output valid.wellFormed
-  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
-  have frame := enter.frame [(output, 32)]
-  have homes := frame.homes
-  have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have preserved := enter.entryMemory.kept
-  have grown := enter.entryMemory.grown
-  let W := (⟨source, 32⟩ : ArgumentView).word memory
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
-  split
+  operand_frame
   next n0 =>
     cil_contract_steps (snapshots := localSnapshots_5) [stored]
     operand_leaf ripple_n0 _ (W 8) (W 16) (W 24) _ (BitVec.not_lt.mpr n0)

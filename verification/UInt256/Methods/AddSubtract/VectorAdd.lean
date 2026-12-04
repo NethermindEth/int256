@@ -69,12 +69,6 @@ theorem read_apart {before after : Memory} {r t : Reference} {bytes v : List (Bi
     (apart : r.allocation ≠ t.allocation) : read after r 32 1 = .ok v :=
   write_preserves_disjoint_read written h (Or.inl apart)
 
-theorem value_kept {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
-    {reference : Reference} (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  unfold inputValue
-  simp only [below.cells _ old]
-
 /-- `align_carry` with the zero vector as the extraction spells it. -/
 theorem align_carry' (mask : BitVec 256) : alignRight64 mask 0 3 = incomingCarry mask :=
   align_carry mask
@@ -178,8 +172,8 @@ macro "add_enter" : tactic => `(tactic| (
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, outputOld, prepare_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept := enter.entryMemory.kept
-  have leftKept := value_kept kept leftOld
-  have rightKept := value_kept kept rightOld
+  have leftKept := inputValue_below kept leftOld
+  have rightKept := inputValue_below kept rightOld
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)

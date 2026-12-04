@@ -289,10 +289,8 @@ macro "operand_leaf " ripple:term : tactic => `(tactic| (
     · rw [inputValue_words]; exact congrArg (fun v : BitVec 256 => Except.ok (numberBytes v.toNat 32)) r.1))
 
 set_option hygiene false in
-/-- A one-word helper: the word step and the ripple, one `StoreLimbs` per exit; `s0`..`s3` name the snapshots
-    each ripple level resumes from and `n0`..`c3` the ripple lemmas. -/
-macro "scalar_operand " n0:ident n1:ident n2:ident n3:ident c3:ident s0:ident s1:ident s2:ident s3:ident : tactic =>
-    `(tactic| (
+/-- Enters a one-word helper's frame and walks to its first carry or borrow test; `W` reads the source words. -/
+macro "operand_frame" : tactic => `(tactic| (
   rintro ⟨source, word, output⟩ memory (valid : ValidCall memory [⟨source, 32⟩] [⟨output, 32⟩])
   store_order
   have enter := operandEntry.checked memory source word output valid.wellFormed
@@ -304,7 +302,14 @@ macro "scalar_operand " n0:ident n1:ident n2:ident n3:ident c3:ident s0:ident s1
   have grown := enter.entryMemory.grown
   let W := (⟨source, 32⟩ : ArgumentView).word memory
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
-  split
+  split))
+
+set_option hygiene false in
+/-- A one-word helper: the word step and the ripple, one `StoreLimbs` per exit; `s0`..`s3` name the snapshots
+    each ripple level resumes from and `n0`..`c3` the ripple lemmas. -/
+macro "scalar_operand " n0:ident n1:ident n2:ident n3:ident c3:ident s0:ident s1:ident s2:ident s3:ident : tactic =>
+    `(tactic| (
+  operand_frame
   next c0 =>
     cil_contract_steps (snapshots := $s0) [stored]
     split
@@ -355,10 +360,8 @@ macro "narrow_leaf " stored:ident narrow:ident wide:ident swap:tactic : tactic =
       $swap))
 
 set_option hygiene false in
-/-- Enters a limb helper's frame and names what its walks and leaves use. -/
-macro "scalar_frame " checked:term : tactic => `(tactic| (
-  rintro ⟨left, right, output⟩ memory (valid : ValidCall memory [⟨left, 32⟩, ⟨right, 32⟩] [⟨output, 32⟩])
-  store_order
+/-- Enters a binary method's frame and names the caller bounds and the kept memory. -/
+macro "binary_frame " checked:term : tactic => `(tactic| (
   have enter := $checked valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
@@ -368,6 +371,13 @@ macro "scalar_frame " checked:term : tactic => `(tactic| (
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have preserved := enter.entryMemory.kept
   have grown := enter.entryMemory.grown))
+
+set_option hygiene false in
+/-- Enters a limb helper's frame and names what its walks and leaves use. -/
+macro "scalar_frame " checked:term : tactic => `(tactic| (
+  rintro ⟨left, right, output⟩ memory (valid : ValidCall memory [⟨left, 32⟩, ⟨right, 32⟩] [⟨output, 32⟩])
+  store_order
+  binary_frame $checked))
 
 set_option hygiene false in
 /-- The four-step limb chain and `StoreLimbs`, closed by `chain` on the words each step read. -/
@@ -443,17 +453,9 @@ set_option hygiene false in
 macro "scalar_entry " helper:term : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have checked := entry.checked memory left right output valid.wellFormed
-  repeat obtain ⟨_, checked⟩ : ∃ _, _ := checked
-  have frame := checked.frame [(output, 32)]
-  have homes := frame.homes
-  have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
-  have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-  have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have preserved := checked.entryMemory.kept
-  have grown := checked.entryMemory.grown
-  cil_contract_steps (snapshots := frame.snapshots) [checked.setup, $helper]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ checked.setup).2 id member).1
+  binary_frame (entry.checked memory left right output)
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $helper]
+  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨reported, readback⟩ := call_1.post
   first
     | exact ⟨call_1.framed, (), rfl, readback⟩

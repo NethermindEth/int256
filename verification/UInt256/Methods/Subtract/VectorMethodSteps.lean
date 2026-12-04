@@ -252,11 +252,8 @@ theorem align_incoming (a b : V256) :
 theorem align_incoming' (a b : V256) :
     alignRight64 (zip256 (fun x y => mask64 (BitVec.ult x y)) a b) 0 3 =
       pack256 0 (mask64 ((lane64 a 0).ult (lane64 b 0))) (mask64 ((lane64 a 1).ult (lane64 b 1)))
-        (mask64 ((lane64 a 2).ult (lane64 b 2))) := by
-  rw [← pack256_lanes (zip256 _ a b)]
-  simp only [lane64_zip256 _ _ _ (show 0 < 4 by decide), lane64_zip256 _ _ _ (show 1 < 4 by decide),
-    lane64_zip256 _ _ _ (show 2 < 4 by decide), lane64_zip256 _ _ _ (show 3 < 4 by decide)]
-  exact avx512_incoming _ _ _ _
+        (mask64 ((lane64 a 2).ult (lane64 b 2))) :=
+  align_incoming a b
 
 /-- The blended AVX2 incoming mask: a zero blend of the permuted comparisons, lane 0 cleared. -/
 theorem blend_incoming (a b : V256) :
