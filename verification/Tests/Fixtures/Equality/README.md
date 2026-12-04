@@ -44,5 +44,6 @@ exercises the verifier end to end.
 | x64-sse42 | 15 / 21 |
 | Total | 92 / 130 |
 
-Shared leaf proofs live in `Shared/`, while each retained binding states the production contract
-verbatim.
+Renamed and EquivalentReduction proofs are instantiated from `PrimitiveFixtureTemplate.lean.in` and
+`WideFixtureTemplate.lean.in` through the `equality-primitive-*` and `equality-wide-*` template entries;
+each states the production contract verbatim.

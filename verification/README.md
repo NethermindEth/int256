@@ -202,12 +202,11 @@ rule, reference and width, and each positive certifies a valid call and the prob
 The Profiles group is extractor infrastructure only.
 
 Equality variants cover representative implementations and targeted wrapper faults, and every
-production equality gate keeps its certificate. Baseline and Renamed are checked against the
-production proof; EquivalentReduction (xor-to-zero vector leaf, scalar-direct vector primitive,
-high-half-first SSE reduction) is checked on the vector profiles by fixture proofs under
-`Tests/Fixtures/Equality/EquivalentReduction/` that state the production contract verbatim. Their
-extraction-independent leaf proofs live once in `Tests/Fixtures/Equality/Shared/`, so each fixture
-file only binds its extraction. WrongLane, WrongReduction, WrongReceiver, WrongSnapshot,
+production equality gate keeps its certificate. Baseline is checked against the production proof.
+Renamed and EquivalentReduction (xor-to-zero vector leaf, scalar-direct vector primitive,
+high-half-first SSE reduction; vector profiles only) are checked by fixture proofs instantiated from
+`Tests/Fixtures/Equality/PrimitiveFixtureTemplate.lean.in` and `WideFixtureTemplate.lean.in`; each
+states the production contract verbatim, and its `gates.json` template entry names the methods. WrongLane, WrongReduction, WrongReceiver, WrongSnapshot,
 WrongSignedEmbedding and WrongPolarity each get a checked refutation and rejection of the
 production proof. Helper mutations run at direct `Equals` entries; wrapper-local polarity and
 snapshot mutations attach to their own wrappers. Polarity counterexamples compose a checked
