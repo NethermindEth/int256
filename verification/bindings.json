@@ -591,6 +591,7 @@
           }
         ],
         [
+          { "profile": "scalar", "family": "scalar", "wrapper": "Scalar" },
           { "profile": "x64-sse42", "family": "sse", "wrapper": "Sse" },
           { "profile": "x64-v3", "family": "vector", "wrapper": "Vector" }
         ]
@@ -601,27 +602,7 @@
         "profiles": ["@profile@"],
         "proof": "@method@@wrapper@.lean",
         "theorem": "UInt256Proof.Equality.@method@.@family@_correctness"
-      },
-      "handwritten": [
-        {
-          "method": "EqUInt256UInt256", "selector": "op_Equality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/EqualityScalar.lean", "theorem": "UInt256Proof.Equality.scalar_correctness"
-        },
-        {
-          "method": "NeUInt256UInt256", "selector": "op_Inequality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/InequalityScalar.lean",
-          "theorem": "UInt256Proof.Equality.scalar_inequality_correctness"
-        },
-        {
-          "method": "EqualsUInt256Ref", "selector": "Equals(Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/EqualityScalar.lean", "theorem": "UInt256Proof.Equality.scalar_correctness"
-        },
-        {
-          "method": "EqualsUInt256Value", "selector": "Equals(Nethermind.Int256.UInt256)",
-          "profile": "scalar", "proof": "proofs/EqualsUInt256ValueScalar.lean",
-          "theorem": "UInt256Proof.Equality.EqualsUInt256Value.scalar_correctness"
-        }
-      ]
+      }
     }
   ]
 }

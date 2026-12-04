@@ -19,8 +19,6 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
   have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
   have leftRead := evalid.input_snapshot ⟨input.left, 32⟩ (by simp)
   have rightRead := evalid.input_snapshot ⟨input.right, 32⟩ (by simp)
-  have homes := enter.completeHomes
-  have formed := enter.wellFormed
   have preserved := MemoryBelow.refl memory.nextIdentity entered
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])

@@ -1,5 +1,5 @@
 import Extracted
-import UInt256.Safety.ScalarResultContract
+import UInt256.Methods.Equality.WideEquality
 
 namespace UInt256Proof.Compare.LeUInt64UInt256
 open CIL.Safety UInt256Model.Safety
@@ -11,28 +11,7 @@ abbrev leafOperand (word : BitVec 64) : Int := (word.toNat : Int)
 theorem leaf_correctness : (readOnlyScalar false CIL.Value.i64
     (fun input word => .i32 (if (input.toNat : Int) < leafOperand word then 1 else 0)) Extracted.program).Holds
     Extracted.program 1 := by
-  intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
-  cil_contract_steps []
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals (try (split <;> cil_contract_steps []))
-  all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
-    rw [inputValue_words memory input.input]
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 0 = a0 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 8 = a1 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 16 = a2 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 24 = a3 at *
-    generalize input.scalar = w at *
-    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt; have := w.isLt
-    rcases Nat.lt_or_ge (2 * w.toNat) (2 ^ 64) with sign | sign <;>
-    simp only [leafOperand, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
-      BitVec.toInt_eq_toNat_cond, sign, Nat.zero_mod, Nat.not_lt, ↓reduceIte] at * <;>
-    (repeat' split) <;> first | rfl | (exfalso; omega)
+  scalar_ladder leafOperand
 
 
 /-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
