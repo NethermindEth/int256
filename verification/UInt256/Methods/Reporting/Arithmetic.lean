@@ -7,15 +7,8 @@ set_option maxRecDepth 8192
 
 namespace UInt256Proof.Reporting
 
-theorem word_positive (x : W64) : BitVec.ofNat 64 0 < x ↔ x ≠ BitVec.ofNat 64 0 := by
-  simp only [BitVec.lt_def, Ne, BitVec.toNat_eq, BitVec.toNat_ofNat, Nat.zero_mod]
-  omega
-
 def naturalValue (a : Limbs) : Nat :=
   (a 0).toNat + (a 1).toNat * 2^64 + (a 2).toNat * 2^128 + (a 3).toNat * 2^192
-
-theorem naturalValue_bound (a : Limbs) : naturalValue a < 2^256 := by
-  exact limbValue_bound a
 
 theorem value_toNat (a : Limbs) : (value a).toNat = naturalValue a := by
   exact UInt256Proof.value_toNat a
@@ -70,29 +63,6 @@ theorem finalBorrow_underflow (a b : Limbs) :
   rw [value_toNat, value_toNat]
   change finalBorrow a b ≠ BitVec.ofNat 64 0 ↔ _
   simp only [finalBorrow, naturalValue, Ne, BitVec.toNat_eq, BitVec.toNat_ofNat, Nat.zero_mod]
-  omega
-
-theorem small_overflow_iff (a : Limbs) (b : W64) :
-    (a 0 + b < a 0 ∧ a 1 + 1 = 0 ∧ a 2 + 1 = 0 ∧ a 3 + 1 = 0) ↔
-      2^256 ≤ (value a).toNat + (value (singleLimb b)).toNat := by
-  rw [← finalCarry_overflow]
-  by_cases h0 : a 0 + b < a 0 <;>
-    by_cases h1 : a 1 + BitVec.ofNat 64 1 = BitVec.ofNat 64 0 <;>
-    by_cases h2 : a 2 + BitVec.ofNat 64 1 = BitVec.ofNat 64 0 <;>
-    by_cases h3 : a 3 + BitVec.ofNat 64 1 = BitVec.ofNat 64 0
-  all_goals simp [finalCarry, singleLimb, carry_zero, carry_one, h0, h1, h2, h3]
-
-theorem small_underflow_iff (a : Limbs) (b : W64) :
-    (a 0 < b ∧ a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 0) ↔
-      (value a).toNat < (value (singleLimb b)).toNat := by
-  change (a 0 < b ∧ a 1 = BitVec.ofNat 64 0 ∧
-    a 2 = BitVec.ofNat 64 0 ∧ a 3 = BitVec.ofNat 64 0) ↔ _
-  simp [value_toNat, naturalValue, singleLimb, BitVec.lt_def, BitVec.toNat_eq]
-  have hb := b.isLt
-  have h0 := (a 0).isLt
-  have h1 := (a 1).isLt
-  have h2 := (a 2).isLt
-  have h3 := (a 3).isLt
   omega
 
 end UInt256Proof.Reporting

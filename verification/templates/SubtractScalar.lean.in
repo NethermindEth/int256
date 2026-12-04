@@ -42,9 +42,8 @@ theorem impl_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.progr
   scalar_impl
 
 set_option maxHeartbeats 1000000 in
-/-- Scalar `SubtractUnderflow`: the exact unsigned borrow and the wrapping difference of the initial operands. -/
-theorem underflow_scalar_correctness : (reportingBinary (fun left right => left - right)
-    (fun left right => decide (left.toNat < right.toNat)) Extracted.program).Holds Extracted.program 0 := by
+/-- @documentation@ -/
+theorem @correctness@ : @statement@ := by
   scalar_entry impl_holds
 
 end UInt256Proof.Subtract

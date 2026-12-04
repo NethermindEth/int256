@@ -252,11 +252,8 @@ theorem align_incoming (a b : V256) :
 theorem align_incoming' (a b : V256) :
     alignRight64 (zip256 (fun x y => mask64 (BitVec.ult x y)) a b) 0 3 =
       pack256 0 (mask64 ((lane64 a 0).ult (lane64 b 0))) (mask64 ((lane64 a 1).ult (lane64 b 1)))
-        (mask64 ((lane64 a 2).ult (lane64 b 2))) := by
-  rw [← pack256_lanes (zip256 _ a b)]
-  simp only [lane64_zip256 _ _ _ (show 0 < 4 by decide), lane64_zip256 _ _ _ (show 1 < 4 by decide),
-    lane64_zip256 _ _ _ (show 2 < 4 by decide), lane64_zip256 _ _ _ (show 3 < 4 by decide)]
-  exact avx512_incoming _ _ _ _
+        (mask64 ((lane64 a 2).ult (lane64 b 2))) :=
+  align_incoming a b
 
 /-- The blended AVX2 incoming mask: a zero blend of the permuted comparisons, lane 0 cleared. -/
 theorem blend_incoming (a b : V256) :
@@ -292,8 +289,6 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     " [" borrow:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
     rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
     simp only [List.map, wordView] at valid
-    have leftRead := valid.input_snapshot ⟨left, 32⟩ (by simp)
-    have rightRead := valid.input_snapshot ⟨right, 32⟩ (by simp)
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ :=
       entry.checked memory left right output valid.wellFormed
     have frame := enter.frame [(output, 32)]
@@ -302,8 +297,8 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have snapshots := frame.snapshots
     have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
     have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-    have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans leftRead
-    have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans rightRead
+    have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
+    have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
     have grownE := enter.entryMemory.grown
     have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation, h5.allocation,
         h6.allocation, h7.allocation, h8.allocation], memory.nextIdentity ≤ id := by
@@ -312,7 +307,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have worldE := enter.staticWorld _ valid.wellFormed world
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
     cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftIn, rightIn, leftOld, rightOld,
-      (valid.after_enterFrame enter.setup), outputOld]
+      outputOld]
     have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
       (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
@@ -335,7 +330,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       have f2 := (f1.then_below (localBelow_5.trans (localBelow_6.trans (localBelow_7.trans (localBelow_8.trans
-        (localBelow_9.trans localBelow_10))))) (by omega)).trans ((‹CallResult (lookupContract _ _) _ _ _ _ _ _›).framed.widen (by simp [lookupContract]))
+        (localBelow_9.trans localBelow_10))))) (by omega)).trans (lastCall.framed.widen (by simp [lookupContract]))
       have f3 := (f2.then_below localBelow_11 localGrown_11).trans
         (Confined.write_within written_1 ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
       refine reporting_finish outputOld f3 readback_1 ?_ ?_ ?_

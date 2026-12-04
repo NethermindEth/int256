@@ -21,16 +21,6 @@ def reportingBinary (operation : BitVec 256 → BitVec 256 → BitVec 256)
     read final input.output 32 1 =
       .ok (numberBytes (operation (inputValue initial input.left) (inputValue initial input.right)).toNat 32)
 
-theorem reportingBinary_reprofile {operation : BitVec 256 → BitVec 256 → BitVec 256}
-    {flag : BitVec 256 → BitVec 256 → Bool} {program : CIL.Program} {method : Nat}
-    {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (reportingBinary operation flag program).Holds program method) :
-    (reportingBinary operation flag (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : reportingBinary operation flag (CIL.reprofile program q) = reportingBinary operation flag program := by
-    simp only [reportingBinary, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
 /-- A run whose output byte `index` differs from the expected one refutes the reporting contract. -/
 theorem reportingBinary_byte_refuted {operation : BitVec 256 → BitVec 256 → BitVec 256}
     {flag : BitVec 256 → BitVec 256 → Bool} {program : CIL.Program} {method : Nat} (fuel : Nat)

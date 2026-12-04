@@ -38,9 +38,8 @@ theorem scalar_holds (detect : BitVec 32) : (binaryHelper (· + ·) addFlag (som
   add_scalar
 
 set_option maxHeartbeats 1000000 in
-/-- Scalar `AddOverflow`: the exact unsigned carry and the wrapping sum of the initial operands. -/
-theorem overflow_scalar_correctness : (reportingBinary (fun left right => left + right)
-    (fun left right => decide (2^256 ≤ left.toNat + right.toNat)) Extracted.program).Holds Extracted.program 0 := by
-  scalar_entry scalar_holds 1
+/-- @documentation@ -/
+theorem @correctness@ : @statement@ := by
+  scalar_entry scalar_holds @detect@
 
 end UInt256Proof.Add

@@ -69,12 +69,6 @@ theorem read_apart {before after : Memory} {r t : Reference} {bytes v : List (Bi
     (apart : r.allocation ≠ t.allocation) : read after r 32 1 = .ok v :=
   write_preserves_disjoint_read written h (Or.inl apart)
 
-theorem value_kept {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
-    {reference : Reference} (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  unfold inputValue
-  simp only [below.cells _ old]
-
 /-- `align_carry` with the zero vector as the extraction spells it. -/
 theorem align_carry' (mask : BitVec 256) : alignRight64 mask 0 3 = incomingCarry mask :=
   align_carry mask
@@ -108,11 +102,9 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have fullOld : full.allocation < memory.nextIdentity := valid.output_bound (output := ⟨full, 32⟩) (by simp)
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
   have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, leftIn, rightIn, leftOld, rightOld,
-    valid.wellFormed]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, leftOld, rightOld]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have grownE := enter.entryMemory.grown
   have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
@@ -148,10 +140,9 @@ macro "add_finish" : tactic => `(tactic| (
   have homes := frame.homes
   have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, validIn, outputOld, valid.wellFormed, lookup_holds,
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, outputOld, lookup_holds,
     UInt256Proof.SubtractVector.table_row]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
@@ -176,15 +167,13 @@ macro "add_enter" : tactic => `(tactic| (
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-  have validIn := valid.after_enterFrame enter.setup
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, validIn, outputOld,
-    valid.wellFormed, prepare_holds]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, outputOld, prepare_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have kept := enter.entryMemory.kept
-  have leftKept := value_kept kept leftOld
-  have rightKept := value_kept kept rightOld
+  have leftKept := inputValue_below kept leftOld
+  have rightKept := inputValue_below kept rightOld
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)
@@ -198,7 +187,8 @@ macro "add_enter" : tactic => `(tactic| (
       young
   obtain ⟨outRead, -, -, -, -⟩ := call_1.post
   have validOut : ValidCall called_1 [] [⟨output, 32⟩] :=
-    (⟨formed, fun _ member => by simp at member, fun o member => validIn.writable o (by simpa using member)⟩ :
+    (⟨formed, fun _ member => by simp at member, fun o member =>
+      (valid.after_enterFrame enter.setup).writable o (by simpa using member)⟩ :
       ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)
   have preFin : (finishContract Extracted.program).pre
       ⟨zip256 (· + ·) (inputValue entered left) (inputValue entered right), generatedCarry (inputValue entered left) (inputValue entered right), propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right)), output⟩
@@ -208,7 +198,7 @@ macro "add_enter" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The cascade path: `FinishAdd`'s output and returned flag, with its inputs restated in lane-vector form. -/
 macro "add_finished" : tactic => `(tactic| (
-  cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin, valid.wellFormed]
+  cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin]
   obtain ⟨finished, finRead⟩ := call_2.post
   have finReadOut := ((leaveFrame_preserves_memory_below _ called_2 _ owned).read output outputOld 32 1).trans finRead
   rw [cascade_sum_value, leftKept, rightKept] at finReadOut))
@@ -222,7 +212,7 @@ macro "add_wrapping" : tactic => `(tactic| (
     add_finished
     exact ⟨(prepared.trans call_2.framed).after_leaveFrame owned, (), rfl, finReadOut⟩
   next guard =>
-    cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [valid.wellFormed]
+    cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
     have fast : parentPropagationBits (propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right)))
         (incomingCarry (generatedCarry (inputValue entered left) (inputValue entered right))) = BitVec.ofNat 32 0 := Classical.not_not.mp guard
     refine ⟨prepared.after_leaveFrame owned, (), rfl, ?_⟩
@@ -235,7 +225,7 @@ macro "add_reporting" : tactic => `(tactic| (
   add_enter
   split
   next guard =>
-    cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [valid.wellFormed]
+    cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
     refine ⟨prepared.after_leaveFrame owned, _, rfl, ?_, ?_⟩
     · rw [← leftKept, ← rightKept]
       exact (fast_flag_value _ _ guard).trans (by simp only [decide_eq_true_eq])
