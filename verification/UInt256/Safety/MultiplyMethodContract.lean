@@ -187,18 +187,6 @@ elab "subst_call_posts" : tactic => do
     try evalTactic (← `(tactic| first | obtain ⟨-, rfl⟩ := ($(mkIdent name)).post | obtain ⟨rfl, -⟩ := ($(mkIdent name)).post))
     catch _ => pure ()
 
-/-- A kernel that changed only its own homes before `StoreProduct` returns with only the output changed. -/
-theorem kernel_finish {m current final : Memory} {frame : Frame} {program : CIL.Program} {store : Nat}
-    {out : Reference} {u0 u1 u2 u3 : BitVec 64} {kinds slots} {kind : CIL.LocalKind} {home : Reference}
-    (chain : MemoryBelow m.nextIdentity m current) (homes : CompleteWritableHomes current m.nextIdentity kinds slots)
-    (formed : current.WellFormed) (slot : slots[0]? = some (.bytes kind home))
-    (call : CallResult wordContract program store ⟨out, u0, u1, u2, u3⟩ current final ())
-    (owned : ∀ id ∈ frame.owned, m.nextIdentity ≤ id) (old : out.allocation < m.nextIdentity) :
-    Confined [(out, 32)] m (leaveFrame frame final) ∧
-      read (leaveFrame frame final) out 32 1 = .ok (limbBytes u0 u1 u2 u3) :=
-  ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) (homes_grows homes formed slot)).trans call.framed).after_leaveFrame owned,
-    ((leaveFrame_preserves_memory_below frame final _ owned).read out old 32 1).trans call.post⟩
-
 /-- A 32-byte vector load of a readable view holds its four limbs. -/
 theorem loaded_words (memory : Memory) (reference : Reference) :
     BitVec.ofNat 256 (CIL.Safety.byteNumber ((⟨reference, 32⟩ : ArgumentView).bytes memory)) =
@@ -364,8 +352,8 @@ macro "kernel_walk" entry:ident : tactic => do
   have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
   subst_call_posts
-  obtain ⟨framed, readback⟩ := kernel_finish (call := lastCall) (by assumption) (by assumption) (by assumption) rfl owned outOld
-  refine ⟨framed, (), rfl, readback.trans ?_⟩
+  obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+  refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
 def kernel2x2 : MethodContract BinaryInput Unit where
@@ -565,8 +553,8 @@ macro "multiply_proofs" product:ident : command => `(
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
       subst_call_posts
-      obtain ⟨framed, readback⟩ := kernel_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl lastCall owned outOld
-      refine ⟨framed, (), rfl, readback.trans ?_⟩
+      obtain ⟨framed, kept, post⟩ := call_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       rw [inputValue_words m x]
       simp only [signExtend_flag]
       rw [← product_by_word]
@@ -576,8 +564,8 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-        obtain ⟨framed, readback⟩ := kernel_finish enter.entryMemory.kept (by assumption) enteredFormed rfl (by assumption) owned outOld
-        refine ⟨framed, (), rfl, readback.trans ?_⟩
+        obtain ⟨framed, kept, post⟩ := call_finish enter.entryMemory.kept (by assumption) enteredFormed rfl lastCall rfl owned outOld
+        refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
         dsimp only
         rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
         rfl
@@ -674,8 +662,8 @@ macro "multiply_proofs" product:ident : command => `(
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mul64_holds, store_holds]
       subst_call_posts
-      obtain ⟨framed, readback⟩ := kernel_finish (call := lastCall) (by assumption) (by assumption) (by assumption) rfl owned outOld
-      refine ⟨framed, (), rfl, readback.trans ?_⟩
+      obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]
       rfl)
