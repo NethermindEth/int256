@@ -12,14 +12,6 @@ def finalBorrow (a b : Limbs) : W64 :=
 
 def borrowMask (x y : W64) : W64 := mask64 (decide (x < y))
 
-theorem borrow_mask_flag (x y : W64) :
-    (if BitVec.ofNat 64 0 < borrowMask x y then BitVec.ofNat 32 1 else BitVec.ofNat 32 0) =
-      if independentBorrow x y = BitVec.ofNat 64 0 then BitVec.ofNat 32 0 else BitVec.ofNat 32 1 := by
-  by_cases h : x < y
-  all_goals simp only [borrowMask, mask64, independentBorrow, borrow_initial, h,
-    decide_true, decide_false, ↓reduceIte]
-  all_goals decide
-
 theorem borrow_mask_subtract (x y result : W64) :
     result + borrowMask x y = result - independentBorrow x y := by
   unfold borrowMask independentBorrow mask64
@@ -83,72 +75,5 @@ theorem speculative_difference_words (a b : Limbs) (hp : NoBorrowPropagation a b
 theorem speculative_difference_value (a b : Limbs) (hp : NoBorrowPropagation a b) :
     value (speculativeDifference a b) = value a - value b := by
   rw [speculative_difference_words a b hp, four_limb_difference]
-
-def zeroDifferenceMask (x y : W64) : W64 := mask64 ((x - y) == BitVec.ofNat 64 0)
-
-theorem masked_borrow_no_propagation (x y previousLeft previousRight : W64)
-    (h : zeroDifferenceMask x y &&& borrowMask previousLeft previousRight = 0) :
-    x = y → independentBorrow previousLeft previousRight = 0 := by
-  intro he
-  subst y
-  have hm : borrowMask previousLeft previousRight = 0 := by
-    have zeroMask : zeroDifferenceMask x x = BitVec.allOnes 64 := by
-      simp [zeroDifferenceMask, mask64]
-    rw [zeroMask, BitVec.allOnes_and] at h
-    exact h
-  unfold borrowMask mask64 at hm
-  unfold independentBorrow
-  rw [borrow_initial]
-  by_cases hp : previousLeft < previousRight
-  · simp [hp] at hm
-  · simp [hp]
-
-/-- Lanes coalesce across the two halves exactly as in the production guard. -/
-def propagation128 (a b : Limbs) : V128 :=
-  pack128 (zeroDifferenceMask (a 2) (b 2) &&& borrowMask (a 1) (b 1))
-    ((zeroDifferenceMask (a 1) (b 1) &&& borrowMask (a 0) (b 0)) |||
-     (zeroDifferenceMask (a 3) (b 3) &&& borrowMask (a 2) (b 2)))
-
-theorem propagation128_zero (a b : Limbs) (h : propagation128 a b = 0) :
-    NoBorrowPropagation a b := by
-  have h0 := congrArg (fun bits => lane64 bits 0) h
-  have h1 := congrArg (fun bits => lane64 bits 1) h
-  simp only [propagation128, lane128_0, lane128_1] at h0 h1
-  change zeroDifferenceMask (a 2) (b 2) &&& borrowMask (a 1) (b 1) = 0 at h0
-  change (zeroDifferenceMask (a 1) (b 1) &&& borrowMask (a 0) (b 0)) |||
-    (zeroDifferenceMask (a 3) (b 3) &&& borrowMask (a 2) (b 2)) = 0 at h1
-  obtain ⟨hlo, hhi⟩ := BitVec.or_eq_zero_iff.mp h1
-  exact ⟨masked_borrow_no_propagation _ _ _ _ hlo,
-    masked_borrow_no_propagation _ _ _ _ h0, masked_borrow_no_propagation _ _ _ _ hhi⟩
-
-def propagation256 (a b : Limbs) : V256 :=
-  pack256 (BitVec.ofNat 64 0)
-    (mask64 (a 1 == b 1) &&& borrowMask (a 0) (b 0))
-    (mask64 (a 2 == b 2) &&& borrowMask (a 1) (b 1))
-    (mask64 (a 3 == b 3) &&& borrowMask (a 2) (b 2))
-
-theorem equality_mask_no_propagation (x y u v : W64)
-    (h : mask64 (x == y) &&& borrowMask u v = 0) :
-    x = y → independentBorrow u v = 0 := by
-  intro he
-  subst y
-  have hm : borrowMask u v = 0 := by
-    simp only [beq_self_eq_true, mask64, ↓reduceIte] at h
-    change BitVec.allOnes 64 &&& borrowMask u v = 0 at h
-    rw [BitVec.allOnes_and] at h
-    exact h
-  apply masked_borrow_no_propagation x x u v
-  simp [hm]
-  rfl
-
-theorem propagation256_zero (a b : Limbs) (h : propagation256 a b = 0) :
-    NoBorrowPropagation a b := by
-  have h1 := congrArg (fun bits => lane64 bits 1) h
-  have h2 := congrArg (fun bits => lane64 bits 2) h
-  have h3 := congrArg (fun bits => lane64 bits 3) h
-  simp only [propagation256, lane256_1, lane256_2, lane256_3] at h1 h2 h3
-  exact ⟨equality_mask_no_propagation _ _ _ _ h1,
-    equality_mask_no_propagation _ _ _ _ h2,
-    equality_mask_no_propagation _ _ _ _ h3⟩
 
 end UInt256Proof

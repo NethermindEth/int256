@@ -34,16 +34,6 @@ theorem equal_lanes_packed (a b : Limbs) :
   simp only [equalLanes, UInt256Proof.Equality.value_pack, zip256,
     lane256_0, lane256_1, lane256_2, lane256_3, subtractPropagate]
 
-/-- The AVX512VL ternary-logic sign mask is the AVX2 comparison mask. -/
-theorem ternary_borrow_lanes (left right : BitVec 256) :
-    map256 (fun x => x.sshiftRight 63)
-      (ternaryLogic left right (zip256 (· - ·) left right) (BitVec.ofNat 8 142)) =
-      borrowLanes left right := by
-  rw [← value_decode left, ← value_decode right]
-  simp only [UInt256Proof.Equality.value_pack, zip256, lane256_0, lane256_1, lane256_2, lane256_3,
-    borrowLanes]
-  rw [ternary_borrow_packed_normal]
-
 theorem incoming_packed (a b c d : W64) :
     borrowIncoming (pack256 a b c d) = pack256 0 a b c := by
   simp only [borrowIncoming, lane256_0, lane256_1, lane256_2]
@@ -67,11 +57,6 @@ theorem permute_incoming (mask : BitVec 256) :
 theorem generated_mask (a b : Limbs) :
     moveMask64 (borrowLanes (value a) (value b)) = operationMask (subtractGenerate a b) := by
   rw [borrow_lanes_packed, moveMask_flags]
-  rfl
-
-theorem propagated_mask (a b : Limbs) :
-    moveMask64 (equalLanes (value a) (value b)) = operationMask (subtractPropagate a b) := by
-  rw [equal_lanes_packed, moveMask_flags]
   rfl
 
 /-- The fast guard excludes every borrow that reaches an equal limb. -/
@@ -130,31 +115,6 @@ theorem fast_flag (a b : Limbs)
     ← UInt256Proof.Reporting.finalBorrow_underflow, total]
   cases subtractGenerate a b 3 <;> decide
 
-/-- The table correction selected by the actual masks yields full subtraction. -/
-theorem cascade_difference (a b : Limbs) :
-    zip256 (· - ·) (zip256 (· - ·) (value a) (value b))
-      (cascadeVector (cascadeIndex (moveMask64 (borrowLanes (value a) (value b)))
-        (moveMask64 (equalLanes (value a) (value b))))) = value a - value b := by
-  rw [generated_mask, propagated_mask]
-  have lanes : zip256 (· - ·) (value a) (value b) = packedLimbs (fun i => a i - b i) := by
-    simp only [UInt256Proof.Equality.value_pack, zip256, packedLimbs,
-      lane256_0, lane256_1, lane256_2, lane256_3]
-  rw [lanes, subtract_cascade_vector]
-  change pack256 _ _ _ _ = _
-  rw [← UInt256Proof.Equality.value_pack, four_limb_difference]
-
-theorem cascade_flag (a b : Limbs) :
-    ((moveMask64 (equalLanes (value a) (value b)) +
-        2 * moveMask64 (borrowLanes (value a) (value b))) &&& 16 ≠ 0) ↔
-      (value a).toNat < (value b).toNat := by
-  rw [generated_mask, propagated_mask, UInt256Proof.Reporting.cascade_subtract_flag,
-    UInt256Proof.Reporting.finalBorrow_underflow]
-
-/-- The returned slow-path flag: bit 4 of the cascade sum. -/
-def slowFlag (bmi1 : Bool) (sum : BitVec 32) : BitVec 32 :=
-  if bmi1 then ((CIL.Vector.bextr32 sum 4 1).setWidth 8).zeroExtend 32
-  else if 0#32 < sum &&& 16#32 then 1#32 else 0#32
-
 theorem flag_select {P Q : Prop} [Decidable P] [Decidable Q] (equivalent : P ↔ Q) (x y : BitVec 32) :
     (if P then x else y) = if Q then x else y := by
   by_cases q : Q <;> simp [q, equivalent]
@@ -166,22 +126,5 @@ theorem fast_flag_value (a b : Limbs)
   have equivalent := fast_flag a b fast
   rw [← UInt256Proof.Reporting.flag32_positive] at equivalent
   exact flag_select equivalent _ _
-
-theorem slow_flag_value (bmi1 : Bool) (a b : Limbs) :
-    slowFlag bmi1 (moveMask64 (equalLanes (value a) (value b)) + 2 * moveMask64 (borrowLanes (value a) (value b))) =
-      if (value a).toNat < (value b).toNat then 1#32 else 0#32 := by
-  have equivalent := cascade_flag a b
-  rw [show (2 : BitVec 32) = 2#32 from rfl, show (16 : BitVec 32) = 16#32 from rfl,
-    show (0 : BitVec 32) = 0#32 from rfl] at equivalent
-  rw [show (2 : BitVec 32) = 2#32 from rfl]
-  cases bmi1
-  · rw [← UInt256Proof.Reporting.flag32_positive] at equivalent
-    simp only [slowFlag, Bool.false_eq_true, ite_false]
-    exact flag_select equivalent _ _
-  · simp only [slowFlag, ite_true]
-    rw [generated_mask, propagated_mask] at equivalent ⊢
-    simp only [operationMask] at equivalent ⊢
-    rw [UInt256Proof.Reporting.packed_bextr_cascade, ← ite_not]
-    exact flag_select equivalent _ _
 
 end UInt256Proof.Subtract.Vector256

@@ -6,9 +6,6 @@ open CIL CIL.Vector UInt256Model
 
 namespace UInt256Proof.SIMD
 
-theorem and_all_ones64 (a : W64) : a &&& BitVec.ofNat 64 18446744073709551615 = a :=
-  BitVec.and_allOnes
-
 theorem and_zero64 (a : W64) : a &&& BitVec.ofNat 64 0 = BitVec.ofNat 64 0 :=
   BitVec.and_zero
 

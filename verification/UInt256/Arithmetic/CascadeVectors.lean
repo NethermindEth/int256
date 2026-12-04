@@ -20,18 +20,6 @@ theorem add_flags_disjoint (a b : Limbs) (i : Fin 4) :
     simpa only [addPropagate, beq_iff_eq] using full
   exact carry_not_full _ _ hf hg
 
-theorem subtract_flags_disjoint (a b : Limbs) (i : Fin 4) :
-    ¬ (subtractGenerate a b i && subtractPropagate a b i) = true := by
-  intro h
-  simp only [Bool.and_eq_true] at h
-  obtain ⟨generated, equal⟩ := h
-  have hg : a i < b i := by simpa only [subtractGenerate, BitVec.ult_eq_decide_lt,
-    decide_eq_true_eq] using generated
-  have he : a i = b i := by simpa only [subtractPropagate, beq_iff_eq] using equal
-  rw [he] at hg
-  simp only [BitVec.lt_def] at hg
-  omega
-
 theorem ripple_vector (generate propagate : Fin 4 → Bool)
     (disjoint : ∀ i, ¬ (generate i && propagate i) = true) :
     cascadeVector (cascadeIndex (operationMask generate) (operationMask propagate)) =
@@ -49,13 +37,5 @@ theorem add_cascade_vector (a b : Limbs) :
   rw [ripple_vector _ _ (add_flags_disjoint a b), ← add_cascade_words]
   simp only [packedLimbs, zip256, lane256_0, lane256_1, lane256_2, lane256_3,
     addCascadeWords]
-
-theorem subtract_cascade_vector (a b : Limbs) :
-    zip256 (· - ·) (packedLimbs (fun i => a i - b i))
-      (cascadeVector (cascadeIndex (operationMask (subtractGenerate a b))
-        (operationMask (subtractPropagate a b)))) = packedLimbs (differenceWords a b) := by
-  rw [ripple_vector _ _ (subtract_flags_disjoint a b), ← subtract_cascade_words]
-  simp only [packedLimbs, zip256, lane256_0, lane256_1, lane256_2, lane256_3,
-    subtractCascadeWords]
 
 end UInt256Proof.SIMD

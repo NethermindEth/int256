@@ -74,26 +74,6 @@ theorem cascade_add_flag (a b : Limbs) :
     ne_eq, eq_self, show (1 : W64) = 0 ↔ False from by decide,
     not_false_eq_true, not_true_eq_false] using equation
 
-theorem cascade_subtract_flag (a b : Limbs) :
-    ((operationMask (subtractPropagate a b) + 2 * operationMask (subtractGenerate a b)) &&& 16 ≠ 0) ↔
-      Reporting.finalBorrow a b ≠ 0 := by
-  have equation := packed_final_flag
-    (subtractGenerate a b 0) (subtractGenerate a b 1) (subtractGenerate a b 2) (subtractGenerate a b 3)
-    (subtractPropagate a b 0) (subtractPropagate a b 1) (subtractPropagate a b 2) (subtractPropagate a b 3)
-    (subtract_flags_disjoint a b 0) (subtract_flags_disjoint a b 1)
-    (subtract_flags_disjoint a b 2) (subtract_flags_disjoint a b 3)
-  rw [finalBorrow_boolean]
-  change _ ↔ (if subtractGenerate a b 3 || (subtractPropagate a b 3 &&
-    (subtractGenerate a b 2 || (subtractPropagate a b 2 &&
-      (subtractGenerate a b 1 || (subtractPropagate a b 1 && subtractGenerate a b 0)))))
-    then (1 : W64) else 0) ≠ 0
-  cases h : (subtractGenerate a b 3 || (subtractPropagate a b 3 &&
-    (subtractGenerate a b 2 || (subtractPropagate a b 2 &&
-      (subtractGenerate a b 1 || (subtractPropagate a b 1 && subtractGenerate a b 0))))))
-  all_goals simpa only [operationMask, h, Bool.false_eq_true, ↓reduceIte, Bool.true_eq,
-    ne_eq, eq_self, show (1 : W64) = 0 ↔ False from by decide,
-    not_false_eq_true, not_true_eq_false] using equation
-
 /-- Reporting's full TestZ guard also excludes propagation out of the top lane. -/
 theorem full_mask_guard : ∀ g0 g1 g2 p1 p2 p3 : Bool,
     pack256 (BitVec.ofNat 64 0) (mask64 p1 &&& mask64 g0)
@@ -124,12 +104,5 @@ theorem packed_top_flag : ∀ g0 g1 g2 g3 : Bool,
 theorem flag32_positive (x : W32) : BitVec.ofNat 32 0 < x ↔ x ≠ BitVec.ofNat 32 0 := by
   simp only [BitVec.lt_def, Ne, BitVec.toNat_eq, BitVec.toNat_ofNat, Nat.zero_mod]
   omega
-
-theorem packed_bextr_cascade : ∀ p0 p1 p2 p3 g0 g1 g2 g3 : Bool,
-    ((bextr32 (packedFlags p0 p1 p2 p3 + BitVec.ofNat 32 2 * packedFlags g0 g1 g2 g3)
-      4 1).setWidth 8).zeroExtend 32 =
-      if (packedFlags p0 p1 p2 p3 + BitVec.ofNat 32 2 * packedFlags g0 g1 g2 g3) &&&
-        BitVec.ofNat 32 16 = BitVec.ofNat 32 0 then BitVec.ofNat 32 0 else BitVec.ofNat 32 1 := by
-  decide
 
 end UInt256Proof.Reporting
