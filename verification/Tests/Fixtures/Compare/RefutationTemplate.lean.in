@@ -13,7 +13,7 @@ def memory : Memory := {
   nextIdentity := 1
 }
 theorem wellFormed : memory.WellFormed := by
-  refine { allocations := ?_, slots := by simp [memory], views := ?_ }
+  refine { allocations := ?_, slots := by simp [memory], views := ?_, pools := fun _ member => nomatch member }
   · intro id allocation present
     by_cases h : id = 0
     · subst id

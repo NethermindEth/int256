@@ -575,7 +575,7 @@
             "method": "OperatorMultiplyUInt256UInt256",
             "selector": "op_Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
             "imports": "import UInt256.Safety.BitwiseContract\n",
-            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  have checked : [Value.reference (.address input.left), .reference (.address input.right)].mapM (checkedValue memory) =\n      .ok [.reference (.address input.left), .reference (.address input.right)] := by\n    refine checkedValues_of_valid (fun value member => ?_) (by simp [Value.isHome])\n    simp only [List.mem_cons, List.not_mem_nil, or_false] at member\n    rcases member with rfl | rfl\n    · exact formedLeft\n    · exact formedRight\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) checked enter.setup\n  have validEntered := valid.after_enterFrame enter.setup\n  have enteredLeft := validEntered.input_formed ⟨input.left, 32⟩ (by simp)\n  have enteredRight := validEntered.input_formed ⟨input.right, 32⟩ (by simp)\n  have sameLeft := inputValue_below (reference := input.left) enter.entryMemory.kept (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below (reference := input.right) enter.entryMemory.kept (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredLeft, enteredRight, multiply_holds]\n  exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩\n"
+            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) (by cil_checked_side [formedLeft, formedRight]) enter.setup\n  have sameLeft := inputValue_below (reference := input.left) enter.entryMemory.kept (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below (reference := input.right) enter.entryMemory.kept (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, multiply_holds]\n  exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩\n"
           }
         ]
       ],
@@ -621,6 +621,7 @@
           }
         ],
         [
+          { "profile": "scalar", "family": "scalar", "wrapper": "Scalar" },
           { "profile": "x64-sse42", "family": "sse", "wrapper": "Sse" },
           { "profile": "x64-v3", "family": "vector", "wrapper": "Vector" }
         ]
@@ -631,27 +632,7 @@
         "profiles": ["@profile@"],
         "proof": "@method@@wrapper@.lean",
         "theorem": "UInt256Proof.Equality.@method@.@family@_correctness"
-      },
-      "handwritten": [
-        {
-          "method": "EqUInt256UInt256", "selector": "op_Equality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/EqualityScalar.lean", "theorem": "UInt256Proof.Equality.scalar_correctness"
-        },
-        {
-          "method": "NeUInt256UInt256", "selector": "op_Inequality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/InequalityScalar.lean",
-          "theorem": "UInt256Proof.Equality.scalar_inequality_correctness"
-        },
-        {
-          "method": "EqualsUInt256Ref", "selector": "Equals(Nethermind.Int256.UInt256&)",
-          "profile": "scalar", "proof": "proofs/EqualityScalar.lean", "theorem": "UInt256Proof.Equality.scalar_correctness"
-        },
-        {
-          "method": "EqualsUInt256Value", "selector": "Equals(Nethermind.Int256.UInt256)",
-          "profile": "scalar", "proof": "proofs/EqualsUInt256ValueScalar.lean",
-          "theorem": "UInt256Proof.Equality.EqualsUInt256Value.scalar_correctness"
-        }
-      ]
+      }
     }
   ]
 }

@@ -187,18 +187,6 @@ elab "subst_call_posts" : tactic => do
     try evalTactic (← `(tactic| first | obtain ⟨-, rfl⟩ := ($(mkIdent name)).post | obtain ⟨rfl, -⟩ := ($(mkIdent name)).post))
     catch _ => pure ()
 
-/-- A kernel that changed only its own homes before `StoreProduct` returns with only the output changed. -/
-theorem kernel_finish {m current final : Memory} {frame : Frame} {program : CIL.Program} {store : Nat}
-    {out : Reference} {u0 u1 u2 u3 : BitVec 64} {kinds slots} {kind : CIL.LocalKind} {home : Reference}
-    (chain : MemoryBelow m.nextIdentity m current) (homes : CompleteWritableHomes current m.nextIdentity kinds slots)
-    (formed : current.WellFormed) (slot : slots[0]? = some (.bytes kind home))
-    (call : CallResult wordContract program store ⟨out, u0, u1, u2, u3⟩ current final ())
-    (owned : ∀ id ∈ frame.owned, m.nextIdentity ≤ id) (old : out.allocation < m.nextIdentity) :
-    Confined [(out, 32)] m (leaveFrame frame final) ∧
-      read (leaveFrame frame final) out 32 1 = .ok (limbBytes u0 u1 u2 u3) :=
-  ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) (homes_grows homes formed slot)).trans call.framed).after_leaveFrame owned,
-    ((leaveFrame_preserves_memory_below frame final _ owned).read out old 32 1).trans call.post⟩
-
 /-- A 32-byte vector load of a readable view holds its four limbs. -/
 theorem loaded_words (memory : Memory) (reference : Reference) :
     BitVec.ofNat 256 (CIL.Safety.byteNumber ((⟨reference, 32⟩ : ArgumentView).bytes memory)) =
@@ -364,8 +352,8 @@ macro "kernel_walk" entry:ident : tactic => do
   have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
   subst_call_posts
-  obtain ⟨framed, readback⟩ := kernel_finish (call := ‹CallResult wordContract _ _ _ _ _ _›) (by assumption) (by assumption) (by assumption) rfl owned outOld
-  refine ⟨framed, (), rfl, readback.trans ?_⟩
+  obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+  refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
 def kernel2x2 : MethodContract BinaryInput Unit where
@@ -410,12 +398,6 @@ theorem product1x1 (x0 y0 : BitVec 64) :
     simpa only [zero_words, BitVec.zero_add, BitVec.add_zero] using product4x4 x0 0 0 0 y0 0 0 0
   exact h
 
-/-- Writes above the watermark leave an older input value unchanged. -/
-theorem inputValue_kept {before after : Memory} {watermark : Nat} (kept : MemoryBelow watermark before after)
-    (reference : Reference) (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  rw [inputValue_words, inputValue_words, ← loaded_words, ← loaded_words, ArgumentView.bytes_below kept ⟨reference, 32⟩ old]
-
 /-- A kernel call confined to the output, then the frame exit, leaves the output as the kernel wrote it. -/
 theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Program} {index : Nat} {input : α}
     {m current final : Memory} {frame : Frame} {out : Reference} {kinds slots} {kind : CIL.LocalKind} {home : Reference}
@@ -428,6 +410,16 @@ theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Prog
   ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) (homes_grows homes formed slot)).trans (footprint ▸ call.framed)).after_leaveFrame owned,
     (leaveFrame_preserves_memory_below frame final _ owned).read out old 32 1, call.post⟩
 
+
+set_option hygiene false in
+/-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
+macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
+  obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
+  dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
+  refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
+  dsimp only
+  rw [$rules,*]
+  all_goals rfl))
 
 set_option hygiene false in
 /-- Binds `Multiply` and its helpers in `Extracted` and proves each against its contract, ending with
@@ -561,8 +553,8 @@ macro "multiply_proofs" product:ident : command => `(
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
       subst_call_posts
-      obtain ⟨framed, readback⟩ := kernel_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl (by assumption) owned outOld
-      refine ⟨framed, (), rfl, readback.trans ?_⟩
+      obtain ⟨framed, kept, post⟩ := call_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       rw [inputValue_words m x]
       simp only [signExtend_flag]
       rw [← product_by_word]
@@ -572,8 +564,8 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-        obtain ⟨framed, readback⟩ := kernel_finish enter.entryMemory.kept (by assumption) enteredFormed rfl (by assumption) owned outOld
-        refine ⟨framed, (), rfl, readback.trans ?_⟩
+        obtain ⟨framed, kept, post⟩ := call_finish enter.entryMemory.kept (by assumption) enteredFormed rfl lastCall rfl owned outOld
+        refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
         dsimp only
         rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
         rfl
@@ -623,7 +615,6 @@ macro "multiply_proofs" product:ident : command => `(
     next wide =>
       have xOld := mFormed.form_bound xFormed
       have yOld := mFormed.form_bound yFormed
-      have now := valid.after_below entryMemory.accessBelow (Nat.le_refl _) localFormed_5
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
       split
       next yWide =>
@@ -640,74 +631,39 @@ macro "multiply_proofs" product:ident : command => `(
               split
               next yHigh =>
                 cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-                all_goals try exact now
-                obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-                dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-                refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-                dsimp only
-                rw [inputValue_kept entryMemory x xOld, inputValue_kept entryMemory y yOld]
+                kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
               next yLow =>
-                have yLow := Decidable.of_not_not yLow
-                simp only [BitVec.or_eq_zero_iff] at yLow
+                simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at yLow
                 obtain ⟨y2, y3⟩ := yLow
                 cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-                obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-                dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-                refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-                dsimp only
-                rw [inputValue_kept entryMemory x xOld, inputValue_kept entryMemory y yOld, BitVec.mul_comm]
+                kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld, BitVec.mul_comm]
             next xLow =>
-              have xLow := Decidable.of_not_not xLow
-              simp only [BitVec.or_eq_zero_iff] at xLow
+              simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at xLow
               obtain ⟨x2, x3⟩ := xLow
               cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-              obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-              dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-              refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-              dsimp only
-              rw [inputValue_kept entryMemory x xOld, inputValue_kept entryMemory y yOld]
+              kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
           next low =>
-            have low := Decidable.of_not_not low
-            simp only [BitVec.or_eq_zero_iff] at low
+            simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at low
             obtain ⟨⟨x2, x3⟩, y2, y3⟩ := low
             cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-            obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-            dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-            refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-            dsimp only
-            rw [inputValue_kept entryMemory x xOld, inputValue_kept entryMemory y yOld]
+            kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
         next xNarrow =>
-          have xNarrow := Decidable.of_not_not xNarrow
-          simp only [BitVec.or_eq_zero_iff] at xNarrow
+          simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at xNarrow
           obtain ⟨x1, x2, x3⟩ := xNarrow
           cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-          all_goals try exact now.mono (by simp) (by simp)
-          obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-          dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-          refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-          dsimp only
-          rw [inputValue_kept entryMemory y yOld, inputValue_words m x, x1, x2, x3, BitVec.mul_comm]
-          rfl
+          kernel_return [inputValue_below entryMemory yOld, inputValue_words m x, x1, x2, x3, BitVec.mul_comm]
       next yNarrow =>
-        have yNarrow := Decidable.of_not_not yNarrow
-        simp only [BitVec.or_eq_zero_iff] at yNarrow
+        simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at yNarrow
         obtain ⟨y1, y2, y3⟩ := yNarrow
         cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-        all_goals try exact now.mono (by simp) (by simp)
-        obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
-        dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
-        refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-        dsimp only
-        rw [inputValue_kept entryMemory x xOld, inputValue_words m y, y1, y2, y3]
-        rfl
+        kernel_return [inputValue_below entryMemory xOld, inputValue_words m y, y1, y2, y3]
     next narrow =>
-      have narrow := Decidable.of_not_not narrow
-      simp only [BitVec.or_eq_zero_iff] at narrow
+      simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at narrow
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mul64_holds, store_holds]
       subst_call_posts
-      obtain ⟨framed, readback⟩ := kernel_finish (call := ‹CallResult wordContract _ _ _ _ _ _›) (by assumption) (by assumption) (by assumption) rfl owned outOld
-      refine ⟨framed, (), rfl, readback.trans ?_⟩
+      obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]
       rfl)

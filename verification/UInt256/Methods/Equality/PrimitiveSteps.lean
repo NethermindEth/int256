@@ -1,31 +1,14 @@
 import CIL
 import CIL.Safety.LoopScaffold
-import UInt256.Safety.ScalarResultContract
+import UInt256.Methods.Equality.WideEquality
 
 /-! Tactics and bindings for the primitive equality methods against `readOnlyScalar`. -/
 
 namespace UInt256Model.Safety
 open CIL.Safety
 
-/-- A readable 32-byte view denotes the number its bytes encode. -/
-theorem prim_eq_inputValue_bytes (memory : Memory) (reference : Reference) :
-    inputValue memory reference = BitVec.ofNat 256 (CIL.Safety.byteNumber ((⟨reference, 32⟩ : ArgumentView).bytes memory)) := by
-  simp only [inputValue, UInt256Model.byteValue, ArgumentView.bytes]
-  rw [byteNumber_snapshot (fun offset => (memory.cells reference.allocation offset).bits) reference.offset 32]
-
 theorem prim_eq_narrow (x : BitVec 256) : x.toNat % 256 ^ 32 = x.toNat :=
   Nat.mod_eq_of_lt (Nat.lt_of_lt_of_eq x.isLt (by decide))
-
-/-- `EqualsScalar` ors the four limb xors; zero exactly when the operands are equal. -/
-macro "prim_eq_scalar_leaf" : tactic => `(tactic| (
-  intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
-  cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
-  rw [inputValue_words memory input.left, inputValue_words memory input.right]
-  simp only [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, words_eq_iff, and_assoc]
-  rfl))
 
 set_option hygiene false in
 /-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
@@ -46,8 +29,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   have validE := valid.after_enterFrame enter.setup
-  have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   case wellFormed => exact validE.wellFormed
   case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
@@ -60,12 +42,11 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     (link.access h0 enter.numeric0.bounded 32 1 true).trans enter.numeric0.writable
   have kept : MemoryBelow memory.nextIdentity memory final :=
     enter.entryMemory.kept.trans (link.weaken enter.entryMemory.grown)
-  have validF := validE.after_confined (storage.confined_nil built.framed) inv.formed (by simp)
   cil_contract_steps (snapshots := snap) [enter.setup, hw, leaf_holds]
   have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
   refine ⟨((Confined.ofMemoryBelow ‹MemoryBelow memory.nextIdentity memory storedLocal› (Nat.le_refl _) grows).trans
-    (‹CallResult (readOnlyPair _ _) _ _ _ storedLocal _ _›).framed).after_leaveFrame ?_, _, rfl, ?_⟩
+    lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
     rintro id (rfl | rfl)
     · exact storage.fresh ▸ enter.entryMemory.grown
@@ -91,7 +72,7 @@ macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   cil_contract_steps [inputRead]
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
-  rw [prim_eq_inputValue_bytes memory this]
+  rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]
   simp only [show ∀ a b : BitVec 256, (a ^^^ b = 0) ↔ a = b from fun _ _ => BitVec.xor_eq_zero_iff,
     BitVec.zeroExtend_eq_setWidth, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]
   exact congrArg CIL.Value.i32 (ite_congr (propext ⟨Eq.symm, Eq.symm⟩) (fun _ => rfl) (fun _ => rfl))))
@@ -104,10 +85,7 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
-  have validE := valid.after_enterFrame enter.setup
-  have et : form entered this = .ok this := validE.input_formed ⟨this, 32⟩ (by simp)
-  have worldE := enter.staticWorld _ valid.wellFormed world
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, et, leaf_holds]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
   refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
     call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simpa [coreEntry.frame] using enter.numeric0.fresh
@@ -155,7 +133,7 @@ macro "prim_eq_scalar_route" route:str leafName:str enc:ident width:num : comman
     "System.Void Nethermind.Int256.UInt256::.ctor(System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
   theorem leaf_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
       Extracted.program leaf := by
-    prim_eq_scalar_leaf
+    wide_scalar_leaf
   theorem word_holds : wordContract.Holds Extracted.program ctor := by
     prim_eq_word
   bind_entry coreEntry (memory : Memory) (this : Reference) (word : BitVec $width) (formed : memory.WellFormed) :=

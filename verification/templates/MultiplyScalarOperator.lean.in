@@ -47,22 +47,15 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
   have homes := enter.completeHomes
-  have entryMemory := enter.entryMemory
   have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
   dsimp only [readOnlyScalar]
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
-  have validE := valid.after_enterFrame enter.setup
-  have enteredX := validE.input_formed ⟨x, 32⟩ (by simp)
-  have worldE := enter.staticWorld _ valid.wellFormed world
   have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, enteredX, implicit_holds]
-  all_goals try exact validE.wellFormed
-  have kept : MemoryBelow memory.nextIdentity memory storedLocal :=
-    (enter.entryMemory.kept.trans ((show Confined [] entered called from call.framed).nil_memoryBelow.weaken
-      enter.entryMemory.grown)).trans localBelow
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, implicit_holds]
+  have kept : MemoryBelow memory.nextIdentity memory storedLocal := walkBelow
   have validS := valid.after_below kept.accessBelow (Nat.le_refl _) localFormed
   have xS : form storedLocal x = .ok x := validS.input_formed ⟨x, 32⟩ (by simp)
-  have xValue := inputValue_kept kept x xOld
+  have xValue := inputValue_below kept xOld
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
