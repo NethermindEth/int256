@@ -24,12 +24,6 @@ theorem store_output {memory : Memory} {output : Reference} {bytes : List (BitVe
   rw [length] at readback
   exact ⟨stored, written, Confined.write written (by simp [length]), readback⟩
 
-/-- A caller operand below the watermark of kept memory denotes the same value. -/
-theorem inputValue_below {before after : Memory} {watermark : Nat} (kept : MemoryBelow watermark before after)
-    (reference : Reference) (old : reference.allocation < watermark) :
-    inputValue after reference = inputValue before reference := by
-  rw [inputValue_bytes, inputValue_bytes, ArgumentView.bytes_below kept ⟨reference, 32⟩ old]
-
 theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
   simp only [words]; rw [BitVec.not_append, BitVec.not_append, BitVec.not_append]
