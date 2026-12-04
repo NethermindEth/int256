@@ -1,0 +1,14 @@
+import Extracted
+import UInt256.Safety.FixtureMemory
+@IMPORTS@
+namespace @NAMESPACE@
+open CIL.Safety UInt256Model.Safety
+set_option maxRecDepth 8192
+set_option maxHeartbeats 2000000
+
+def memory : Memory := callerMemory @SIZE@ @BYTES@
+-- The fixture's run on this caller memory violates the production contract.
+theorem refuted : (@CONTRACT@ Extracted.program).Refuted Extracted.program 0 :=
+  @REFUTATION@ @FUEL@ memory @ARGUMENTS@ (fixtureMemory_call (by decide +kernel))
+    (by @OBSERVED@) (by @DIFFERENT@)
+end @NAMESPACE@

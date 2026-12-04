@@ -23,6 +23,7 @@ import UInt256.Safety.MultiplyMethodContract
 import UInt256.Safety.MultiplyScalarOperator
 import UInt256.Safety.Calling
 import UInt256.Safety.OutputAccess
+import UInt256.Safety.FixtureMemory
 import UInt256.Safety.ShiftMethodContract
 import UInt256.Methods.Shift.MethodSteps
 import UInt256.Methods.Shift.SafetyCountMath
