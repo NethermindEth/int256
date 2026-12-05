@@ -1,0 +1,49 @@
+import Extracted
+import UInt256.Methods.Add.Vector128Steps
+
+namespace UInt256Proof.Add
+open CIL.Safety CIL.Vector UInt256Model.Safety UInt256Proof.AddSubtractScalar UInt256Proof.Vector128
+  UInt256Proof.AddVector128
+
+bind_callee scalarIndex scalarBody := call 4 from Extracted.method0
+bind_callee vectorIndex vectorBody := call 4 from scalarBody [0]
+bind_callee operandIndex operandBody := call 3 from scalarBody [0]
+bind_callee storeIndex storeBody := call 5 from operandBody
+
+bind_entry operandEntry (memory : Memory) (source : Reference) (word : BitVec 64) (output : Reference)
+    (wellFormed : memory.WellFormed) :=
+  operandBody with [.reference (.address source), .scalar (.i64 word), .reference (.address output)]
+  from memory allocating wellFormed
+bind_entry vectorEntry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) :=
+  vectorBody with [.reference (.address left), .reference (.address right), .reference (.address output),
+    .scalar (.i32 @detect@)]
+  from memory allocating wellFormed
+bind_entry scalarEntry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) :=
+  scalarBody with [.reference (.address left), .reference (.address right), .reference (.address output),
+    .scalar (.i32 @detect@)]
+  from memory allocating wellFormed
+bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed : memory.WellFormed) :=
+  Extracted.method0 with [.reference (.address left), .reference (.address right), .reference (.address output)]
+  from memory allocating wellFormed
+
+theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
+  limb_store
+
+set_option maxHeartbeats 1000000 in
+theorem operand_holds : (operandContract (· + ·) addFlag).Holds Extracted.program operandIndex := by
+  add_operand_arm
+
+set_option maxHeartbeats 8000000 in
+theorem vector_holds : (@helper@).Holds Extracted.program vectorIndex := by
+  @vector@
+
+set_option maxHeartbeats 4000000 in
+theorem scalar_holds : (@helper@).Holds Extracted.program scalarIndex := by
+  add_scalar128_arm
+
+set_option maxHeartbeats 1000000 in
+/-- AdvSimd @method@: @documentation@ -/
+theorem @flag@profile_correctness : @statement@ := by
+  scalar_entry scalar_holds
+
+end UInt256Proof.Add

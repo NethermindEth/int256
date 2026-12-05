@@ -1,0 +1,159 @@
+import CIL
+import CIL.Safety.LoopScaffold
+import UInt256.Safety.ShiftMethodContract
+import UInt256.Methods.Bitwise.Steps
+import CIL.Safety.Forwarders
+
+/-! Tactics that step an extraction's shift methods against the LeanCIL shift contracts; each
+    expects `entry` bound to the `Lsh`/`Rsh` body and the `SetLimbs` contract named `word_holds`. -/
+
+namespace UInt256Model.Safety
+open CIL.Safety
+
+/-- The accelerated `SetLimbs` stores `Vector256.Create(u0, u1, u2, u3)` with one 32-byte write. -/
+macro "limbs_store_vector" : tactic => `(tactic| (
+    rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+    have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
+    obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
+      (bytes := numberBytes (CIL.Vector.pack256 u0 u1 u2 u3).toNat 32) (by simpa [numberBytes_length] using writable)
+    cil_contract_steps [written]
+    have readback := write_readback _ _ _ _ _ written
+    rw [numberBytes_length] at readback
+    refine ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
+      (), rfl, ?_⟩
+    show read m1 this 32 1 = .ok (limbBytes u0 u1 u2 u3)
+    rw [limbBytes, ← pack256_words]
+    exact readback))
+
+set_option hygiene false in
+/-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
+macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tactic| (
+  refine shiftOut_finish outputOld hold.2 grown (CallResult.framed lastCall) (CallResult.post lastCall) ?_ ?_
+  · intro id member; exact owned id (by simpa [entry.frame] using member)
+  rw [inputValue_words]
+  exact shiftLimbs_result $dir $whole (by decide) _ _ _ _ count (by simpa using $sel)))
+
+set_option hygiene false in
+/-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
+macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
+  have outFormed := zeroValid.output_formed ⟨output, 32⟩ (by simp)
+  simp only at outFormed
+  cil_contract_steps [zw, outFormed, BitVec.ofNat_eq_ofNat]
+  refine shiftOut_finish outputOld base.2 grown1 zeroFramed zeroRead ?_ (zero_result _ _ _ $none)
+  intro id member; exact owned id (by simpa [entry.frame] using member)))
+
+set_option hygiene false in
+/-- Enters the out-parameter shift body with its seven numeric homes and the caller facts the routes use. -/
+macro "shift_out_enter" : tactic => `(tactic| (
+    rintro ⟨input, count, output⟩ memory ⟨valid, world⟩
+    simp only [List.map, wordView] at valid
+    obtain ⟨h0, h1, h2, h3, h4, h5, h6, entered, enter⟩ :=
+      entry.checked memory input output count valid.wellFormed
+    have frame := enter.frame [(output, 32)]
+    have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
+    have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation,
+        h5.allocation, h6.allocation], memory.nextIdentity ≤ id := by
+      simp [enter.numeric0.fresh, enter.numeric1.fresh, enter.numeric2.fresh, enter.numeric3.fresh,
+        enter.numeric4.fresh, enter.numeric5.fresh, enter.numeric6.fresh]
+    have grown0 := enter.entryMemory.grown
+))
+
+set_option hygiene false in
+/-- From the stored count: zero for out-of-range counts, otherwise the whole-limb route selected by
+    `count >> 6` (or by the remainder of a negative count) stores through `SetLimbs`. -/
+macro "shift_out_route" dir:term:max : tactic => `(tactic| (
+    -- Wrapped so later steps do not transport it past the stores whose reads it restates.
+    have base : True ∧ MemoryBelow memory.nextIdentity memory storedLocal := ⟨trivial, walkBelow⟩
+    have grown1 : memory.nextIdentity ≤ storedLocal.nextIdentity := by omega
+    have zeroValid := valid.after_below base.2.accessBelow (Nat.le_refl _) localFormed
+    obtain ⟨zeroed, zw⟩ := write_succeeds (r := output) (bytes := List.replicate 32 0) (alignment := 1)
+      (by simpa using zeroValid.writable ⟨output, 32⟩ (by simp))
+    have zeroFramed : Confined [(output, 32)] storedLocal zeroed :=
+      Confined.write_within zw ⟨_, List.mem_singleton_self _, rfl, by simp, by simp⟩
+    have zeroRead := write_readback _ _ _ _ _ zw
+    simp only [List.length_replicate] at zeroRead
+    by_cases small : count.sshiftRight 6 < 4#32
+    · rw [if_pos small]
+      cil_contract_steps (snapshots := localSnapshots) []
+      have hold : True ∧ MemoryBelow memory.nextIdentity memory storedLocal_6 := ⟨trivial, walkBelow⟩
+      have grown : memory.nextIdentity ≤ storedLocal_6.nextIdentity := by omega
+      have sel := shift_selected_count count _ small (Or.inl rfl)
+      by_cases zero : count.sshiftRight 6 = 0#32
+      · rw [zero] at sel
+        rw [if_neg (not_not_intro zero)]
+        cil_contract_steps (snapshots := localSnapshots_6) [word_holds, wordContract]
+        shift_call_finish $dir 0 sel
+      · rw [if_pos zero]
+        cil_contract_steps (snapshots := localSnapshots_6) []
+        by_cases one : count.sshiftRight 6 = 1#32
+        · rw [one] at sel
+          rw [if_pos one]
+          cil_contract_steps (snapshots := localSnapshots_6) [word_holds, wordContract]
+          shift_call_finish $dir 1 sel
+        · rw [if_neg one]
+          cil_contract_steps (snapshots := localSnapshots_6) []
+          by_cases two : count.sshiftRight 6 = 2#32
+          · rw [two] at sel
+            rw [if_pos two]
+            cil_contract_steps (snapshots := localSnapshots_6) [word_holds, wordContract]
+            shift_call_finish $dir 2 sel
+          · have three : count.sshiftRight 6 = 3#32 := by bv_omega
+            rw [three] at sel
+            rw [if_neg two]
+            cil_contract_steps (snapshots := localSnapshots_6) [word_holds, wordContract]
+            shift_call_finish $dir 3 sel
+    · rw [if_neg small]
+      cil_contract_steps (snapshots := localSnapshots) []
+      by_cases nonnegative : 0 ≤ (count.sshiftRight 6).toInt
+      · rw [if_pos nonnegative]
+        shift_zero_finish (shift_zero_count count small (Or.inl nonnegative))
+      · rw [if_neg nonnegative]
+        cil_contract_steps (snapshots := localSnapshots) []
+        by_cases multiple : count &&& 63#32 = 0#32
+        · rw [if_neg (not_not_intro multiple)]
+          shift_zero_finish (shift_zero_count count small (Or.inr multiple))
+        · rw [if_pos multiple]
+          have sel := shift_selected_count count 0#32 (by decide)
+            (Or.inr ⟨rfl, Int.lt_of_not_ge nonnegative, multiple⟩)
+          cil_contract_steps (snapshots := localSnapshots) []
+          have hold : True ∧ MemoryBelow memory.nextIdentity memory storedLocal_7 := ⟨trivial, walkBelow⟩
+          have grown : memory.nextIdentity ≤ storedLocal_7.nextIdentity := by omega
+          cil_contract_steps (snapshots := localSnapshots_7) [word_holds, wordContract]
+          shift_call_finish $dir 0 sel))
+
+set_option hygiene false in
+/-- The out-parameter shift body computing the whole-limb count inline. -/
+macro "shift_out_steps" dir:term:max : tactic => `(tactic| (
+    shift_out_enter
+    cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
+    shift_out_route $dir))
+
+set_option hygiene false in
+/-- A wrapper that passes its three arguments unchanged to the method `holds` proves. -/
+macro "shift_forward" dir:term:max holds:term:max : tactic => `(tactic|
+  exact ($holds).forward (forwarded := (shiftOut $dir Extracted.program).args) (loads := [0, 1, 2]) rfl rfl
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun _ => rfl) (fun _ _ _ => plainLoads_unchanged (by decide) _)
+    (fun _ _ _ _ member => .inl member) (fun _ _ _ => rfl) (fun _ _ _ _ _ => trivial))
+
+/-- A compiled `count >> 6` helper returns the whole-limb count and leaves memory unchanged. -/
+def wordCountContract : MethodContract (BitVec 32) (BitVec 32) where
+  args count := [.scalar (.i32 count)]
+  results value := [.scalar (.i32 value)]
+  pre _ memory := memory.WellFormed
+  footprint _ := []
+  post count initial final value := final = initial ∧ value = count.sshiftRight 6
+
+/-- The helper's body: `ldarg 0; ldc 6; shr; ret`. -/
+macro "shift_word_count" : tactic => `(tactic| (
+    intro count memory formed
+    cil_contract_steps []
+    exact ⟨Confined.refl _ _, _, rfl, rfl, rfl⟩))
+
+set_option hygiene false in
+/-- The out-parameter shift body taking the whole-limb count from `word_count_holds`. -/
+macro "shift_out_counted" dir:term:max : tactic => `(tactic| (
+    shift_out_enter
+    cil_contract_steps (snapshots := frame.snapshots) [enter.setup, word_count_holds, wordCountContract]
+    shift_out_route $dir))
+
+end UInt256Model.Safety

@@ -1,0 +1,638 @@
+{
+  "schema": 1,
+  "generatedRoot": "proofs/Bindings",
+  "families": [
+    {
+      "template": "templates/EqualityOperator.lean.in",
+      "dimensions": [
+        [
+          { "op": "Eq", "operator": "op_Equality", "negated": "false" },
+          { "op": "Ne", "operator": "op_Inequality", "negated": "true" }
+        ],
+        [
+          { "pre": "UInt256", "post": "", "first": "false", "before": "Nethermind.Int256.UInt256&,", "after": "" },
+          { "pre": "", "post": "UInt256", "first": "true", "before": "", "after": ",Nethermind.Int256.UInt256&" }
+        ],
+        [
+          { "prim": "UInt", "sign": "unsigned", "signedPredicate": "" },
+          { "prim": "Int", "sign": "signed", "signedPredicate": "!decide (word.toInt < 0) && " }
+        ],
+        [{ "width": "32" }, { "width": "64" }],
+        [
+          { "profile": "scalar", "family": "scalar", "suffix": "Scalar", "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsScalar(Nethermind.Int256.UInt256&)" },
+          { "profile": "x64-v3", "family": "vector", "suffix": "Vector" }
+        ]
+      ],
+      "assign": [
+        { "match": { "prim": "UInt", "width": "32" }, "set": { "type": "uint" } },
+        { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong" } },
+        { "match": { "prim": "Int", "width": "32" }, "set": { "type": "int" } },
+        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long" } },
+        {
+          "match": { "family": "vector", "width": "32" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt32)" }
+        },
+        {
+          "match": { "family": "vector", "width": "64" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt64)" }
+        }
+      ],
+      "gate": {
+        "name": "@op@@pre@@prim@@width@@post@-@profile@",
+        "method": "UInt256::@operator@(@before@@type@@after@)",
+        "profiles": ["@profile@"],
+        "proof": "@op@@pre@@prim@@width@@post@@suffix@.lean",
+        "theorem": "UInt256Proof.Equality.@op@@pre@@prim@@width@@post@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/PrimitiveComparison.lean.in",
+      "dimensions": [
+        [
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "swap": "false" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "swap": "true" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "swap": "true" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "swap": "false" }
+        ],
+        [
+          { "pre": "UInt256", "post": "", "first": "false", "before": "Nethermind.Int256.UInt256&,", "after": "" },
+          { "pre": "", "post": "UInt256", "first": "true", "before": "", "after": ",Nethermind.Int256.UInt256&" }
+        ],
+        [{ "prim": "UInt" }, { "prim": "Int" }],
+        [{ "width": "32" }, { "width": "64" }]
+      ],
+      "exclude": [{ "name": "Le", "first": "true", "prim": "UInt", "width": "64" }],
+      "assign": [
+        { "match": { "prim": "UInt", "width": "32" }, "set": { "type": "uint", "leafWord": "word.toInt", "widen": "zext_struct, setWidth64_toInt" } },
+        { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong", "leafWord": "(word.toNat : Int)", "widen": "extend_flag" } },
+        { "match": { "prim": "Int", "width": "32" }, "set": { "type": "int", "leafWord": "word.toInt", "widen": "sext_struct, signExtend64_toInt" } },
+        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long", "leafWord": "word.toInt", "widen": "extend_flag" } },
+        { "match": { "swap": "false", "first": "false" }, "set": { "leafFirst": "false", "leafLeft": "(input.toNat : Int)", "leafRight": "leafOperand word" } },
+        { "match": { "swap": "false", "first": "true" }, "set": { "leafFirst": "true", "leafLeft": "leafOperand word", "leafRight": "(input.toNat : Int)" } },
+        { "match": { "swap": "true", "first": "false" }, "set": { "leafFirst": "true", "leafLeft": "leafOperand word", "leafRight": "(input.toNat : Int)" } },
+        { "match": { "swap": "true", "first": "true" }, "set": { "leafFirst": "false", "leafLeft": "(input.toNat : Int)", "leafRight": "leafOperand word" } },
+        { "match": { "first": "false", "prim": "UInt" }, "set": { "left": "(input.toNat : Int)", "right": "(word.toNat : Int)" } },
+        { "match": { "first": "false", "prim": "Int" }, "set": { "left": "(input.toNat : Int)", "right": "word.toInt" } },
+        { "match": { "first": "true", "prim": "UInt" }, "set": { "left": "(word.toNat : Int)", "right": "(input.toNat : Int)" } },
+        { "match": { "first": "true", "prim": "Int" }, "set": { "left": "word.toInt", "right": "(input.toNat : Int)" } }
+      ],
+      "gate": {
+        "name": "@name@@pre@@prim@@width@@post@",
+        "method": "UInt256::@operator@(@before@@type@@after@)",
+        "profiles": ["scalar"],
+        "proof": "@name@@pre@@prim@@width@@post@Scalar.lean",
+        "theorem": "UInt256Proof.Compare.@name@@pre@@prim@@width@@post@.scalar_correctness"
+      }
+    },
+    {
+      "template": "templates/Bitwise.lean.in",
+      "dimensions": [
+        [
+          { "op": "And", "operation": "(UInt256Model.Bitwise.applyBinary .and)", "arity": "binary" },
+          { "op": "Or", "operation": "(UInt256Model.Bitwise.applyBinary .or)", "arity": "binary" },
+          { "op": "Xor", "operation": "(UInt256Model.Bitwise.applyBinary .xor)", "arity": "binary" },
+          { "op": "Not", "operation": "(~~~·)", "arity": "unary" }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "assign": [
+        {
+          "match": { "arity": "binary" },
+          "set": {
+            "wrapping": "wrappingBinary", "operands": "input.left, input.right",
+            "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
+          }
+        },
+        {
+          "match": { "arity": "unary" },
+          "set": {
+            "wrapping": "wrappingUnary", "operands": "input.input",
+            "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
+          }
+        }
+      ],
+      "gate": {
+        "name": "@op@-@profile@",
+        "method": "UInt256::@op@(@signature@)",
+        "profiles": ["@profile@"],
+        "proof": "@op@@storage@.lean",
+        "theorem": "UInt256Proof.@op@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/BitwiseOperator.lean.in",
+      "dimensions": [
+        [
+          { "op": "And", "call": "op_BitwiseAnd", "operation": "(UInt256Model.Bitwise.applyBinary .and)", "arity": "binary" },
+          { "op": "Or", "call": "op_BitwiseOr", "operation": "(UInt256Model.Bitwise.applyBinary .or)", "arity": "binary" },
+          { "op": "Xor", "call": "op_ExclusiveOr", "operation": "(UInt256Model.Bitwise.applyBinary .xor)", "arity": "binary" },
+          { "op": "Not", "call": "op_OnesComplement", "operation": "(~~~·)", "arity": "unary" }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "assign": [
+        {
+          "match": { "arity": "binary" },
+          "set": {
+            "wrapping": "wrappingBinary", "returning": "returningBinary", "operands": "input.left, input.right",
+            "parameters": "left right", "arguments": ".reference (.address left), .reference (.address right)",
+            "entered": "input.left input.right", "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
+          }
+        },
+        {
+          "match": { "arity": "unary" },
+          "set": {
+            "wrapping": "wrappingUnary", "returning": "returningUnary", "operands": "input.input",
+            "parameters": "input", "arguments": ".reference (.address input)",
+            "entered": "input", "signature": "Nethermind.Int256.UInt256&"
+          }
+        }
+      ],
+      "gate": {
+        "name": "Operator@op@-@profile@",
+        "method": "UInt256::@call@(@signature@)",
+        "profiles": ["@profile@"],
+        "proof": "Operator@op@@storage@.lean",
+        "theorem": "UInt256Proof.Operator@op@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/Shift.lean.in",
+      "dimensions": [
+        [{ "direction": "left", "short": "Lsh" }, { "direction": "right", "short": "Rsh" }],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "gate": {
+        "name": "@short@-@profile@",
+        "method": "UInt256::@short@(Nethermind.Int256.UInt256&,int,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@short@@storage@.lean",
+        "theorem": "UInt256Proof.@short@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/ShiftWrapper.lean.in",
+      "dimensions": [
+        [{ "direction": "left", "long": "LeftShift" }, { "direction": "right", "long": "RightShift" }],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "gate": {
+        "name": "@long@-@profile@",
+        "method": "UInt256::@long@(int,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@long@@storage@.lean",
+        "theorem": "UInt256Proof.@long@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/ShiftOperator.lean.in",
+      "dimensions": [
+        [
+          { "direction": "left", "short": "Lsh", "operator": "op_LeftShift" },
+          { "direction": "right", "short": "Rsh", "operator": "op_RightShift" }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "storage": "Scalar", "accelerated": "false" },
+          { "profile": "x64-v3", "family": "vector", "storage": "Vector", "accelerated": "true" }
+        ]
+      ],
+      "gate": {
+        "name": "Operator@short@-@profile@",
+        "method": "UInt256::@operator@(Nethermind.Int256.UInt256&,int)",
+        "profiles": ["@profile@"],
+        "proof": "Operator@short@@storage@.lean",
+        "theorem": "UInt256Proof.Operator@short@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/PrimitiveEquals.lean.in",
+      "dimensions": [
+        [
+          {
+            "prim": "UInt", "sign": "unsigned", "signedPredicate": "",
+            "documentation": "Primitive equality with finite checked return and preservation of all caller bytes."
+          },
+          {
+            "prim": "Int", "sign": "signed", "signedPredicate": "!decide (word.toInt < 0) && ",
+            "documentation": "Signed primitive equality rejects negative inputs and preserves caller bytes."
+          }
+        ],
+        [{ "width": "32" }, { "width": "64" }],
+        [
+          { "profile": "scalar", "family": "scalar", "suffix": "Scalar", "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsScalar(Nethermind.Int256.UInt256&)" },
+          { "profile": "x64-v3", "family": "vector", "suffix": "Vector" }
+        ]
+      ],
+      "assign": [
+        { "match": { "prim": "UInt", "width": "32" }, "set": { "type": "uint" } },
+        { "match": { "prim": "UInt", "width": "64" }, "set": { "type": "ulong" } },
+        { "match": { "prim": "Int", "width": "32" }, "set": { "type": "int" } },
+        { "match": { "prim": "Int", "width": "64" }, "set": { "type": "long" } },
+        {
+          "match": { "family": "vector", "width": "32" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt32)" }
+        },
+        {
+          "match": { "family": "vector", "width": "64" },
+          "set": { "leaf": "System.Boolean Nethermind.Int256.UInt256::EqualsVector(Nethermind.Int256.UInt256&,System.UInt64)" }
+        }
+      ],
+      "gate": {
+        "name": "Equals@prim@@width@-@profile@",
+        "method": "UInt256::Equals(@type@)",
+        "profiles": ["@profile@"],
+        "proof": "Equals@prim@@width@@suffix@.lean",
+        "theorem": "UInt256Proof.Equality.Equals@prim@@width@.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/FullComparison.lean.in",
+      "dimensions": [
+        [
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "helper": "b.toNat < a.toNat" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "helper": "b.toNat ≤ a.toNat" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "helper": "a.toNat < b.toNat" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "helper": "a.toNat ≤ b.toNat" }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "suffix": "Scalar" },
+          { "profile": "x64-v3", "family": "avx2", "suffix": "Avx2" }
+        ]
+      ],
+      "gate": {
+        "name": "@name@UInt256UInt256-@profile@",
+        "method": "UInt256::@operator@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@name@UInt256UInt256@suffix@.lean",
+        "theorem": "UInt256Proof.Compare.@name@UInt256UInt256.@family@_correctness"
+      }
+    },
+    {
+      "template": "templates/NativeComparison.lean.in",
+      "dimensions": [
+        [
+          { "name": "Lt", "operation": "<", "operator": "op_LessThan", "helper": "b.toNat < a.toNat", "mask": "below", "part": "1" },
+          { "name": "Le", "operation": "≤", "operator": "op_LessThanOrEqual", "helper": "b.toNat ≤ a.toNat", "mask": "below", "part": "2" },
+          { "name": "Gt", "operation": ">", "operator": "op_GreaterThan", "helper": "a.toNat < b.toNat", "mask": "above", "part": "1" },
+          { "name": "Ge", "operation": "≥", "operator": "op_GreaterThanOrEqual", "helper": "a.toNat ≤ b.toNat", "mask": "above", "part": "2" }
+        ]
+      ],
+      "gate": {
+        "name": "@name@UInt256UInt256-x64-v4",
+        "method": "UInt256::@operator@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["x64-v4"],
+        "proof": "@name@UInt256UInt256Avx512.lean",
+        "theorem": "UInt256Proof.Compare.@name@UInt256UInt256.avx512_correctness"
+      }
+    },
+    {
+      "template": "templates/AddVector128Arm.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Add", "flag": "", "detect": "0", "helper": "discardingHelper (· + ·) 0",
+            "vector": "add_vector128_arm",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping sum of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "method": "AddOverflow", "flag": "overflow_", "detect": "1", "helper": "binaryHelper (· + ·) addFlag (some 1)",
+            "vector": "add_vector128_arm_carry",
+            "statement": "(reportingBinary (· + ·) (fun left right => decide (2 ^ 256 ≤ left.toNat + right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept."
+          }
+        ],
+        [
+          { "profile": "arm64-advsimd", "file": "arm64_advsimd" }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.Add.@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/AddScalar.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Add", "detect": "0", "correctness": "scalar_correctness",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `Add`: wrapping arithmetic on the initial operands, overlap allowed, writing only the output."
+          },
+          {
+            "method": "AddOverflow", "detect": "1", "correctness": "overflow_scalar_correctness",
+            "statement": "(reportingBinary (fun left right => left + right)\n    (fun left right => decide (2^256 ≤ left.toNat + right.toNat)) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `AddOverflow`: the exact unsigned carry and the wrapping sum of the initial operands."
+          }
+        ],
+        [{ "profile": "scalar" }]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@profile@.lean",
+        "theorem": "UInt256Proof.Add.@correctness@"
+      }
+    },
+    {
+      "template": "templates/AddVector128Sse.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Add", "flag": "", "detect": "0",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping sum of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "method": "AddOverflow", "flag": "overflow_", "detect": "1",
+            "statement": "(reportingBinary (· + ·) (fun left right => decide (2 ^ 256 ≤ left.toNat + right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept."
+          }
+        ],
+        [
+          { "profile": "x64-sse42", "file": "x64_sse42" }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.Add.sse_@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/SubtractVector128.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Subtract", "flag": "",
+            "statement": "(wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping difference of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "method": "SubtractUnderflow", "flag": "underflow_",
+            "statement": "(reportingBinary (· - ·) (fun left right => decide (left.toNat < right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand borrow, wrapping difference, writable output, caller bytes kept."
+          }
+        ],
+        [
+          { "profile": "arm64-advsimd", "file": "arm64_advsimd", "extension": "AdvSimd", "ssePrefix": "" },
+          { "profile": "x64-sse42", "file": "x64_sse42", "extension": "SSE4.2", "ssePrefix": "sse_" }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.Subtract.@ssePrefix@@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/SubtractScalar.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Subtract", "correctness": "scalar_correctness",
+            "statement": "(wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `Subtract`: wrapping arithmetic on the initial operands, overlap allowed, writing only the output."
+          },
+          {
+            "method": "SubtractUnderflow", "correctness": "underflow_scalar_correctness",
+            "statement": "(reportingBinary (fun left right => left - right)\n    (fun left right => decide (left.toNat < right.toNat)) Extracted.program).Holds Extracted.program 0",
+            "documentation": "Scalar `SubtractUnderflow`: the exact unsigned borrow and the wrapping difference of the initial operands."
+          }
+        ],
+        [{ "profile": "scalar" }]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@profile@.lean",
+        "theorem": "UInt256Proof.Subtract.@correctness@"
+      }
+    },
+    {
+      "template": "templates/AddSubtractVector.lean.in",
+      "dimensions": [
+        [
+          {
+            "name": "Add", "method": "Add", "flag": "", "entry": "add_wrapping",
+            "statement": "(wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping sum of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "name": "Add", "method": "AddOverflow", "flag": "overflow_", "entry": "add_reporting",
+            "statement": "(reportingBinary (· + ·) (fun left right => decide (2^256 ≤ left.toNat + right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand carry, wrapping sum, writable output, caller bytes kept."
+          }
+        ],
+        [
+          { "profile": "x64-v3", "file": "x64_v3", "extension": "AVX2", "carry": "generatedCarry, incomingCarry" },
+          { "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "carry": "ternary_carry_lanes, align_carry'" }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.@name@.@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/SubtractVector.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Subtract", "flag": "", "entry": "subtract_discard",
+            "statement": "(wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0",
+            "documentation": "wrapping difference of the initial operands, writable output, caller bytes kept."
+          },
+          {
+            "method": "SubtractUnderflow", "flag": "underflow_", "entry": "subtract_report",
+            "statement": "(reportingBinary (· - ·) (fun left right => decide (left.toNat < right.toNat))\n    Extracted.program).Holds Extracted.program 0",
+            "documentation": "exact initial-operand borrow, wrapping difference, writable output, caller bytes kept."
+          }
+        ],
+        [
+          {
+            "profile": "x64-v3", "file": "x64_v3", "extension": "AVX2", "guarded": "permute_incoming",
+            "incoming": "permute_incoming", "borrow": ""
+          },
+          {
+            "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "guarded": "ternary_borrow, align_incoming",
+            "incoming": "ternary_borrow, align_incoming'", "borrow": "ternary_borrow"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@method@(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+        "profiles": ["@profile@"],
+        "proof": "@method@Profile_@file@.lean",
+        "theorem": "UInt256Proof.Subtract.@flag@profile_correctness"
+      }
+    },
+    {
+      "template": "templates/MultiplyScalarOperator.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "OperatorMultiplyUInt256UInt32",
+            "selector": "op_Multiply(Nethermind.Int256.UInt256&,uint)",
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(Nethermind.Int256.UInt256&,System.UInt32)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt32)\"",
+            "encoding": "CIL.Value.i32",
+            "width": "32",
+            "first": "false",
+            "arguments": "[.reference (.address x), .scalar (CIL.Value.i32 w)]",
+            "inputs": "x, h0",
+            "commute": ""
+          },
+          {
+            "method": "OperatorMultiplyUInt256UInt64",
+            "selector": "op_Multiply(Nethermind.Int256.UInt256&,ulong)",
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(Nethermind.Int256.UInt256&,System.UInt64)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt64)\"",
+            "encoding": "CIL.Value.i64",
+            "width": "64",
+            "first": "false",
+            "arguments": "[.reference (.address x), .scalar (CIL.Value.i64 w)]",
+            "inputs": "x, h0",
+            "commute": ""
+          },
+          {
+            "method": "OperatorMultiplyUInt32UInt256",
+            "selector": "op_Multiply(uint,Nethermind.Int256.UInt256&)",
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(System.UInt32,Nethermind.Int256.UInt256&)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt32)\"",
+            "encoding": "CIL.Value.i32",
+            "width": "32",
+            "first": "true",
+            "arguments": "[.scalar (CIL.Value.i32 w), .reference (.address x)]",
+            "inputs": "h0, x",
+            "commute": ", BitVec.mul_comm"
+          },
+          {
+            "method": "OperatorMultiplyUInt64UInt256",
+            "selector": "op_Multiply(ulong,Nethermind.Int256.UInt256&)",
+            "operator": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Multiply(System.UInt64,Nethermind.Int256.UInt256&)\"",
+            "implicit": "\"Nethermind.Int256.UInt256 Nethermind.Int256.UInt256::op_Implicit(System.UInt64)\"",
+            "encoding": "CIL.Value.i64",
+            "width": "64",
+            "first": "true",
+            "arguments": "[.scalar (CIL.Value.i64 w), .reference (.address x)]",
+            "inputs": "h0, x",
+            "commute": ", BitVec.mul_comm"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@method@",
+        "method": "UInt256::@selector@",
+        "profiles": ["scalar", "arm64-advsimd", "x64-v3", "x64-v3-v128", "x64-v4", "x64-v4-v128"],
+        "proof": "@method@Profile.lean",
+        "theorem": "UInt256Proof.@method@.profile_correctness"
+      }
+    },
+    {
+      "template": "templates/MultiplyMethod.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "Multiply",
+            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "",
+            "final": "theorem profile_correctness : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program 0 :=\n  multiply_holds\n"
+          },
+          {
+            "method": "MultiplyInstance",
+            "selector": "Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "import CIL.Safety.Forwarders\n",
+            "final": "theorem profile_correctness : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program 0 :=\n  multiply_holds.forward (forwarded := (wrappingBinary (· * ·) Extracted.program).args) (loads := [0, 1, 2]) rfl rfl\n    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun _ => rfl) (fun _ _ _ => plainLoads_unchanged (by decide) _)\n    (fun _ _ _ _ member => .inl member) (fun _ _ _ => rfl) (fun _ _ _ _ _ => trivial)\n"
+          },
+          {
+            "method": "OperatorMultiplyUInt256UInt256",
+            "selector": "op_Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "imports": "import UInt256.Safety.BitwiseContract\n",
+            "final": "bind_entry opEntry (memory : Memory) (left right : Reference) (wellFormed : memory.WellFormed) := Extracted.method0\n  with [.reference (.address left), .reference (.address right)] from memory allocating wellFormed\n\ntheorem profile_correctness : (returningBinary (· * ·) Extracted.program).Holds\n    Extracted.program 0 := by\n  intro input memory ⟨valid, world⟩\n  simp only [List.map, wordView] at valid\n  obtain ⟨home, entered, enter⟩ := opEntry.checked memory input.left input.right valid.wellFormed\n  have context := enter.frame []\n  have formedLeft := valid.input_formed ⟨input.left, 32⟩ (by simp)\n  have formedRight := valid.input_formed ⟨input.right, 32⟩ (by simp)\n  dsimp only [returningBinary]\n  apply WP.enter (by rfl) (by cil_checked_side [formedLeft, formedRight]) enter.setup\n  have sameLeft := inputValue_below (reference := input.left) enter.entryMemory.kept (valid.input_bound (input := ⟨input.left, 32⟩) (by simp))\n  have sameRight := inputValue_below (reference := input.right) enter.entryMemory.kept (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))\n  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, multiply_holds]\n  exact ⟨frameConfined, _, rfl, by simp only [sameLeft, sameRight]⟩\n"
+          }
+        ]
+      ],
+      "gate": {
+        "name": "@method@",
+        "method": "UInt256::@selector@",
+        "profiles": ["scalar", "arm64-advsimd", "x64-v3", "x64-v3-v128", "x64-v4", "x64-v4-v128"],
+        "proof": "@method@Profile.lean",
+        "theorem": "UInt256Proof.@method@.profile_correctness"
+      }
+    },
+    {
+      "template": "templates/ReferenceEquality.lean.in",
+      "dimensions": [
+        [
+          {
+            "method": "EqUInt256UInt256",
+            "selector": "op_Equality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "leaf": "2", "contract": "readOnlyPair (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
+            "top": "wide_forward equals", "documentation": "Equality of the initial UInt256 values, with finite return and caller memory unchanged."
+          },
+          {
+            "method": "NeUInt256UInt256",
+            "selector": "op_Inequality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+            "leaf": "3", "contract": "readOnlyPair (fun a b => .i32 (if a ≠ b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 2 := by\n  wide_forward leaf\n\ntheorem equality : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward equals\n",
+            "top": "wide_forward equality", "documentation": "Inequality of the initial UInt256 values, with finite return and caller memory unchanged."
+          },
+          {
+            "method": "EqualsUInt256Ref",
+            "selector": "Equals(Nethermind.Int256.UInt256&)",
+            "leaf": "1", "contract": "readOnlyPair (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyPair_reprofile",
+            "chain": "",
+            "top": "wide_forward leaf", "documentation": "Equality of the initial UInt256 values, with finite return and caller memory unchanged."
+          },
+          {
+            "method": "EqualsUInt256Value",
+            "selector": "Equals(Nethermind.Int256.UInt256)",
+            "leaf": "2", "contract": "readOnlyScalar false valueEncoding (fun a b => .i32 (if a = b then 1 else 0))", "reprofile": "readOnlyScalar_reprofile",
+            "chain": "\nbind_entry valueEntry (memory : Memory) (this : Reference) (v : BitVec 256) (formed : memory.WellFormed) :=\n  Extracted.method0 with [.reference (.address this), .scalar (valueEncoding v)] from memory allocating formed\n\ntheorem equals : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds\n    Extracted.program 1 := by\n  wide_forward leaf\n",
+            "top": "wide_value equals", "documentation": "Equality of the receiver with the by-value operand, with finite return and caller memory unchanged."
+          }
+        ],
+        [
+          { "profile": "scalar", "family": "scalar", "wrapper": "Scalar" },
+          { "profile": "x64-sse42", "family": "sse", "wrapper": "Sse" },
+          { "profile": "x64-v3", "family": "vector", "wrapper": "Vector" }
+        ]
+      ],
+      "gate": {
+        "name": "@method@-@profile@",
+        "method": "UInt256::@selector@",
+        "profiles": ["@profile@"],
+        "proof": "@method@@wrapper@.lean",
+        "theorem": "UInt256Proof.Equality.@method@.@family@_correctness"
+      }
+    }
+  ]
+}

@@ -16,7 +16,7 @@ namespace Nethermind.Int256.Benchmark;
 /// what its direct twin does. Portable, so it is safe for the ARM benchmark CI suite
 /// (<c>--filter '*GenericMath*'</c>).
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 [CategoriesColumn]
 public class GenericMathBench

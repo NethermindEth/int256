@@ -1,0 +1,18 @@
+import Extracted
+import UInt256.Methods.Equality.PrimitiveSteps
+
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety
+
+prim_eq_@ROUTE@_route "System.Boolean Nethermind.Int256.UInt256::@ENTRY@"
+  "System.Boolean Nethermind.Int256.UInt256::@LEAF@" CIL.Value.i@WIDTH@ @WIDTH@
+@FORWARD@
+prim_eq_@OUTER@ "System.Boolean Nethermind.Int256.UInt256::Equals(System.@INPUT@)" CIL.Value.i@WIDTH@ @HOLDS@
+
+/-- A renamed or reduced primitive equality meets the production contract, stated as production states it. -/
+theorem correct : (readOnlyScalar @BY_REF@ CIL.Value.i@WIDTH@
+      (fun input word => .i32 (if (@GUARD@decide (input = BitVec.ofNat 256 word.toNat)) != @MISMATCH@ then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 := by
+  @PROOF@
+
+end EqualityFixture

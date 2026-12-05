@@ -35,8 +35,8 @@ public enum NarrowMultiplyShape
 /// full-width fallback, including a full-width miss and a conservative corpus-weighted workload.
 /// </summary>
 [HideColumns("Job", "RatioSD", "Error")]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class NarrowMultiplyDispatchBenchmark
 {
     private delegate void MultiplyDelegate(in UInt256 x, in UInt256 y, out UInt256 low, out UInt256 high);

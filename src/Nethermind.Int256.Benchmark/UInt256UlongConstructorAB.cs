@@ -9,8 +9,8 @@ using BenchmarkDotNet.Jobs;
 
 namespace Nethermind.Int256.Benchmark;
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class UInt256UlongConstructorAB
 {
     private const int N = 4096;

@@ -1,0 +1,55 @@
+import Extracted
+import UInt256.Methods.Equality.WideEquality
+import UInt256.Methods.Compare.NativeOrder
+
+namespace UInt256Proof.Compare.@name@UInt256UInt256
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
+
+bind_entry nativeEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method1 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+/-- The AVX-512 lane masks order the operands; the vector locals are retired, so caller memory is unchanged. -/
+theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  intro input memory ⟨valid, world⟩
+  obtain ⟨h0, h1, h2, entered, enter⟩ := nativeEntry.checked memory input.left input.right valid.wellFormed
+  have evalid := valid.after_enterFrame enter.setup
+  simp only [List.map, wordView] at valid evalid
+  have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
+  have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
+  have leftRead := evalid.input_snapshot ⟨input.left, 32⟩ (by simp)
+  have rightRead := evalid.input_snapshot ⟨input.right, 32⟩ (by simp)
+  have preserved := MemoryBelow.refl memory.nextIdentity entered
+  apply WP.enter (by rfl)
+    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
+    enter.setup
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [leftRead, rightRead]
+  refine ⟨Confined.frame_round_trip enter.setup preserved (by omega), _, rfl, ?_⟩
+  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
+  show _ = _
+  rw [← inputValue_byteNumber, ← inputValue_byteNumber,
+    inputValue_below below (valid.input_bound (input := ⟨input.left, 32⟩) (by simp)),
+    inputValue_below below (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))]
+  simp only [(UInt256Proof.Compare.NativeOrder.@mask@ _ _).@part@]
+  rfl
+
+/-- Unsigned ordering of the initial UInt256 values, with finite return and caller memory unchanged. -/
+theorem avx512_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat @operation@ b.toNat then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 := by
+  wide_forward method1_correctness
+
+/-- The certificate carries to every valid profile that agrees on AVX-512 and so on the AVX chain the program reads. -/
+theorem avx512_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
+    (native : Extracted.profile.avx512FVL = profile.avx512FVL) :
+    (readOnlyPair (fun a b => .i32 (if a.toNat @operation@ b.toNat then 1 else 0))
+      (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : ∀ feature ∈ Extracted.program.profileReads,
+      feature ∈ [CIL.Feature.avx512FVL, .avx2, .avx512F, .avx] := by decide +kernel
+  refine readOnlyPair_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) avx512_correctness
+  have member := reads feature listed
+  simp only [CIL.FeatureProfile.Valid] at valid
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl <;> simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+
+end UInt256Proof.Compare.@name@UInt256UInt256

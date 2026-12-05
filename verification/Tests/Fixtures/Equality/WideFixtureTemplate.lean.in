@@ -1,0 +1,30 @@
+import Extracted
+import UInt256.Methods.Equality.WideEquality
+
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
+
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method@LEAF@ with [.reference (.address left), .reference (.address right)] from memory allocating formed
+@VALUE_ENTRY@
+theorem method@LEAF@_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program @LEAF@ := by
+  wide_@KIND@_leaf
+
+open Lean in
+/-- Proves methods `leaf - 1` down to 1 as `methodN_holds`, each returning the next deeper method's flag. -/
+local macro "forward_chain " leaf:num : command => do
+  let steps ← (List.range (leaf.getNat - 1)).reverse.mapM fun k => do
+    let holds := mkIdent (.mkSimple s!"method{k + 1}_holds")
+    let callee := mkIdent (.mkSimple s!"method{k + 2}_holds")
+    `(command| theorem $holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+        Extracted.program $(Syntax.mkNumLit (toString (k + 1))) := by wide_forward $callee)
+  return ⟨mkNullNode steps.toArray⟩
+
+forward_chain @LEAF@
+
+/-- A renamed or reduced wide equality meets the production contract: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (@CONTRACT@ Extracted.program).Holds Extracted.program 0 := by
+  @FINAL@ method1_holds
+
+end EqualityFixture

@@ -24,8 +24,8 @@ public enum WideDivideShape
 /// including a non-power-of-two miss and a mixed workload.
 /// </summary>
 [HideColumns("Job", "RatioSD", "Error")]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class WideDivideModBenchmark
 {
     private delegate void DivideDelegate(in UInt256 x, in UInt256 y, out UInt256 quotient, out UInt256 remainder);

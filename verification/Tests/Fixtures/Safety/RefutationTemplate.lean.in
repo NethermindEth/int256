@@ -1,0 +1,21 @@
+import Extracted
+import UInt256.Safety.AddSubtractMethodContract
+import UInt256.Safety.FixtureMemory
+namespace SafetyWitness
+open CIL.Safety UInt256Model.Safety
+set_option maxRecDepth 8192
+set_option maxHeartbeats 200000
+
+/-- A read-only input with nonzero limbs 0 and 1, and a writable output; each admits its end reference. -/
+def memory : Memory := fixtureMemory
+  [{kind := .callerStack, layout := {size := @INPUT_SIZE@, alignment := 8}, sentinels := [@INPUT_SIZE@]},
+    {kind := .callerStack, layout := {size := 32, alignment := 8}, sentinels := [32]}]
+  [⟨0, @INPUT_BASE@, 32, true, false⟩, ⟨1, 0, 32, true, true⟩]
+  fun id offset => ⟨if id = 0 ∧ (offset = @INPUT_BASE@ ∨ offset = @INPUT_BASE@ + 8) then 1 else 0, id == 0⟩
+theorem call : CallingConditions Extracted.program memory [⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩] [⟨1, 0⟩] :=
+  fixtureMemory_call (by decide +kernel)
+/-- The witness run stops at a definite fault, so the wrapping contract cannot hold. -/
+theorem refuted : (wrappingBinary (· + ·) Extracted.program).Refuted Extracted.program 0 :=
+  MethodContract.Refuted.of_fault (input := ⟨⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩, ⟨1, 0⟩⟩) (observed := 1024)
+    (fault := ⟨@FAULT_METHOD@, @FAULT_INSTRUCTION@, @FAULT@⟩) call (by decide) (by rfl)
+end SafetyWitness

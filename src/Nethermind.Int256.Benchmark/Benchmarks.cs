@@ -24,9 +24,9 @@ namespace Nethermind.Int256.Benchmark;
 
 //[DotTraceDiagnoser]
 [HideColumns("Job", "RatioSD", "Error")]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
-[NoAvx512Job(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
-[NoAvx2Job(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
+[NoAvx512Job(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
+[NoAvx2Job(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 3)]
 public class UnsignedBenchmarkBase
 {
     public static IEnumerable<BigInteger> ValuesMinus3 { get; } = new[] { Numbers.UInt256Max - 3, Numbers.UInt192Max - 3, Numbers.UInt128Max - 3, Numbers.TwoTo64 - 3, BigInteger.One };
@@ -132,8 +132,8 @@ public class UnsignedThreeParamBenchmarkBase : UnsignedBenchmarkBase
     public TripleUInt256 Param;
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
 public class SignedBenchmarkBase
 {
     // RandomSigned(1) is positive, so Int256Min is what keeps the negative branches
@@ -233,7 +233,7 @@ public enum LtCase
     Equal,
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
 public class LessThanPathAB
 {
     private const int N = 1024;
@@ -377,7 +377,7 @@ public class MultiplyUnsigned : UnsignedTwoParamBenchmarkBase
     }
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 5, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 5, iterationCount: 10)]
 public class MultiplyScalarTargeted
 {
     private const int OperationCount = 256;
@@ -646,7 +646,7 @@ public class ExpModSigned : SignedBenchmarkBase
     }
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 128)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 128)]
 public class ExpModTargeted
 {
     public static TripleUInt256[] Values { get; } =
@@ -693,8 +693,8 @@ public class ExpModTargeted
     }
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 256)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 256)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 256)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5, invocationCount: 256)]
 public class MultiplyMod64Targeted
 {
     public static TripleUInt256[] Values { get; } =
@@ -800,7 +800,7 @@ public class IsZeroOne
 }
 
 [MemoryDiagnoser]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
 public class BigIntegerToUInt256
 {
     public static BigInteger[] Values { get; } =
@@ -861,7 +861,7 @@ public abstract class ParseUnsignedBenchmarkBase
     }
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 1, iterationCount: 5, invocationCount: 256)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 1, iterationCount: 5, invocationCount: 256)]
 public class ParseHexUnsigned : ParseUnsignedBenchmarkBase
 {
     [ParamsSource(nameof(HexValues))]
@@ -886,7 +886,7 @@ public class ParseHexUnsigned : ParseUnsignedBenchmarkBase
     }
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 1, iterationCount: 5, invocationCount: 256)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 1, iterationCount: 5, invocationCount: 256)]
 public class ParseDecimalUnsigned : ParseUnsignedBenchmarkBase
 {
     [ParamsSource(nameof(DecimalValues))]
@@ -922,8 +922,8 @@ public enum ModSumWidth
     Full,     // full-width operands, small modulus
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class AddModByUInt64Modulus
 {
     private const int N = 1024;
@@ -983,8 +983,8 @@ public class AddModByUInt64Modulus
 }
 
 [MemoryDiagnoser]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 1, warmupCount: 3, iterationCount: 5)]
 public class PaddedBytesUnsigned
 {
     public static UInt256 Value { get; } = UInt256.MaxValue;
@@ -1022,7 +1022,7 @@ public enum SignedCmpCase
     Equal,               // fully equal - full limb compare on both paths
 }
 
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
 public class SignedCompareAB
 {
     private const int N = 1024;
@@ -1111,7 +1111,7 @@ public enum SumWidth
 }
 
 #pragma warning disable SYSLIB5004 // X86Base.X64.DivRem is [Experimental]; the library already uses it
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
 public class AddModReduce64AB
 {
     private const int N = 1024;
@@ -1226,7 +1226,7 @@ public class AddModReduce64AB
 // Both strategies are replicated inline here and measured in the SAME process so the A/B ratio is
 // robust to cross-run variance. Results escape into the _dst field buffer so the writes are not
 // elided; _dst is re-read into the accumulator to anchor the store. Default job = AVX2 on this host.
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 6, warmupCount: 3, iterationCount: 10)]
 public class ToBigEndianAB
 {
     private const int N = 1024;
