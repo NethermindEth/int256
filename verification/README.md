@@ -22,7 +22,7 @@ word and vector homes, retaining the helper's exact write footprint and caller-m
 
 ## Verification scope
 
-The 188 method/profile gates in `gates.json` include all
+The 153 method/profile gates (509 variant profiles) in `gates.json` include all
 87 scalar targets: addition/subtraction and their reporting variants,
 multiplication, bitwise operations, shifts, equality, and ordering. Accelerated
 gates currently cover vector bitwise operations and shifts, vector/SSE equality,
@@ -38,13 +38,10 @@ against its own `MethodContract` with the tactics in `UInt256/Methods/{Add,Subtr
 and `UInt256/Methods/AddSubtract/ScalarSteps.lean`, which the scalar gates share. `Add` and `Subtract` prove
 `wrappingBinary`; `AddOverflow` and `SubtractUnderflow` prove `reportingBinary` with the exact unsigned flag.
 The AVX2/AVX512 contracts (`UInt256/Methods/{Add,Subtract}/Vector256*.lean`) bind every reachable body by `rfl`.
-Gates bind each reachable body either by `rfl` or by `cil_embed` modulo dead code. The multiplication
-gates bind the full-width `MultiplyLimbs4x4` body with `cil_embed`, because profile-specific extraction
-inserts unreachable blocks and shifts its branch targets: each gate proves its contract over
-`Extracted.program.set index (Full.fullBody ...)` and transports it with `UInt256/Safety/EmbeddingTransport.lean`,
-which leaves the arithmetic, overlap, finite-return and caller-memory statements unchanged. `fullBody`
-includes the folded `typeof` test (`nop` x4, `const32 1`, `brzero`) on its AVX512DQ.VL and AVX2 paths.
-The `Add` gate includes its four reachable helpers. `proofs/AddScalar.lean` proves the allocation-aware
+Gates bind each reachable body from `Extracted` with `bind_method`. The multiplication gates
+(`multiply_proofs` in `UInt256/Safety/MultiplyMethodContract.lean`) bind `Multiply` and each helper in
+the profile's own extraction and prove each against its contract.
+The `Add` gate includes its four reachable helpers. `templates/AddScalar.lean.in` proves the allocation-aware
 `wrappingBinary` contract: finite checked execution, addition modulo 2^256 of
 the initial operands, writable output, and preservation of caller bytes outside
 the output. Valid overlap between inputs and output is allowed.
