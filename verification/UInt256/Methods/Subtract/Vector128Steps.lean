@@ -162,12 +162,12 @@ macro "sub_scalar128" : tactic => `(tactic| (
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-    obtain ⟨reported, readback⟩ := call_1.post
+    obtain ⟨-, readback⟩ := call_1.post
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
       (show memory.nextIdentity ≤ storedLocal.nextIdentity by omega) call_1.framed owned readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [reported, flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
+      simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
     narrow_leaf storedLocal right rightNarrow skip))

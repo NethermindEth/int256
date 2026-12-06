@@ -350,12 +350,12 @@ set_option hygiene false in
 /-- A narrow operand delegates to `AddScalarUInt64` with its low word; `swap` commutes when it is the left one. -/
 macro "narrow_leaf " stored:ident narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
   case postcondition =>
-    obtain ⟨reported, readback⟩ := call_1.post
+    obtain ⟨-, readback⟩ := call_1.post
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (show memory.nextIdentity ≤ ($stored).nextIdentity by omega)
       call_1.framed owned readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [reported, flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld,
+      simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld,
         inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide)] <;>
       $swap))
 
@@ -441,12 +441,12 @@ macro "scalar_impl" : tactic => `(tactic| (
   scalar_frame (implEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, scalar_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨reported, readback⟩ := call_1.post
+  obtain ⟨-, readback⟩ := call_1.post
   first
-    | exact ⟨call_1.framed, _, rfl, by simp only [reported, flagWord_extend], readback⟩
+    | exact ⟨call_1.framed, _, rfl, by simp only [flagWord_extend], readback⟩
     | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned readback
       refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-        simp only [reported, flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
+        simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
 
 set_option hygiene false in
 /-- An entry that enters its frame, calls the limb helper and returns its flag (`report`) or nothing. -/
@@ -456,15 +456,15 @@ macro "scalar_entry " helper:term : tactic => `(tactic| (
   binary_frame (entry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $helper]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨reported, readback⟩ := call_1.post
+  obtain ⟨-, readback⟩ := call_1.post
   first
     | exact ⟨call_1.framed, (), rfl, readback⟩
-    | exact ⟨call_1.framed, _, rfl, by rw [reported, flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩
+    | exact ⟨call_1.framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩
     | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned readback
       first
         | exact ⟨framed, (), rfl, readback.trans (by rw [inputValue_below preserved leftOld, inputValue_below preserved rightOld])⟩
         | exact ⟨framed, _, rfl, by
-              rw [reported, flagWord_extend, flagWord_eq, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
+              rw [flagWord_extend, flagWord_eq, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
               first | rw [addFlag] | rw [subFlag],
             readback.trans (by rw [inputValue_below preserved leftOld, inputValue_below preserved rightOld])⟩))
 

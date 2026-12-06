@@ -348,14 +348,14 @@ macro "add_operand_arm" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The wide-operand finish of an `AddScalar`: the vector call's result and flag are the method's. -/
 macro "add_wide_finish " stored:ident : tactic => `(tactic| (
-  obtain ⟨reported, readback⟩ := call_1.post
+  obtain ⟨-, readback⟩ := call_1.post
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
     (show memory.nextIdentity ≤ ($stored).nextIdentity by omega) call_1.framed owned readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     first
     | exact True.intro
-    | simp only [reported, flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
+    | simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
 
 set_option hygiene false in
 /-- ARM `AddScalar`: both operands wide take `AddVector128`; a narrow operand takes `AddScalarUInt64`. -/
