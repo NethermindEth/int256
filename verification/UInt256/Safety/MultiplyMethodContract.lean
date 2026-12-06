@@ -170,23 +170,6 @@ theorem homes_grows {memory : Memory} {lower : Nat} {kinds slots} {index : Nat}
   Nat.le_of_lt (Nat.lt_of_le_of_lt (homes.writable.home_bound index kind home slot)
     (formed.access_bound (homes.writable.writable_at slot)))
 
-set_option hygiene false in
-open Lean Elab Tactic Meta in
-/-- Substitutes each callee result its post fixes (`output = e` in either conjunct of an `And` post). -/
-elab "subst_call_posts" : tactic => do
-  let mut done : List Name := []
-  for _ in [0:64] do
-    let next ← withMainContext do
-      (← getLCtx).findDeclM? fun decl => do
-        if decl.isImplementationDetail || done.contains decl.userName then return none
-        unless (← instantiateMVars decl.type).isAppOf ``CallResult do return none
-        let post ← whnf (← inferType (← mkAppM ``CallResult.post #[decl.toExpr]))
-        return if post.isAppOf ``And then some decl.userName else none
-    let some name := next | return
-    done := name :: done
-    try evalTactic (← `(tactic| first | obtain ⟨-, rfl⟩ := ($(mkIdent name)).post | obtain ⟨rfl, -⟩ := ($(mkIdent name)).post))
-    catch _ => pure ()
-
 /-- A 32-byte vector load of a readable view holds its four limbs. -/
 theorem loaded_words (memory : Memory) (reference : Reference) :
     BitVec.ofNat 256 (CIL.Safety.byteNumber ((⟨reference, 32⟩ : ArgumentView).bytes memory)) =
@@ -306,15 +289,6 @@ theorem inputValue_numberBytes (memory : Memory) (reference : Reference) :
   rw [ArgumentView.bytes_length] at roundTrip
   rw [inputValue_words, ← loaded_words, BitVec.toNat_ofNat, Nat.mod_eq_of_lt bound, roundTrip]
 
-/-- Leaving a frame keeps a store that touched only the caller's output and the frame's own homes. -/
-theorem frame_finish {m current final : Memory} {frame : Frame} {out : Reference}
-    (chain : MemoryBelow m.nextIdentity m current) (grown : m.nextIdentity ≤ current.nextIdentity)
-    (framed : Confined [(out, 32)] current final) (owned : ∀ id ∈ frame.owned, m.nextIdentity ≤ id)
-    (old : out.allocation < m.nextIdentity) :
-    Confined [(out, 32)] m (leaveFrame frame final) ∧ read (leaveFrame frame final) out 32 1 = read final out 32 1 :=
-  ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) grown).trans framed).after_leaveFrame owned,
-    (leaveFrame_preserves_memory_below frame final _ owned).read out old 32 1⟩
-
 def multiply64 : MethodContract (CIL.W64 × CIL.W64 × Reference) CIL.W64 where
   args i := [.scalar (.i64 i.1), .scalar (.i64 i.2.1), .reference (.address i.2.2)]
   results h := [.scalar (.i64 h)]
@@ -338,21 +312,14 @@ set_option hygiene false in
 macro "kernel_walk" entry:ident : tactic => do
   let frame := Lean.mkIdentFrom entry (entry.getId ++ `frame)
   `(tactic| (
-  have homes := enter.completeHomes
-  have enteredFormed := enter.wellFormed
-  have entryMemory := enter.entryMemory
-  have mFormed := valid.wellFormed
   have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-  have outOld : out.allocation < m.nextIdentity := mFormed.form_bound outFormed
+  have outOld : out.allocation < m.nextIdentity := valid.wellFormed.form_bound outFormed
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
   have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
   apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
-  have xRead := (enter.entryMemory.kept.read x (mFormed.form_bound xFormed) 32 1).trans (valid.input_snapshot ⟨x, 32⟩ (by simp))
-  have yRead := (enter.entryMemory.kept.read y (mFormed.form_bound yFormed) 32 1).trans (valid.input_snapshot ⟨y, 32⟩ (by simp))
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, xRead, yRead, mul64_holds, addc_holds, store_holds]
-  subst_call_posts
-  obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [$frame, mul64_holds, addc_holds, store_holds]
+  obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow (by assumption) (by assumption) rfl lastCall rfl owned outOld
   refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
@@ -414,7 +381,7 @@ theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Prog
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
-  obtain ⟨framed, kept, post⟩ := call_finish entryMemory (by assumption) localFormed_5 rfl call rfl owned outOld
+  obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow (by assumption) localFormed_5 rfl call rfl owned outOld
   dsimp only [kernel2x2, kernel2x4, kernel4x4, byWordContract] at post
   refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
   dsimp only
@@ -444,16 +411,11 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, carry, c⟩ m ⟨formed, writable, readable⟩
     have valid : ValidCall m [⟨carry, 8⟩] [⟨carry, 8⟩] := ⟨formed, by simpa using ⟨_, readable⟩, by simpa using writable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
-    have homes := enter.completeHomes
-    have enteredFormed := enter.wellFormed
     have formC : form m carry = .ok carry := access_reference_valid _ _ _ _ _ writable
     dsimp only at writable readable
     have old : carry.allocation < m.nextIdentity := formed.form_bound formC
-    have readE : read entered carry 8 1 = .ok (numberBytes c.toNat 8) :=
-      (enter.entryMemory.kept.read carry old 8 1).trans readable
-    have validE := valid.after_enterFrame enter.setup
     apply WP.enter (by rfl) (by cil_checked_side [formC]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [addcEntry.frame, load_word64_of_read readE]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [addcEntry.frame]
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     simp only [Nat.add_zero] at written readback
     refine ⟨((Confined.ofMemoryBelow (enter.entryMemory.kept.trans localBelow) (Nat.le_refl _)
@@ -538,39 +500,33 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, out⟩ m valid
     change ValidCall m [⟨x, 32⟩] [⟨out, 32⟩] at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, entered, enter⟩ := mbwEntry.checked m x y out valid.wellFormed
-    have homes := enter.completeHomes
-    have enteredFormed := enter.wellFormed
-    have entryMemory := enter.entryMemory
-    have mFormed := valid.wellFormed
     have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have outOld : out.allocation < m.nextIdentity := mFormed.form_bound outFormed
+    have outOld : out.allocation < m.nextIdentity := valid.wellFormed.form_bound outFormed
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
     have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-    have xRead := (enter.entryMemory.kept.read x (mFormed.form_bound xFormed) 32 1).trans (valid.input_snapshot ⟨x, 32⟩ (by simp))
     apply WP.enter (by rfl) (by cil_checked_side [xFormed, outFormed]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, mul64_holds, store_holds]
     by_cases big : 1#64 < y
     · simp only [big, ↓reduceIte]
-      cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-      subst_call_posts
-      obtain ⟨framed, kept, post⟩ := call_finish (by first | assumption | exact enter.entryMemory.kept) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, mul64_holds, store_holds]
+      obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow (by assumption) (by assumption) rfl lastCall rfl owned outOld
       refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       rw [inputValue_words m x]
       simp only [signExtend_flag]
       rw [← product_by_word]
       rfl
     · simp only [big, ↓reduceIte]
-      cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
+      cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, mul64_holds, store_holds]
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
-        cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
-        obtain ⟨framed, kept, post⟩ := call_finish enter.entryMemory.kept (by assumption) enteredFormed rfl lastCall rfl owned outOld
+        cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, mul64_holds, store_holds]
+        obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow enter.completeHomes enter.wellFormed rfl lastCall rfl owned outOld
         refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
         dsimp only
         rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
         rfl
       · simp only [zero, not_false_eq_true, ↓reduceIte]
-        cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, xRead, mul64_holds, store_holds]
+        cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mbwEntry.frame, mul64_holds, store_holds]
         have one : y = 1#64 := by
           apply BitVec.eq_of_toNat_eq
           have h0 : y.toNat ≠ 0 := fun h => zero (BitVec.eq_of_toNat_eq (by simpa using h))
@@ -585,9 +541,9 @@ macro "multiply_proofs" product:ident : command => `(
         cil_contract_steps [written, length]
         have readback := write_readback _ _ _ _ _ written
         rw [length] at readback
-        obtain ⟨framed, kept⟩ := frame_finish enter.entryMemory.kept enter.entryMemory.grown
-          (Confined.write written (by simp [length])) owned outOld
-        refine ⟨framed, (), rfl, kept.trans (readback.trans ?_)⟩
+        refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
+          (Confined.write written (by simp [length]))).after_leaveFrame owned, (), rfl,
+          ((leaveFrame_preserves_memory_below _ stored _ owned).read out outOld 32 1).trans (readback.trans ?_)⟩
         dsimp only
         rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes, stack]
 
@@ -600,9 +556,6 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, out⟩ m ⟨valid, world⟩
     simp only [List.map, wordView] at valid
     obtain ⟨_, _, _, _, _, _, _, _, entered, enter⟩ := mulEntry.checked m x y out valid.wellFormed
-    have homes := enter.completeHomes
-    have enteredFormed := enter.wellFormed
-    have entryMemory := enter.entryMemory
     have mFormed := valid.wellFormed
     have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
     have outOld : out.allocation < m.nextIdentity := mFormed.form_bound outFormed
@@ -631,38 +584,37 @@ macro "multiply_proofs" product:ident : command => `(
               split
               next yHigh =>
                 cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-                kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
+                kernel_return [inputValue_below lastCallBelow xOld, inputValue_below lastCallBelow yOld]
               next yLow =>
                 simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at yLow
                 obtain ⟨y2, y3⟩ := yLow
                 cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-                kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld, BitVec.mul_comm]
+                kernel_return [inputValue_below lastCallBelow xOld, inputValue_below lastCallBelow yOld, BitVec.mul_comm]
             next xLow =>
               simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at xLow
               obtain ⟨x2, x3⟩ := xLow
               cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-              kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
+              kernel_return [inputValue_below lastCallBelow xOld, inputValue_below lastCallBelow yOld]
           next low =>
             simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at low
             obtain ⟨⟨x2, x3⟩, y2, y3⟩ := low
             cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-            kernel_return [inputValue_below entryMemory xOld, inputValue_below entryMemory yOld]
+            kernel_return [inputValue_below lastCallBelow xOld, inputValue_below lastCallBelow yOld]
         next xNarrow =>
           simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at xNarrow
           obtain ⟨x1, x2, x3⟩ := xNarrow
           cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-          kernel_return [inputValue_below entryMemory yOld, inputValue_words m x, x1, x2, x3, BitVec.mul_comm]
+          kernel_return [inputValue_below lastCallBelow yOld, inputValue_words m x, x1, x2, x3, BitVec.mul_comm]
       next yNarrow =>
         simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at yNarrow
         obtain ⟨y1, y2, y3⟩ := yNarrow
         cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mbw_holds, k22_holds, k24_holds, k44_holds]
-        kernel_return [inputValue_below entryMemory xOld, inputValue_words m y, y1, y2, y3]
+        kernel_return [inputValue_below lastCallBelow xOld, inputValue_words m y, y1, y2, y3]
     next narrow =>
       simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at narrow
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mulEntry.frame, mul64_holds, store_holds]
-      subst_call_posts
-      obtain ⟨framed, kept, post⟩ := call_finish (by assumption) (by assumption) (by assumption) rfl lastCall rfl owned outOld
+      obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow (by assumption) (by assumption) rfl lastCall rfl owned outOld
       refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]
