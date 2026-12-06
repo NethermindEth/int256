@@ -25,9 +25,7 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
 macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have leftRead := valid.input_snapshot ⟨input.left, 32⟩ (by simp)
-  have rightRead := valid.input_snapshot ⟨input.right, 32⟩ (by simp)
-  cil_contract_steps [leftRead, rightRead]
+  cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
   simp only [xor_eq_zero, inputValue_byteNumber]))
@@ -37,24 +35,18 @@ set_option hygiene false in
 macro "wide_sse_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨entered, enter⟩ := leafEntry.checked memory input.left input.right valid.wellFormed
-  have evalid := valid.after_enterFrame enter.setup
-  simp only [List.map, wordView] at valid evalid
+  simp only [List.map, wordView] at valid
   have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
   have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
-  have leftRead := evalid.input_snapshot ⟨input.left, 32⟩ (by simp)
-  have rightRead := evalid.input_snapshot ⟨input.right, 32⟩ (by simp)
-  cil_contract_steps [leafEntry.frame, leftRead, rightRead]
+  cil_contract_steps [leafEntry.frame]
   refine ⟨Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _), _, rfl, ?_⟩
-  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
   show _ = _
-  simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ entered) (ArgumentView.bytes ⟨input.right, 32⟩ entered)
-      (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ entered)
-      (ArgumentView.bytes ⟨input.right, 32⟩ entered) (by simp) (by simp), ← inputValue_byteNumber,
-    inputValue_below below (valid.input_bound (input := ⟨input.left, 32⟩) (by simp)),
-    inputValue_below below (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))]))
+  simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
+      (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
+      (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
 
 set_option hygiene false in
 /-- The by-value operand is copied to a parameter home and compared by reference; the home is retired on return. -/

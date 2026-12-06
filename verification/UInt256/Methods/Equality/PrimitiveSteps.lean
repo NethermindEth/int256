@@ -1,5 +1,4 @@
 import CIL
-import CIL.Safety.LoopScaffold
 import UInt256.Methods.Equality.WideEquality
 
 /-! Tactics and bindings for the primitive equality methods against `readOnlyScalar`. -/
@@ -28,48 +27,34 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
-  have validE := valid.after_enterFrame enter.setup
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
-  cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
-  case wellFormed => exact validE.wellFormed
-  case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
-  intro temporary updated final _ storage built inv
-  have link := (storage.confined_nil built.framed).nil_memoryBelow
-  have snap := frame.snapshots.after_below link validE.wellFormed
-  have homes := frame.homes
-  have formedF := inv.formed
-  have hw : access final h0 32 1 true = .ok () :=
-    (link.access h0 enter.numeric0.bounded 32 1 true).trans enter.numeric0.writable
-  have kept : MemoryBelow memory.nextIdentity memory final :=
-    enter.entryMemory.kept.trans (link.weaken enter.entryMemory.grown)
-  cil_contract_steps (snapshots := snap) [enter.setup, hw, leaf_holds]
-  have grows : memory.nextIdentity ≤ storedLocal.nextIdentity :=
-    Nat.le_trans (Nat.le_trans enter.entryMemory.grown (storage.confined built.framed).1) localGrown
-  refine ⟨((Confined.ofMemoryBelow ‹MemoryBelow memory.nextIdentity memory storedLocal› (Nat.le_refl _) grows).trans
+  cil_contract_construct (snapshots := frame.snapshots) word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
+  cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
+  have grown := enter.entryMemory.grown
+  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) (by omega)).trans
     lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
     rintro id (rfl | rfl)
     · exact storage.fresh ▸ enter.entryMemory.grown
     · exact enter.numeric0.fresh
   show _ = _
-  have readback := write_readback _ _ _ _ _ localWrite
+  have readback := write_readback _ _ _ _ _ localWrite_1
   simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
     at readback
-  have homeValue : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
+  have homeValue : inputValue storedLocal_1 h0 = BitVec.ofNat 256 w.toNat := by
     rw [inputValue_of_encoded_read readback]
     apply BitVec.eq_of_toNat_eq
     have := w.isLt
     simp [words_toNat]
     omega
-  rw [inputValue_below ‹MemoryBelow memory.nextIdentity memory storedLocal› thisOld, homeValue]
+  rw [inputValue_below lastCallBelow thisOld, homeValue]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have inputRead := valid.input_snapshot ⟨this, 32⟩ (by simp)
-  cil_contract_steps [inputRead]
+  cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
   rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]
