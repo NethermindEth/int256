@@ -55,8 +55,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have inputRead := valid.input_snapshot ⟨this, 32⟩ (by simp)
-  cil_contract_steps [inputRead]
+  cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
   rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]

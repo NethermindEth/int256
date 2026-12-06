@@ -25,9 +25,7 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
 macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have leftRead := valid.input_snapshot ⟨input.left, 32⟩ (by simp)
-  have rightRead := valid.input_snapshot ⟨input.right, 32⟩ (by simp)
-  cil_contract_steps [leftRead, rightRead]
+  cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
   simp only [xor_eq_zero, inputValue_byteNumber]))
