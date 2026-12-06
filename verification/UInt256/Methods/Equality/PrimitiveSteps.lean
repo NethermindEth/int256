@@ -1,5 +1,4 @@
 import CIL
-import CIL.Safety.LoopScaffold
 import UInt256.Methods.Equality.WideEquality
 
 /-! Tactics and bindings for the primitive equality methods against `readOnlyScalar`. -/
