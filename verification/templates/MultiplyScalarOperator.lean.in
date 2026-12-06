@@ -68,7 +68,7 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [opEntry.frame, xS, h0S, h1S]
   intro called_1 output_1 call_1
   have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
-  cil_contract_steps [h1Load]
+  cil_contract_steps [opEntry.frame, h1Load]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have grownS : memory.nextIdentity ≤ storedLocal.nextIdentity :=
     homes_grows ‹CompleteWritableHomes storedLocal _ _ _› localFormed (index := 0) rfl
