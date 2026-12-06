@@ -346,18 +346,6 @@ macro "add_operand_arm" : tactic => `(tactic| (
           · rw [inputValue_words]; exact congrArg (fun v : BitVec 256 => Except.ok (numberBytes v.toNat 32)) r.1))
 
 set_option hygiene false in
-/-- The wide-operand finish of an `AddScalar`: the vector call's result and flag are the method's. -/
-macro "add_wide_finish " stored:ident : tactic => `(tactic| (
-  obtain ⟨-, readback⟩ := call_1.post
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
-    (show memory.nextIdentity ≤ ($stored).nextIdentity by omega) call_1.framed owned readback
-  refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-    first
-    | exact True.intro
-    | simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
-
-set_option hygiene false in
 /-- ARM `AddScalar`: both operands wide take `AddVector128`; a narrow operand takes `AddScalarUInt64`. -/
 macro "add_scalar128_arm" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output)
@@ -368,7 +356,7 @@ macro "add_scalar128_arm" : tactic => `(tactic| (
     split
     next leftWide =>
       cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-      add_wide_finish storedLocal
+      wide_finish storedLocal
     next leftNarrow =>
       cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
       narrow_leaf storedLocal_1 left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
@@ -403,24 +391,20 @@ set_option hygiene false in
 /-- SSE `AddScalar`: a narrow operand takes `AddScalarUInt64`, otherwise `AddVector128` with the bool detect. -/
 macro "add_scalar128_sse" : tactic => `(tactic| (
   scalar_frame (scalarEntry.checked memory left right output detect)
-  cil_contract_steps (snapshots := frame.snapshots)
-    [enter.setup, operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
+  have vectorHolds := vector_holds (CIL.NarrowKind.unsigned8.extend detect)
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, operand_holds, vectorHolds, stored]
   split
   next rightWide =>
-    cil_contract_steps (snapshots := localSnapshots)
-      [operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
+    cil_contract_steps (snapshots := localSnapshots) [operand_holds, vectorHolds, stored]
     split
     next leftWide =>
-      cil_contract_steps (snapshots := localSnapshots_1)
-        [operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
-      add_wide_finish storedLocal_1
+      cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, vectorHolds, stored]
+      wide_finish storedLocal_1
     next leftNarrow =>
-      cil_contract_steps (snapshots := localSnapshots_1)
-        [operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
+      cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, vectorHolds, stored]
       narrow_leaf storedLocal_1 left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
   next rightNarrow =>
-    cil_contract_steps (snapshots := localSnapshots)
-      [operand_holds, vector_holds (CIL.NarrowKind.unsigned8.extend detect), stored]
+    cil_contract_steps (snapshots := localSnapshots) [operand_holds, vectorHolds, stored]
     narrow_leaf storedLocal right rightNarrow skip))
 
 end UInt256Proof.AddVector128

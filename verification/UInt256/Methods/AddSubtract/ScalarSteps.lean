@@ -220,8 +220,7 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(carry, 8), (sum, 8)]
   have carryOld := formed.access_bound carryWritable
-  have carryIn := (enter.entryMemory.kept.read carry carryOld 8 1).trans carryRead
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, $facts,*]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $facts,*]
   have grownE := enter.entryMemory.grown
   have sumOld := formed.access_bound sumWritable
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
