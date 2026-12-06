@@ -10,18 +10,15 @@ import CIL.Safety.Forwarders
 namespace UInt256Model.Safety
 open CIL.Safety
 
+set_option hygiene false in
 /-- The accelerated `SetLimbs` stores `Vector256.Create(u0, u1, u2, u3)` with one 32-byte write. -/
 macro "limbs_store_vector" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
     have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-    obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
-      (bytes := numberBytes (CIL.Vector.pack256 u0 u1 u2 u3).toNat 32) (by simpa [numberBytes_length] using writable)
-    cil_contract_steps [written]
-    have readback := write_readback _ _ _ _ _ written
-    rw [numberBytes_length] at readback
+    cil_contract_steps []
     refine ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
       (), rfl, ?_⟩
-    show read m1 this 32 1 = .ok (limbBytes u0 u1 u2 u3)
+    show read _ this 32 1 = .ok (limbBytes u0 u1 u2 u3)
     rw [limbBytes, ← pack256_words]
     exact readback))
 
