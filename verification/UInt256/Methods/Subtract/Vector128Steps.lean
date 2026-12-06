@@ -116,21 +116,14 @@ theorem fast_difference (a b : V256) (inLow inHigh : V128)
 
 
 set_option hygiene false in
-/-- Enters a 128-bit helper's frame with both 32-byte operands read at the entered memory. -/
-macro "vector_frame " checked:term : tactic => `(tactic| (
-  scalar_frame $checked
-  have leftIn := (preserved.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
-  have rightIn := (preserved.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))))
-
-set_option hygiene false in
 /-- `SubtractVector128`: the walk reads both 16-byte halves of each input, then either stores the two
     speculative halves or falls back to four `SubtractWithBorrow` steps and `StoreLimbs`. -/
 macro "sub_vector128" : tactic => `(tactic| (
-  vector_frame (vectorEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, borrow_holds, stored]
+  scalar_frame (vectorEntry.checked memory left right output)
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, borrow_holds, stored]
   split
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn]
+    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
@@ -151,8 +144,20 @@ macro "sub_vector128" : tactic => `(tactic| (
     · exact flag
     · exact congrArg Except.ok bytes
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored, leftIn, rightIn]
+    cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored]
     chain_finish borrow_chain))
+
+set_option hygiene false in
+/-- The wide-operand finish of a Vector128 scalar helper: the vector call's result and flag are the method's. -/
+macro "wide_finish " stored:ident : tactic => `(tactic| (
+  obtain ⟨-, readback⟩ := call_1.post
+  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
+  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
+    (show memory.nextIdentity ≤ ($stored).nextIdentity by omega) call_1.framed owned readback
+  refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
+    first
+    | exact True.intro
+    | simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
 
 set_option hygiene false in
 /-- `SubtractScalar` on a Vector128 profile: the narrow right delegation, else `SubtractVector128`. -/
@@ -162,12 +167,7 @@ macro "sub_scalar128" : tactic => `(tactic| (
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-    obtain ⟨reported, readback⟩ := call_1.post
-    have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
-      (show memory.nextIdentity ≤ storedLocal.nextIdentity by omega) call_1.framed owned readback
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [reported, flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
+    wide_finish storedLocal
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
     narrow_leaf storedLocal right rightNarrow skip))
