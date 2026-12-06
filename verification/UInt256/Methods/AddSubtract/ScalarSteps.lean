@@ -219,12 +219,9 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   have enter := carryEntry.checked memory x y carry sum formed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(carry, 8), (sum, 8)]
-  have homes := frame.homes
-  have enteredFormed := frame.wellFormed
   have carryOld := formed.access_bound carryWritable
   have carryIn := (enter.entryMemory.kept.read carry carryOld 8 1).trans carryRead
-  have validIn := valid.after_enterFrame enter.setup
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, validIn, $facts,*]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carryIn, $facts,*]
   have grownE := enter.entryMemory.grown
   have sumOld := formed.access_bound sumWritable
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
@@ -296,7 +293,6 @@ macro "operand_frame" : tactic => `(tactic| (
   have enter := operandEntry.checked memory source word output valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
-  have homes := frame.homes
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have preserved := enter.entryMemory.kept
   have grown := enter.entryMemory.grown
@@ -365,7 +361,6 @@ macro "binary_frame " checked:term : tactic => `(tactic| (
   have enter := $checked valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
-  have homes := frame.homes
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)

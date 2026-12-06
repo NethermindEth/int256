@@ -238,8 +238,8 @@ def discardingHelper (operation : BitVec 256 → BitVec 256 → BitVec 256) (det
 set_option hygiene false in
 /-- `AddVector128` on ARM up to the guard split: both halves stored early, carry masks staged in locals. -/
 macro "arm_vector_enter" : tactic => `(tactic| (
-  vector_frame (vectorEntry.checked memory left right output)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn]
+  scalar_frame (vectorEntry.checked memory left right output)
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
@@ -252,7 +252,7 @@ macro "arm_vector_enter" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The ARM quiet branch: the early half stores are the result; leaves the flag and byte goals. -/
 macro "arm_vector_quiet" : tactic => `(tactic| (
-  cil_contract_steps (snapshots := localSnapshots_13) [leftIn, rightIn]
+  cil_contract_steps (snapshots := localSnapshots_13) []
   simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 early entered ⊢
   have framed := ((entered.then_below localBelow_11 localGrown_11).then_below localBelow_12 localGrown_12).then_below
     localBelow_13 localGrown_13
@@ -264,7 +264,7 @@ macro "arm_vector_quiet" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The ARM repair branch: the high half is stored again; leaves the flag and byte goals. -/
 macro "arm_vector_repaired" : tactic => `(tactic| (
-  cil_contract_steps (snapshots := localSnapshots_13) [leftIn, rightIn]
+  cil_contract_steps (snapshots := localSnapshots_13) []
   simp only [leftLow, leftHigh, rightLow, rightHigh] at written_1 written_2 written_3 early entered ⊢
   have between := localBelow_11.trans (localBelow_12.trans (localBelow_13.trans (localBelow_14.trans
     (localBelow_15.trans (localBelow_16.trans (localBelow_17.trans (localBelow_18.trans localBelow_19)))))))
@@ -379,11 +379,11 @@ macro "add_scalar128_arm" : tactic => `(tactic| (
 set_option hygiene false in
 /-- SSE `AddVector128`: quiet carries store both halves, otherwise four `AddWithCarry` steps and `StoreLimbs`. -/
 macro "add_vector128_sse" : tactic => `(tactic| (
-  vector_frame (vectorEntry.checked memory left right output detect)
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, carry_holds, stored]
+  scalar_frame (vectorEntry.checked memory left right output detect)
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, carry_holds, stored]
   split
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn]
+    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
@@ -396,7 +396,7 @@ macro "add_vector128_sse" : tactic => `(tactic| (
     · exact (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).2
     · exact congrArg Except.ok (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).1
   next guard =>
-    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored, leftIn, rightIn]
+    cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored]
     chain_finish carry_chain))
 
 set_option hygiene false in
