@@ -13,23 +13,16 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
     Extracted.program 1 := by
   intro input memory ⟨valid, world⟩
   obtain ⟨h0, h1, h2, entered, enter⟩ := nativeEntry.checked memory input.left input.right valid.wellFormed
-  have evalid := valid.after_enterFrame enter.setup
-  simp only [List.map, wordView] at valid evalid
+  simp only [List.map, wordView] at valid
   have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
   have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
-  have leftRead := evalid.input_snapshot ⟨input.left, 32⟩ (by simp)
-  have rightRead := evalid.input_snapshot ⟨input.right, 32⟩ (by simp)
   have preserved := MemoryBelow.refl memory.nextIdentity entered
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) [leftRead, rightRead]
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) []
   refine ⟨Confined.frame_round_trip enter.setup preserved (by omega), _, rfl, ?_⟩
-  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
   show _ = _
-  rw [← inputValue_byteNumber, ← inputValue_byteNumber,
-    inputValue_below below (valid.input_bound (input := ⟨input.left, 32⟩) (by simp)),
-    inputValue_below below (valid.input_bound (input := ⟨input.right, 32⟩) (by simp))]
   simp only [(UInt256Proof.Compare.NativeOrder.@mask@ _ _).@part@]
   rfl
 
