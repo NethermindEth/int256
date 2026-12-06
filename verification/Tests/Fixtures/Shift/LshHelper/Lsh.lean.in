@@ -8,7 +8,7 @@ theorem word_count_holds : wordCountContract.Holds Extracted.program 2 := by
   shift_word_count
 
 theorem word_holds : wordContract.Holds Extracted.program 1 := by
-  limbs_store_scalar
+  limbs_store_@STORE@
 
 bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
     (wellFormed : memory.WellFormed) := Extracted.method0

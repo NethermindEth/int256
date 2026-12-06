@@ -181,11 +181,10 @@ Extractor rejection fixtures (unsupported instructions, static initializers, met
 are covered by LeanCIL's own tests. Each group's `Tests/Fixtures/<group>/README.md` maps its cases.
 
 `LshHelper` (count computed by a compiled helper) is certified for `Lsh`, `LeftShift` and `op<<`
-on scalar and `x64-v3` by `Tests/Fixtures/Shift/LshHelper/<Method>_<profile>.lean`.
-The proofs bind the changed bodies by `program[i]? = some body` and reuse the canonical
-proof through checked-run transport of the relocated suffix (`UInt256/Safety/Region*.lean`);
-that transport is CIL-generic and belongs upstream in LeanCIL. `LshEarlyStore` (output
-limb zeroed before the input is read) is an aliasing negative.
+on scalar and `x64-v3` by the templates `Tests/Fixtures/Shift/LshHelper/<Method>.lean.in`, which
+prove the helper's `count >> 6` contract and step the production route through that call
+(`shift_out_counted`). `LshEarlyStore` (output limb zeroed before the input is read) is an
+aliasing negative.
 
 The rejected Bitwise mutations `BitwiseWrongOperator` and `BitwiseEarlyStore` also run natively:
 after each group, `native-witness.ps1` checks that every such row in its results was rejected,
