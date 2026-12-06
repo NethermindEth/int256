@@ -28,7 +28,7 @@ macro "limbs_store_vector" : tactic => `(tactic| (
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
 macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tactic| (
-  refine shiftOut_finish outputOld hold.2 grown (CallResult.framed lastCall) (CallResult.post lastCall) ?_ ?_
+  refine shiftOut_finish outputOld lastCallBelow (by omega) lastCall.framed lastCall.post ?_ ?_
   · intro id member; exact owned id (by simpa [entry.frame] using member)
   rw [inputValue_words]
   exact shiftLimbs_result $dir $whole (by decide) _ _ _ _ count (by simpa using $sel)))
@@ -36,9 +36,7 @@ macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tact
 set_option hygiene false in
 /-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
 macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
-  have outFormed := zeroValid.output_formed ⟨output, 32⟩ (by simp)
-  simp only at outFormed
-  cil_contract_steps [zw, outFormed, BitVec.ofNat_eq_ofNat]
+  cil_contract_steps [zw, BitVec.ofNat_eq_ofNat]
   refine shiftOut_finish outputOld base.2 grown1 zeroFramed zeroRead ?_ (zero_result _ _ _ $none)
   intro id member; exact owned id (by simpa [entry.frame] using member)))
 
@@ -75,8 +73,6 @@ macro "shift_out_route" dir:term:max : tactic => `(tactic| (
     by_cases small : count.sshiftRight 6 < 4#32
     · rw [if_pos small]
       cil_contract_steps (snapshots := localSnapshots) []
-      have hold : True ∧ MemoryBelow memory.nextIdentity memory storedLocal_6 := ⟨trivial, walkBelow⟩
-      have grown : memory.nextIdentity ≤ storedLocal_6.nextIdentity := by omega
       have sel := shift_selected_count count _ small (Or.inl rfl)
       by_cases zero : count.sshiftRight 6 = 0#32
       · rw [zero] at sel
@@ -116,8 +112,6 @@ macro "shift_out_route" dir:term:max : tactic => `(tactic| (
           have sel := shift_selected_count count 0#32 (by decide)
             (Or.inr ⟨rfl, Int.lt_of_not_ge nonnegative, multiple⟩)
           cil_contract_steps (snapshots := localSnapshots) []
-          have hold : True ∧ MemoryBelow memory.nextIdentity memory storedLocal_7 := ⟨trivial, walkBelow⟩
-          have grown : memory.nextIdentity ≤ storedLocal_7.nextIdentity := by omega
           cil_contract_steps (snapshots := localSnapshots_7) [word_holds, wordContract]
           shift_call_finish $dir 0 sel))
 

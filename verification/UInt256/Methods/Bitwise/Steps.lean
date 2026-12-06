@@ -26,7 +26,6 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, $facts,*]
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
-  case wellFormed => exact valid.wellFormed
   case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
   intro temporary updated final _ storage built _
   generalize stack : limbBytes _ _ _ _ = bytes
@@ -45,7 +44,7 @@ set_option hygiene false in
 macro "bitwise_vector_leaf" "[" operands:term,* "]" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  cil_contract_steps [binaryArguments, $[valid.input_snapshot ⟨$operands, 32⟩ (by simp)],*]
+  cil_contract_steps [binaryArguments]
   generalize stack : numberBytes _ 32 = bytes
   have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
   obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))
