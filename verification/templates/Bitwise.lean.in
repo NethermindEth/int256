@@ -4,7 +4,7 @@ import UInt256.Methods.Bitwise.Steps
 namespace UInt256Proof.@op@
 open CIL.Safety UInt256Model.Safety
 
-bitwise_wrapping_@family@ @family@_correctness (@wrapping@ @operation@) 0 1 [@operands@]
+bitwise_wrapping_@family@ @family@_correctness (@wrapping@ @operation@) 0 1
 
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :

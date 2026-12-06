@@ -40,8 +40,8 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   simp only [inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in
-/-- The accelerated leaf: one vector operation over the 32-byte loads of `operands`, stored to the output. -/
-macro "bitwise_vector_leaf" "[" operands:term,* "]" : tactic => `(tactic| (
+/-- The accelerated leaf: one vector operation over the operands' 32-byte loads, stored to the output. -/
+macro "bitwise_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments]
@@ -70,7 +70,7 @@ theorem inputValue_kept {memory after : Memory} {inputs outputs : List ArgumentV
 
 set_option hygiene false in
 /-- The scalar wrapping method `name` at `index`, building its result through `SetLimbs` at `word`. -/
-macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num "[" _operands:term,* "]" : command => `(
+macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num : command => `(
   theorem word_holds : wordContract.Holds Extracted.program $word := by
     limbs_store_scalar
   theorem $name : ($contract Extracted.program).Holds Extracted.program $index := by
@@ -78,9 +78,9 @@ macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num 
 
 set_option hygiene false in
 /-- The accelerated wrapping method `name` at `index`, forwarding to its vector leaf at `leaf`. -/
-macro "bitwise_wrapping_vector" name:ident contract:term:max index:num leaf:num "[" operands:term,* "]" : command => `(
+macro "bitwise_wrapping_vector" name:ident contract:term:max index:num leaf:num : command => `(
   theorem leaf_holds : ($contract Extracted.program).Holds Extracted.program $leaf := by
-    bitwise_vector_leaf [$operands,*]
+    bitwise_vector_leaf
   theorem $name : ($contract Extracted.program).Holds Extracted.program $index := by
     bitwise_forward leaf_holds)
 

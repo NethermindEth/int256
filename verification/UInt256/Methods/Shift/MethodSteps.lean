@@ -36,8 +36,9 @@ macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tact
 set_option hygiene false in
 /-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
 macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
-  cil_contract_steps [zw, BitVec.ofNat_eq_ofNat]
-  refine shiftOut_finish outputOld base.2 grown1 zeroFramed zeroRead ?_ (zero_result _ _ _ $none)
+  cil_contract_steps [BitVec.ofNat_eq_ofNat]
+  refine shiftOut_finish outputOld base.2 grown1 (Confined.write_within ‹write _ output _ 1 = _›
+    ⟨_, List.mem_singleton_self _, rfl, by simp, by simp⟩) ‹read _ output 32 1 = _› ?_ (zero_result _ _ _ $none)
   intro id member; exact owned id (by simpa [entry.frame] using member)))
 
 set_option hygiene false in
@@ -63,13 +64,6 @@ macro "shift_out_route" dir:term:max : tactic => `(tactic| (
     -- Wrapped so later steps do not transport it past the stores whose reads it restates.
     have base : True ∧ MemoryBelow memory.nextIdentity memory storedLocal := ⟨trivial, walkBelow⟩
     have grown1 : memory.nextIdentity ≤ storedLocal.nextIdentity := by omega
-    have zeroValid := valid.after_below base.2.accessBelow (Nat.le_refl _) localFormed
-    obtain ⟨zeroed, zw⟩ := write_succeeds (r := output) (bytes := List.replicate 32 0) (alignment := 1)
-      (by simpa using zeroValid.writable ⟨output, 32⟩ (by simp))
-    have zeroFramed : Confined [(output, 32)] storedLocal zeroed :=
-      Confined.write_within zw ⟨_, List.mem_singleton_self _, rfl, by simp, by simp⟩
-    have zeroRead := write_readback _ _ _ _ _ zw
-    simp only [List.length_replicate] at zeroRead
     by_cases small : count.sshiftRight 6 < 4#32
     · rw [if_pos small]
       cil_contract_steps (snapshots := localSnapshots) []

@@ -102,14 +102,14 @@
         {
           "match": { "arity": "binary" },
           "set": {
-            "wrapping": "wrappingBinary", "operands": "input.left, input.right",
+            "wrapping": "wrappingBinary",
             "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
           }
         },
         {
           "match": { "arity": "unary" },
           "set": {
-            "wrapping": "wrappingUnary", "operands": "input.input",
+            "wrapping": "wrappingUnary",
             "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
           }
         }
@@ -140,7 +140,7 @@
         {
           "match": { "arity": "binary" },
           "set": {
-            "wrapping": "wrappingBinary", "returning": "returningBinary", "operands": "input.left, input.right",
+            "wrapping": "wrappingBinary", "returning": "returningBinary",
             "parameters": "left right", "arguments": ".reference (.address left), .reference (.address right)",
             "entered": "input.left input.right", "signature": "Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&"
           }
@@ -148,7 +148,7 @@
         {
           "match": { "arity": "unary" },
           "set": {
-            "wrapping": "wrappingUnary", "returning": "returningUnary", "operands": "input.input",
+            "wrapping": "wrappingUnary", "returning": "returningUnary",
             "parameters": "input", "arguments": ".reference (.address input)",
             "entered": "input", "signature": "Nethermind.Int256.UInt256&"
           }

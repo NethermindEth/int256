@@ -4,7 +4,7 @@ import UInt256.Methods.Bitwise.Steps
 namespace UInt256Proof.Operator@op@
 open CIL.Safety UInt256Model.Safety
 
-bitwise_wrapping_@family@ inner_holds (@wrapping@ @operation@) 1 2 [@operands@]
+bitwise_wrapping_@family@ inner_holds (@wrapping@ @operation@) 1 2
 
 bind_entry entry (memory : Memory) (@parameters@ : Reference) (wellFormed : memory.WellFormed) := Extracted.method0
   with [@arguments@] from memory allocating wellFormed
