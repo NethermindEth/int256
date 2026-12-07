@@ -92,8 +92,6 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have enter := prepareEntry.checked memory left right output result mask incoming full valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(result, 32), (mask, 32), (incoming, 32), (full, 32), (output, 32)]
-  have homes := frame.homes
-  have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have resultOld : result.allocation < memory.nextIdentity := valid.output_bound (output := ⟨result, 32⟩) (by simp)
   have maskOld : mask.allocation < memory.nextIdentity := valid.output_bound (output := ⟨mask, 32⟩) (by simp)
@@ -102,9 +100,7 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have fullOld : full.allocation < memory.nextIdentity := valid.output_bound (output := ⟨full, 32⟩) (by simp)
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-  have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
-  have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftIn, rightIn, leftOld, rightOld]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftOld, rightOld]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have grownE := enter.entryMemory.grown
   have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
@@ -137,8 +133,6 @@ macro "add_finish" : tactic => `(tactic| (
   have enter := finishEntry.checked memory result mask full output valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
-  have homes := frame.homes
-  have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
@@ -162,8 +156,6 @@ macro "add_enter" : tactic => `(tactic| (
   simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, h2, h3, entered, enter⟩ := entry.checked memory left right output valid.wellFormed
   have frame := enter.frame [(output, 32)]
-  have homes := frame.homes
-  have formed := frame.wellFormed
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
@@ -177,17 +169,17 @@ macro "add_enter" : tactic => `(tactic| (
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)
-    · exact homes.home_bound 0 _ _ rfl
-    · exact homes.home_bound 1 _ _ rfl
-    · exact homes.home_bound 2 _ _ rfl
-    · exact homes.home_bound 3 _ _ rfl
+    · exact frame.homes.home_bound 0 _ _ rfl
+    · exact frame.homes.home_bound 1 _ _ rfl
+    · exact frame.homes.home_bound 2 _ _ rfl
+    · exact frame.homes.home_bound 3 _ _ rfl
   have prepared : Confined [(output, 32)] memory called_1 :=
     ((Confined.ofMemoryBelow (footprint := [(h0, 32), (h1, 32), (h2, 32), (h3, 32), (output, 32)]) kept
       (Nat.le_refl _) grownE).trans call_1.framed).forget_fresh (fresh := [(h0, 32), (h1, 32), (h2, 32), (h3, 32)])
       young
   obtain ⟨outRead, -, -, -, -⟩ := call_1.post
   have validOut : ValidCall called_1 [] [⟨output, 32⟩] :=
-    (⟨formed, fun _ member => by simp at member, fun o member =>
+    (⟨frame.wellFormed, fun _ member => by simp at member, fun o member =>
       (valid.after_enterFrame enter.setup).writable o (by simpa using member)⟩ :
       ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)
   have preFin : (finishContract Extracted.program).pre
@@ -199,7 +191,7 @@ set_option hygiene false in
 /-- The cascade path: `FinishAdd`'s output and returned flag, with its inputs restated in lane-vector form. -/
 macro "add_finished" : tactic => `(tactic| (
   cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin]
-  obtain ⟨finished, finRead⟩ := call_2.post
+  obtain ⟨-, finRead⟩ := call_2.post
   have finReadOut := ((leaveFrame_preserves_memory_below _ called_2 _ owned).read output outputOld 32 1).trans finRead
   rw [cascade_sum_value, leftKept, rightKept] at finReadOut))
 
@@ -237,6 +229,7 @@ macro "add_reporting" : tactic => `(tactic| (
     have cascaded := cascade_flag_value (inputValue entered left) (inputValue entered right)
     simp only [gt_iff_lt] at cascaded
     refine ⟨(prepared.trans call_2.framed).after_leaveFrame owned, _, rfl, ?_, finReadOut⟩
-    rw [finished, ← leftKept, ← rightKept, cascaded, UInt256Proof.SubtractVector.extend_flag]))
+    rw [← leftKept, ← rightKept, cascaded]
+    simp only [decide_eq_true_eq]))
 
 end UInt256Proof.AddVector

@@ -292,13 +292,9 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ :=
       entry.checked memory left right output valid.wellFormed
     have frame := enter.frame [(output, 32)]
-    have homes := frame.homes
-    have formed := frame.wellFormed
     have snapshots := frame.snapshots
     have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
     have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-    have leftIn := (enter.entryMemory.kept.read left leftOld 32 1).trans (valid.input_snapshot ⟨left, 32⟩ (by simp))
-    have rightIn := (enter.entryMemory.kept.read right rightOld 32 1).trans (valid.input_snapshot ⟨right, 32⟩ (by simp))
     have grownE := enter.entryMemory.grown
     have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation, h5.allocation,
         h6.allocation, h7.allocation, h8.allocation], memory.nextIdentity ≤ id := by
@@ -306,8 +302,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
         enter.numeric5.fresh, enter.numeric6.fresh, enter.numeric7.fresh, enter.numeric8.fresh]
     have worldE := enter.staticWorld _ valid.wellFormed world
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-    cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftIn, rightIn, leftOld, rightOld,
-      outputOld]
+    cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftOld, rightOld, outputOld]
     have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
       (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
