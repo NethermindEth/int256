@@ -107,17 +107,6 @@ theorem wrappingBinary_refuted {operation : BitVec 256 → BitVec 256 → BitVec
     exact .of_return (input := ⟨left, right, output⟩) call ran
       fun ⟨_, _, _, post⟩ => different (observed ▸ inputValue_of_encoded_read post)
 
-/-- The contract reads the program only through its static descriptors, so it follows the
-    program to any profile that agrees on the flags the program reads. -/
-theorem wrappingBinary_reprofile {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
-    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (wrappingBinary operation program).Holds program method) :
-    (wrappingBinary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : wrappingBinary operation (CIL.reprofile program q) = wrappingBinary operation program := by
-    simp only [wrappingBinary, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
 /-- The 32 bytes `UInt256(u0, u1, u2, u3)` stores; a definition, so stepping does not expand it. -/
 def limbBytes (u0 u1 u2 u3 : BitVec 64) : List (BitVec 8) := numberBytes (words u0 u1 u2 u3).toNat 32
 
@@ -190,27 +179,6 @@ theorem words_or (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
 theorem words_xor (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
     words a0 a1 a2 a3 ^^^ words b0 b1 b2 b3 = words (a0 ^^^ b0) (a1 ^^^ b1) (a2 ^^^ b2) (a3 ^^^ b3) := by
   simp only [words]; rw [BitVec.xor_append, BitVec.xor_append, BitVec.xor_append]
-
-/-- Storing a constructed temporary into a caller output: once the frame owning the temporary
-    returns, only the output has changed and it reads back the stored bytes. -/
-theorem store_constructed {memory updated final : Memory} {temporary output : Reference}
-    {bytes : List (BitVec 8)} (formed : memory.WellFormed) (writable : access memory output 32 1 true = .ok ())
-    (storage : ConstructStorage memory updated temporary 32) (framed : Confined [(temporary, 32)] updated final)
-    (length : bytes.length = 32) :
-    ∃ stored, write final output bytes 1 = .ok stored ∧ form final output = .ok output ∧
-      ∀ frame : Frame, (∀ id ∈ frame.owned, memory.nextIdentity ≤ id) →
-        Confined [(output, 32)] memory (leaveFrame frame stored) ∧
-        read (leaveFrame frame stored) output 32 1 = .ok bytes := by
-  have kept := storage.confined framed
-  have old := formed.access_bound writable
-  have ready : access final output 32 1 true = .ok () := (kept.access_write _ old 32 1).trans writable
-  obtain ⟨stored, written⟩ := write_succeeds (bytes := bytes) (by rwa [length])
-  refine ⟨stored, written, access_reference_valid _ _ _ _ _ ready, fun frame owned => ⟨?_, ?_⟩⟩
-  · have dropped : Confined [] memory final := kept.forget_fresh (fresh := [(temporary, 32)]) (by simp [storage.fresh])
-    exact ((dropped.widen (by simp)).trans (Confined.write_within written
-      ⟨(output, 32), List.mem_singleton_self _, rfl, by simp, by simp [length]⟩)).after_leaveFrame owned
-  · rw [(leaveFrame_preserves_memory_below frame stored _ owned).read output old]
-    simpa [length] using write_readback _ _ _ _ _ written
 
 /-- A run whose output byte `index` differs from the expected one refutes the wrapping contract. -/
 theorem wrappingBinary_byte_refuted {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}

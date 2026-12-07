@@ -28,6 +28,6 @@ theorem @family@_correctness : (shiftValue .@direction@ Extracted.program).Holds
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :
     (shiftValue .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
-  vector_family shiftValue_reprofile @family@_correctness
+  vector_family (shiftValue .@direction@) shiftValue @family@_correctness
 
 end UInt256Proof.Operator@short@

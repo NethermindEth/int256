@@ -28,11 +28,10 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
   generalize stack : limbBytes _ _ _ _ = bytes
-  obtain ⟨stored, written, formed, finish⟩ := store_constructed valid.wellFormed
-    (valid.writable ⟨input.output, 32⟩ (by simp)) storage built.framed (stack ▸ limbBytes_length _ _ _ _)
+  obtain ⟨stored, written, formed, framed, readback⟩ := storage.store_output (frame := ⟨memory.nextIdentity, [], [], 0, []⟩)
+    built.framed (valid.writable ⟨input.output, 32⟩ (by simp)) (valid.output_bound (output := ⟨input.output, 32⟩) (by simp))
+    (stack ▸ limbBytes_length _ _ _ _) (fun _ h => nomatch h)
   cil_contract_steps [written, formed, stack ▸ limbBytes_length _ _ _ _]
-  obtain ⟨framed, readback⟩ := finish { activation := memory.nextIdentity, locals := [], owned := [temporary.allocation] }
-    (by simp [storage.fresh])
   refine ⟨framed, (), rfl, readback.trans ?_⟩
   rw [← stack, limbBytes]
   simp only [inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
@@ -54,11 +53,8 @@ macro "bitwise_forward" callee:term : tactic => `(tactic| (
   cil_contract_steps [binaryArguments, $callee]
   exact MethodContract.Holds.returns lastCall.framed lastCall.post))
 
-/-- A caller operand keeps its value in memory that keeps the caller's allocations. -/
-theorem inputValue_kept {memory after : Memory} {inputs outputs : List ArgumentView} {reference : Reference}
-    (valid : ValidCall memory inputs outputs) (kept : MemoryBelow memory.nextIdentity memory after)
-    (member : (⟨reference, 32⟩ : ArgumentView) ∈ inputs) : inputValue after reference = inputValue memory reference :=
-  inputValue_below (reference := reference) kept (valid.input_bound member)
+-- Lets walks carry callee operand values from entered memory back to the caller's.
+attribute [cil_input_below] inputValue_below
 
 set_option hygiene false in
 /-- The scalar wrapping method `name` at `index`, building its result through `SetLimbs` at `word`. -/
@@ -85,13 +81,16 @@ macro "operator_steps" checked:term:max callee:term:max "[" operands:term:max* "
   obtain ⟨home, entered, enter⟩ := $checked memory $operands* valid.wellFormed
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, $callee]
   exact ⟨frameConfined, _, rfl, by
-    show _ = _; simp [inputValue_kept valid enter.entryMemory.kept]⟩))
+    show _ = _; cil_transport_inputs; simp⟩))
 
 set_option hygiene false in
-/-- Carries `holds` by `reprofile` to every profile whose vector-acceleration flag is `storageProfile`'s. -/
-macro "vector_family" reprofile:ident holds:term:max : tactic => `(tactic| (
-  refine $reprofile Extracted.profile (by decide +kernel)
-    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_) $holds
+/-- Carries `holds` to every profile whose vector-acceleration flag is `storageProfile`'s; `contract`
+    (unfolded by `name`) reads the program only through its static descriptors. -/
+macro "vector_family" contract:term:max name:ident holds:term:max : tactic => `(tactic| (
+  rw [show $contract (CIL.reprofile Extracted.program profile) = $contract Extracted.program by
+    simp only [$name:ident, CallingConditions, programStaticDescriptors_reprofile]]
+  refine ($holds).reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_)
   rw [show Extracted.program.profileReads = [.vector256Accelerated] by decide +kernel, List.mem_singleton] at read
   subst read
   simp [CIL.FeatureProfile.evaluate, Extracted.profile, storageProfile]))

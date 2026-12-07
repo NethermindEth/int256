@@ -167,24 +167,4 @@ theorem shiftValue_refuted {direction : Direction} {program : CIL.Program} {meth
     simp only [shiftValue, List.cons.injEq, Value.scalar.injEq, and_true] at returned post
     rw [returned, post]
 
-/-- Both contracts read the program only through its static descriptors, so they follow the
-    program to any profile that agrees on the flags it reads. -/
-theorem shiftOut_reprofile {direction : Direction} {program : CIL.Program} {method : Nat}
-    {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (shiftOut direction program).Holds program method) :
-    (shiftOut direction (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : shiftOut direction (CIL.reprofile program q) = shiftOut direction program := by
-    simp only [shiftOut, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
-theorem shiftValue_reprofile {direction : Direction} {program : CIL.Program} {method : Nat}
-    {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (shiftValue direction program).Holds program method) :
-    (shiftValue direction (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : shiftValue direction (CIL.reprofile program q) = shiftValue direction program := by
-    simp only [shiftValue, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
 end UInt256Model.Safety

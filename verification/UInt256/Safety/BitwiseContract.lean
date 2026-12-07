@@ -49,16 +49,6 @@ theorem wrappingUnary_refuted {operation : BitVec 256 → BitVec 256} {program :
     exact .of_return (input := ⟨input, output⟩) call ran
       fun ⟨_, _, _, post⟩ => different (observed ▸ inputValue_of_encoded_read post)
 
-/-- The contract reads the program only through its static descriptors. -/
-theorem wrappingUnary_reprofile {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
-    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (wrappingUnary operation program).Holds program method) :
-    (wrappingUnary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : wrappingUnary operation (CIL.reprofile program q) = wrappingUnary operation program := by
-    simp only [wrappingUnary, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
 /-- The operand references of a binary UInt256 operator. -/
 structure OperandPair where
   left : Reference
@@ -92,16 +82,6 @@ theorem returningBinary_refuted {operation : BitVec 256 → BitVec 256 → BitVe
     simp only [returningBinary, List.cons.injEq, Value.scalar.injEq, CIL.Value.aggregate.injEq, and_true] at encoded post
     rw [encoded, post]
 
-/-- The contract reads the program only through its static descriptors. -/
-theorem returningBinary_reprofile {operation : BitVec 256 → BitVec 256 → BitVec 256} {program : CIL.Program}
-    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (returningBinary operation program).Holds program method) :
-    (returningBinary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : returningBinary operation (CIL.reprofile program q) = returningBinary operation program := by
-    simp only [returningBinary, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
-
 /-- The returning unary contract: the operator returns the bytes of
     `operation` of the initial operand and changes no caller memory. -/
 def returningUnary (operation : BitVec 256 → BitVec 256) (program : CIL.Program) :
@@ -129,15 +109,5 @@ theorem returningUnary_refuted {operation : BitVec 256 → BitVec 256} {program 
     refine .of_return (input := input) call ran fun ⟨_, value, encoded, post⟩ => different ?_
     simp only [returningUnary, List.cons.injEq, Value.scalar.injEq, CIL.Value.aggregate.injEq, and_true] at encoded post
     rw [encoded, post]
-
-/-- The contract reads the program only through its static descriptors. -/
-theorem returningUnary_reprofile {operation : BitVec 256 → BitVec 256} {program : CIL.Program}
-    {method : Nat} {q : CIL.FeatureProfile} (p : CIL.FeatureProfile) (uniform : ∀ body ∈ program, body.profile = p)
-    (agreement : program.ProfileAgreement p q) (holds : (returningUnary operation program).Holds program method) :
-    (returningUnary operation (CIL.reprofile program q)).Holds (CIL.reprofile program q) method := by
-  have same : returningUnary operation (CIL.reprofile program q) = returningUnary operation program := by
-    simp only [returningUnary, CallingConditions, programStaticDescriptors_reprofile]
-  rw [same]
-  exact holds.reprofile p uniform agreement
 
 end UInt256Model.Safety
