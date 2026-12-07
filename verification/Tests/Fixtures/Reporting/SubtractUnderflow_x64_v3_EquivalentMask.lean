@@ -14,6 +14,8 @@ bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed :
   with [.reference (.address left), .reference (.address right), .reference (.address output)] from memory
   allocating wellFormed
 
+-- `BitVec.ofInt_natCast` (cil_side) normalizes the `Unsafe.Add` offset out of the form `table_row` states.
+attribute [-cil_side] BitVec.ofInt_natCast in
 set_option maxHeartbeats 1000000 in
 theorem impl_holds : (reportingBinary (· - ·) (fun l r => decide (l.toNat < r.toNat)) Extracted.program).Holds
     Extracted.program implIndex := by
