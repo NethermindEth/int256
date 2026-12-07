@@ -26,7 +26,6 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, $facts,*]
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
-  case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
   intro temporary updated final _ storage built _
   generalize stack : limbBytes _ _ _ _ = bytes
   obtain ⟨stored, written, formed, finish⟩ := store_constructed valid.wellFormed
@@ -34,9 +33,8 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_steps [written, formed, stack ▸ limbBytes_length _ _ _ _]
   obtain ⟨framed, readback⟩ := finish { activation := memory.nextIdentity, locals := [], owned := [temporary.allocation] }
     (by simp [storage.fresh])
-  refine ⟨framed, (), rfl, ?_⟩
-  dsimp only [wrappingBinary, wrappingUnary]
-  rw [readback, ← stack, limbBytes]
+  refine ⟨framed, (), rfl, readback.trans ?_⟩
+  rw [← stack, limbBytes]
   simp only [inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in
@@ -45,13 +43,7 @@ macro "bitwise_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments]
-  generalize stack : numberBytes _ 32 = bytes
-  have length : bytes.length = 32 := stack ▸ numberBytes_length _ _
-  obtain ⟨stored, written, framed, readback⟩ := store_output length (valid.writable ⟨input.output, 32⟩ (by simp))
-  cil_contract_steps [written, length]
-  refine ⟨framed, (), rfl, ?_⟩
-  dsimp only [wrappingBinary, wrappingUnary]
-  rw [readback, ← stack]
+  refine ⟨Confined.write written (by simp [numberBytes_length]), (), rfl, readback.trans ?_⟩
   simp only [inputValue_bytes, UInt256Model.Bitwise.applyBinary]))
 
 set_option hygiene false in
