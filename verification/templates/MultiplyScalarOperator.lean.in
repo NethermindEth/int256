@@ -47,23 +47,19 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
   dsimp only [readOnlyScalar]
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
-  have xOld : x.allocation < memory.nextIdentity := valid.input_bound (input := ⟨x, 32⟩) (by simp)
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [opEntry.frame, implicit_holds]
-  have kept : MemoryBelow memory.nextIdentity memory storedLocal := walkBelow
-  have xValue := inputValue_below kept xOld
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds]
+  have c0 : Confined [(h1, 32)] memory storedLocal :=
+    Confined.ofMemoryBelow walkBelow (Nat.le_refl _) (walkHomes.lower_le_nextIdentity localFormed)
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
     rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
     rw [inputValue_of_encoded_read h0Read]
-  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [opEntry.frame]
+  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ []
   intro called_1 output_1 call_1
   have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
-  cil_contract_steps [opEntry.frame, h1Load]
+  cil_contract_steps [h1Load]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have grownS : memory.nextIdentity ≤ storedLocal.nextIdentity :=
-    homes_grows ‹CompleteWritableHomes storedLocal _ _ _› localFormed (index := 0) rfl
-  have c0 : Confined [(h1, 32)] memory storedLocal := Confined.ofMemoryBelow kept (Nat.le_refl _) grownS
   have c1 : Confined [(h1, 32)] memory called_1 := c0.trans call_1.framed
   have c2 : Confined [] memory called_1 := Confined.forget_fresh (fresh := [(h1, 32)]) (footprint := []) c1
     (fun _ member => by
@@ -71,7 +67,8 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
       exact owned _ (show h1.allocation ∈ [h0.allocation, h1.allocation] from List.mem_cons_of_mem _ (List.mem_singleton_self _)))
   refine ⟨c2.after_leaveFrame owned, _, rfl, ?_⟩
   show _ = _
-  rw [xValue, h0Value@commute@]
+  cil_transport_inputs
+  rw [h0Value@commute@]
   rfl
 
 end UInt256Proof.@method@
