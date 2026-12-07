@@ -533,19 +533,11 @@ macro "multiply_proofs" product:ident : command => `(
           simp only [BitVec.lt_def, BitVec.toNat_ofNat] at big
           simp only [BitVec.toNat_ofNat]
           omega
-        generalize stack : (⟨x, 32⟩ : ArgumentView).bytes m = bytes
-        have length : bytes.length = 32 := by rw [← stack, ArgumentView.bytes_length]
-        have writable : access entered out 32 1 true = .ok () :=
-          (enter.entryMemory.kept.access out outOld 32 1 true).trans (valid.writable ⟨out, 32⟩ (by simp))
-        obtain ⟨stored, written⟩ := write_succeeds (bytes := bytes) (r := out) (alignment := 1) (by rwa [length])
-        cil_contract_steps [written, length]
-        have readback := write_readback _ _ _ _ _ written
-        rw [length] at readback
         refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
-          (Confined.write written (by simp [length]))).after_leaveFrame owned, (), rfl,
+          (Confined.write written (by simp [ArgumentView.bytes_length]))).after_leaveFrame owned, (), rfl,
           ((leaveFrame_preserves_memory_below _ stored _ owned).read out outOld 32 1).trans (readback.trans ?_)⟩
         dsimp only
-        rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes, stack]
+        rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
 
 
 

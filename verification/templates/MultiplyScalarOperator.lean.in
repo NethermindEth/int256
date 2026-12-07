@@ -23,8 +23,6 @@ theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.
   intro w memory formed
   cil_contract_steps []
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
-  case wellFormed => exact formed
-  case precondition => exact fun _ _ storage => ⟨storage.formed, storage.writable⟩
   intro temporary updated final _ storage built inv
   cil_contract_steps []
   refine ⟨(storage.confined_nil built.framed).after_leaveFrame (by simp [storage.fresh]), _, rfl, ?_⟩
