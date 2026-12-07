@@ -15,6 +15,6 @@ theorem @family@_correctness : (@returning@ @operation@ Extracted.program).Holds
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :
     (@returning@ @operation@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
-  vector_family @returning@_reprofile @family@_correctness
+  vector_family (@returning@ @operation@) @returning@ @family@_correctness
 
 end UInt256Proof.Operator@op@

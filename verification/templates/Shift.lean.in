@@ -18,6 +18,6 @@ theorem @family@_correctness : (shiftOut .@direction@ Extracted.program).Holds E
 theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :
     (shiftOut .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
-  vector_family shiftOut_reprofile @family@_correctness
+  vector_family (shiftOut .@direction@) shiftOut @family@_correctness
 
 end UInt256Proof.@short@

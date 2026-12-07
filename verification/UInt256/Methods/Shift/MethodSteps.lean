@@ -25,7 +25,7 @@ macro "limbs_store_vector" : tactic => `(tactic| (
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
 macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tactic| (
-  refine shiftOut_finish outputOld lastCallBelow (by omega) lastCall.framed lastCall.post ?_ ?_
+  refine shiftOut_finish outputOld lastCallBelow lastCallGrown lastCall.framed lastCall.post ?_ ?_
   · intro id member; exact owned id (by simpa [entry.frame] using member)
   rw [inputValue_words]
   exact shiftLimbs_result $dir $whole (by decide) _ _ _ _ count (by simpa using $sel)))
