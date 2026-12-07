@@ -7,6 +7,8 @@ import UInt256.Methods.Compare.Contract
 namespace UInt256Proof.WideEquality
 open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
+attribute [cil_input_below] inputValue_below
+
 /-- A wrapper returning its callee's flag, or the flag's negation, keeps the callee's guarantees. -/
 macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call
@@ -64,10 +66,9 @@ macro "wide_value " callee:term : tactic => `(tactic| (
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _
+  cil_transport_inputs
   simp only [extend_flag]
-  have thisValue : inputValue entered this = inputValue memory this :=
-    inputValue_below enter.entryMemory.kept (valid.input_bound (input := wordView this) (by simp))
-  rw [thisValue, inputValue_of_encoded_read loaded]))
+  rw [inputValue_of_encoded_read loaded]))
 
 /-- `EqualsScalar` ors the four limb xors; zero exactly when the operands are equal. -/
 macro "wide_scalar_leaf" : tactic => `(tactic| (
@@ -136,18 +137,13 @@ macro "wide_helper " callee:term : tactic => `(tactic| (
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps [$callee:term, helperEntry.frame] with middle value called
-  have below := enterFrame_preserves_caller_memory _ _ _ _ _ enter.setup
   refine ⟨Confined.frame_round_trip enter.setup
     (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
   show _ = _
-  have l : inputValue entered input.left = inputValue memory input.left :=
-    inputValue_below below (valid.input_bound (input := wordView input.left) (by simp))
-  have r : inputValue entered input.right = inputValue memory input.right :=
-    inputValue_below below (valid.input_bound (input := wordView input.right) (by simp))
-  simp only [l, r]
+  cil_transport_inputs
   all_goals
-    generalize inputValue memory input.left = a at *
-    generalize inputValue memory input.right = b at *
+    generalize inputValue memory input.left = a
+    generalize inputValue memory input.right = b
     try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
     all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
 

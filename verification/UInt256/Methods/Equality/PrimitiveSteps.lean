@@ -24,30 +24,28 @@ set_option hygiene false in
 macro "prim_eq_scalar_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   cil_contract_construct (snapshots := frame.snapshots) word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
-  have grown := enter.entryMemory.grown
-  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) (by omega)).trans
+  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans
     lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
     rintro id (rfl | rfl)
     · exact storage.fresh ▸ enter.entryMemory.grown
     · exact enter.numeric0.fresh
   show _ = _
-  have readback := write_readback _ _ _ _ _ localWrite_1
+  have readback := write_readback _ _ _ _ _ lastLocalWrite
   simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
     at readback
-  have homeValue : inputValue storedLocal_1 h0 = BitVec.ofNat 256 w.toNat := by
+  have homeValue : inputValue lastLocalMemory h0 = BitVec.ofNat 256 w.toNat := by
     rw [inputValue_of_encoded_read readback]
     apply BitVec.eq_of_toNat_eq
     have := w.isLt
     simp [words_toNat]
     omega
-  rw [inputValue_below lastCallBelow thisOld, homeValue]
+  rw [homeValue]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
@@ -67,7 +65,6 @@ set_option hygiene false in
 macro "prim_eq_vector_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
-  have thisOld := valid.input_bound (input := ⟨this, 32⟩) (by simp)
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
@@ -75,7 +72,6 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
     call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
   · simpa [coreEntry.frame] using enter.numeric0.fresh
   show _ = _
-  rw [inputValue_below enter.entryMemory.kept thisOld]
   simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
