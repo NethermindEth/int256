@@ -367,9 +367,6 @@ theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Prog
   ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) grown).trans (footprint ▸ call.framed)).after_leaveFrame owned,
     (leaveFrame_preserves_memory_below frame final _ owned).read out old 32 1, call.post⟩
 
-
-attribute [cil_input_below] inputValue_below
-
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (

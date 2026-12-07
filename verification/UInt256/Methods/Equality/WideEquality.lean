@@ -7,8 +7,6 @@ import UInt256.Methods.Compare.Contract
 namespace UInt256Proof.WideEquality
 open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 
-attribute [cil_input_below] inputValue_below
-
 /-- A wrapper returning its callee's flag, or the flag's negation, keeps the callee's guarantees. -/
 macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call

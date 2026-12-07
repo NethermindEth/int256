@@ -29,7 +29,9 @@ def binaryArguments (left right output : Reference) : List CIL.Safety.Value :=
 def inputValue (memory : CIL.Safety.Memory) (reference : Reference) : BitVec 256 :=
   byteValue (fun offset => (memory.cells reference.allocation offset).bits) reference.offset
 
-/-- Caller bytes, and so input values, survive storage changes that keep their allocation. -/
+/-- Caller bytes, and so input values, survive storage changes that keep their allocation;
+  registered so walks carry callee operand values back to caller memory. -/
+@[cil_input_below]
 theorem inputValue_below {watermark : Nat} {before after : Memory} (below : MemoryBelow watermark before after)
     {reference : Reference} (old : reference.allocation < watermark) :
     inputValue after reference = inputValue before reference := by

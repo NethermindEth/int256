@@ -9,8 +9,6 @@ import UInt256.Safety.ScalarResultContract
 namespace UInt256Proof.AddSubtractScalar
 open CIL.Safety UInt256Model.Safety
 
-attribute [cil_input_below] inputValue_below
-
 /-- A 0/1 flag word; irreducible so stepping does not evaluate the operand values inside it. -/
 @[irreducible] def flagWord (b : Bool) : BitVec 32 := if b then 1 else 0
 

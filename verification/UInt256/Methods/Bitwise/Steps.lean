@@ -53,9 +53,6 @@ macro "bitwise_forward" callee:term : tactic => `(tactic| (
   cil_contract_steps [binaryArguments, $callee]
   exact MethodContract.Holds.returns lastCall.framed lastCall.post))
 
--- Lets walks carry callee operand values from entered memory back to the caller's.
-attribute [cil_input_below] inputValue_below
-
 set_option hygiene false in
 /-- The scalar wrapping method `name` at `index`, building its result through `SetLimbs` at `word`. -/
 macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num : command => `(
