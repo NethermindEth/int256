@@ -3,17 +3,14 @@ import UInt256.Safety.AddSubtractMethodContract
 import CIL.Safety.FixtureMemory
 namespace SafetyWitness
 open CIL.Safety UInt256Model.Safety
-set_option maxRecDepth 8192
-set_option maxHeartbeats 200000
 
 /-- A read-only input view with nonzero limbs 0 and 1, and an uninitialized output; each admits its end reference. -/
 def memory : Memory := bufferMemory
   [{size := @INPUT_SIZE@, alignment := 8, viewStart := @INPUT_BASE@, viewLength := 32, writable := false,
     bytes := some (1 :: List.replicate 7 0 ++ [1])}, {size := 32, alignment := 8}]
-theorem call : CallingConditions Extracted.program memory [⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩] [⟨1, 0⟩] :=
-  ⟨bufferMemory_validCall _ _ _, staticWorld_of_empty _ _⟩
 /-- The witness run stops at a definite fault, so the wrapping contract cannot hold. -/
 theorem refuted : (wrappingBinary (· + ·) Extracted.program).Refuted Extracted.program 0 :=
-  MethodContract.Refuted.of_fault (input := ⟨⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩, ⟨1, 0⟩⟩) (observed := 1024)
-    (fault := ⟨@FAULT_METHOD@, @FAULT_INSTRUCTION@, @FAULT@⟩) call (by decide) (by rfl)
+  MethodContract.Refuted.of_fault (input := ⟨⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩, ⟨1, 0⟩⟩) (initial := memory)
+    (observed := 1024) (fault := ⟨@FAULT_METHOD@, @FAULT_INSTRUCTION@, @FAULT@⟩)
+    ⟨bufferMemory_validCall _ _ _, staticWorld_of_empty _ _⟩ (by decide) (by rfl)
 end SafetyWitness
