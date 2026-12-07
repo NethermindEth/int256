@@ -1,23 +1,17 @@
 import Extracted
 import UInt256.Safety.AddSubtractMethodContract
-import UInt256.Safety.FixtureMemory
+import CIL.Safety.FixtureMemory
 namespace SafetyWitness
 open CIL.Safety UInt256Model.Safety
-set_option maxRecDepth 8192
-set_option maxHeartbeats 200000
 
-/-- A read-only input with nonzero limbs 0 and 1, and a writable output; each admits its end reference. -/
-def memory : Memory := fixtureMemory
-  [{kind := .callerStack, layout := {size := @INPUT_SIZE@, alignment := 8}, sentinels := [@INPUT_SIZE@]},
-    {kind := .callerStack, layout := {size := 32, alignment := 8}, sentinels := [32]}]
-  [⟨0, @INPUT_BASE@, 32, true, false⟩, ⟨1, 0, 32, true, true⟩]
-  fun id offset => ⟨if id = 0 ∧ (offset = @INPUT_BASE@ ∨ offset = @INPUT_BASE@ + 8) then 1 else 0, id == 0⟩
-theorem call : CallingConditions Extracted.program memory [⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩] [⟨1, 0⟩] :=
-  fixtureMemory_call (by decide +kernel)
+/-- A read-only input view with nonzero limbs 0 and 1, and an uninitialized output; each admits its end reference. -/
+def memory : Memory := bufferMemory
+  [{size := @INPUT_SIZE@, alignment := 8, viewStart := @INPUT_BASE@, viewLength := 32, writable := false,
+    bytes := some (1 :: List.replicate 7 0 ++ [1])}, {size := 32, alignment := 8}]
 theorem accepted : CallingConditions Extracted.program memory [⟨0, @INPUT_BASE@⟩, ⟨0, @INPUT_BASE@⟩] [⟨1, 0⟩] ∧
     (invoke Extracted.program 1024 0 (binaryArguments ⟨0, @INPUT_BASE@⟩ ⟨0, @INPUT_BASE@⟩ ⟨1, 0⟩) memory).map
       (fun outcome => (inputValue outcome.1 ⟨1, 0⟩, outcome.2)) =
       .ok (inputValue memory ⟨0, @INPUT_BASE@⟩ + inputValue memory ⟨0, @INPUT_BASE@⟩, []) ∧
     (invoke Extracted.program 1024 @PROBE@ [.reference (.address ⟨0, @INPUT_BASE@⟩)] memory).map Prod.snd =
-      .ok [.scalar (.i64 @PROBE_VALUE@)] := ⟨call, by decide +kernel, by decide +kernel⟩
+      .ok [.scalar (.i64 @PROBE_VALUE@)] := ⟨⟨bufferMemory_validCall _ _ _, staticWorld_of_empty _ _⟩, by decide +kernel, by decide +kernel⟩
 end SafetyWitness
