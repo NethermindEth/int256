@@ -27,6 +27,8 @@ bind_entry finishEntry (memory : Memory) (result mask full : BitVec 256) (output
   finishBody with [.scalar (.v256 result), .scalar (.v256 mask), .scalar (.v256 full), .reference (.address output)]
   from memory allocating wellFormed
 
+-- `BitVec.ofInt_natCast` (cil_side) normalizes the `Unsafe.Add` offset out of the form `table_row` states.
+attribute [-cil_side] BitVec.ofInt_natCast in
 theorem finish_holds : (finishContract Extracted.program).Holds Extracted.program finishIndex := by
   add_finish
 
