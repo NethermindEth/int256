@@ -9,6 +9,8 @@ import UInt256.Safety.ScalarResultContract
 namespace UInt256Proof.AddSubtractScalar
 open CIL.Safety UInt256Model.Safety
 
+attribute [cil_input_below] inputValue_below
+
 /-- A 0/1 flag word; irreducible so stepping does not evaluate the operand values inside it. -/
 @[irreducible] def flagWord (b : Bool) : BitVec 32 := if b then 1 else 0
 
@@ -343,15 +345,12 @@ macro "sub_operand" : tactic => `(tactic| scalar_operand ripple_down_n0 ripple_d
 
 set_option hygiene false in
 /-- A narrow operand delegates to `AddScalarUInt64` with its low word; `swap` commutes when it is the left one. -/
-macro "narrow_leaf " stored:ident narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
+macro "narrow_leaf " narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
   case postcondition =>
-    obtain ⟨-, readback⟩ := call_1.post
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (show memory.nextIdentity ≤ ($stored).nextIdentity by omega)
-      call_1.framed owned readback
+    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned lastCallPost.2
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld,
-        inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide)] <;>
+      simp only [flagWord_extend, inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide)] <;>
       $swap))
 
 set_option hygiene false in
@@ -411,10 +410,10 @@ macro "add_scalar" : tactic => `(tactic| (
       chain_finish carry_chain
     next leftNarrow =>
       cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, carry_holds, stored]
-      narrow_leaf storedLocal_1 left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
+      narrow_leaf left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, carry_holds, stored]
-    narrow_leaf storedLocal right rightNarrow skip))
+    narrow_leaf right rightNarrow skip))
 
 set_option hygiene false in
 /-- `SubtractScalar`: the narrow right delegation, then four `SubtractWithBorrow` steps and `StoreLimbs`. -/
@@ -427,7 +426,7 @@ macro "sub_scalar" : tactic => `(tactic| (
     chain_finish borrow_chain
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, borrow_holds, stored]
-    narrow_leaf storedLocal right rightNarrow skip))
+    narrow_leaf right rightNarrow skip))
 
 set_option hygiene false in
 /-- A dispatcher that enters its frame and returns its limb helper's flag. -/
@@ -438,9 +437,8 @@ macro "scalar_impl" : tactic => `(tactic| (
   obtain ⟨-, readback⟩ := call_1.post
   first
     | exact ⟨call_1.framed, _, rfl, by simp only [flagWord_extend], readback⟩
-    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned readback
-      refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-        simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
+    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned lastCallPost.2
+      exact ⟨framed, _, rfl, by simp only [flagWord_extend], readback⟩))
 
 set_option hygiene false in
 /-- An entry that enters its frame, calls the limb helper and returns its flag (`report`) or nothing. -/
@@ -454,12 +452,9 @@ macro "scalar_entry " helper:term : tactic => `(tactic| (
   first
     | exact ⟨call_1.framed, (), rfl, readback⟩
     | exact ⟨call_1.framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩
-    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned readback
+    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed owned lastCallPost.2
       first
-        | exact ⟨framed, (), rfl, readback.trans (by rw [inputValue_below preserved leftOld, inputValue_below preserved rightOld])⟩
-        | exact ⟨framed, _, rfl, by
-              rw [flagWord_extend, flagWord_eq, inputValue_below preserved leftOld, inputValue_below preserved rightOld]
-              first | rw [addFlag] | rw [subFlag],
-            readback.trans (by rw [inputValue_below preserved leftOld, inputValue_below preserved rightOld])⟩))
+        | exact ⟨framed, (), rfl, readback⟩
+        | exact ⟨framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩))
 
 end UInt256Proof.AddSubtractScalar
