@@ -356,13 +356,13 @@ macro "add_scalar128_arm" : tactic => `(tactic| (
     split
     next leftWide =>
       cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-      wide_finish storedLocal
+      wide_finish
     next leftNarrow =>
       cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-      narrow_leaf storedLocal_1 left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
+      narrow_leaf left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-    narrow_leaf storedLocal right rightNarrow skip))
+    narrow_leaf right rightNarrow skip))
 
 set_option hygiene false in
 /-- SSE `AddVector128`: quiet carries store both halves, otherwise four `AddWithCarry` steps and `StoreLimbs`. -/
@@ -399,12 +399,12 @@ macro "add_scalar128_sse" : tactic => `(tactic| (
     split
     next leftWide =>
       cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, vectorHolds, stored]
-      wide_finish storedLocal_1
+      wide_finish
     next leftNarrow =>
       cil_contract_steps (snapshots := localSnapshots_1) [operand_holds, vectorHolds, stored]
-      narrow_leaf storedLocal_1 left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
+      narrow_leaf left leftNarrow (first | rw [addFlag, addFlag, Nat.add_comm] | rw [BitVec.add_comm])
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vectorHolds, stored]
-    narrow_leaf storedLocal right rightNarrow skip))
+    narrow_leaf right rightNarrow skip))
 
 end UInt256Proof.AddVector128

@@ -149,15 +149,10 @@ macro "sub_vector128" : tactic => `(tactic| (
 
 set_option hygiene false in
 /-- The wide-operand finish of a Vector128 scalar helper: the vector call's result and flag are the method's. -/
-macro "wide_finish " stored:ident : tactic => `(tactic| (
-  obtain ⟨-, readback⟩ := call_1.post
+macro "wide_finish" : tactic => `(tactic| (
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved
-    (show memory.nextIdentity ≤ ($stored).nextIdentity by omega) call_1.framed owned readback
-  refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-    first
-    | exact True.intro
-    | simp only [flagWord_extend, inputValue_below preserved leftOld, inputValue_below preserved rightOld]))
+  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned lastCallPost.2
+  exact ⟨framed, _, rfl, by first | exact True.intro | simp only [flagWord_extend], readback⟩))
 
 set_option hygiene false in
 /-- `SubtractScalar` on a Vector128 profile: the narrow right delegation, else `SubtractVector128`. -/
@@ -167,9 +162,9 @@ macro "sub_scalar128" : tactic => `(tactic| (
   split
   next rightWide =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-    wide_finish storedLocal
+    wide_finish
   next rightNarrow =>
     cil_contract_steps (snapshots := localSnapshots) [operand_holds, vector_holds, stored]
-    narrow_leaf storedLocal right rightNarrow skip))
+    narrow_leaf right rightNarrow skip))
 
 end UInt256Proof.Vector128
