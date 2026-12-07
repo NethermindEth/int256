@@ -139,9 +139,7 @@ macro "add_finish" : tactic => `(tactic| (
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, outputOld, lookup_holds,
     UInt256Proof.SubtractVector.table_row]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
-    (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
-  have before := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
+  have before := (Confined.ofMemoryBelow (footprint := [(output, 32)]) lastCallBelow (Nat.le_refl _) (by omega)).trans
     (call_1.framed.widen (by simp [UInt256Proof.SubtractVector.lookupContract]))
   have framed := (before.then_below localBelow_5 localGrown_5).trans
     (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
@@ -163,9 +161,8 @@ macro "add_enter" : tactic => `(tactic| (
   have grownE := enter.entryMemory.grown
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, outputOld, prepare_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have kept := enter.entryMemory.kept
-  have leftKept := inputValue_below kept leftOld
-  have rightKept := inputValue_below kept rightOld
+  have leftKept := inputValue_below lastCallBelow leftOld
+  have rightKept := inputValue_below lastCallBelow rightOld
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)
@@ -174,7 +171,7 @@ macro "add_enter" : tactic => `(tactic| (
     · exact frame.homes.home_bound 2 _ _ rfl
     · exact frame.homes.home_bound 3 _ _ rfl
   have prepared : Confined [(output, 32)] memory called_1 :=
-    ((Confined.ofMemoryBelow (footprint := [(h0, 32), (h1, 32), (h2, 32), (h3, 32), (output, 32)]) kept
+    ((Confined.ofMemoryBelow (footprint := [(h0, 32), (h1, 32), (h2, 32), (h3, 32), (output, 32)]) lastCallBelow
       (Nat.le_refl _) grownE).trans call_1.framed).forget_fresh (fresh := [(h0, 32), (h1, 32), (h2, 32), (h3, 32)])
       young
   obtain ⟨outRead, -, -, -, -⟩ := call_1.post

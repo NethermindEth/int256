@@ -376,23 +376,13 @@ set_option hygiene false in
 /-- The four-step limb chain and `StoreLimbs`, closed by `chain` on the words each step read. -/
 macro "chain_finish " chain:ident : tactic => `(tactic| (
   case postcondition =>
-    have grows : memory.nextIdentity ≤ called_4.nextIdentity := by
-      have := call_1.framed.1; have := call_2.framed.1; have := call_3.framed.1; have := call_4.framed.1
-      omega
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grows call_5.framed owned call_5.post
+    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_5.framed owned call_5.post
     have chain := $chain ((⟨left, 32⟩ : ArgumentView).word memory 0) ((⟨left, 32⟩ : ArgumentView).word memory 8)
       ((⟨left, 32⟩ : ArgumentView).word memory 16) ((⟨left, 32⟩ : ArgumentView).word memory 24)
       ((⟨right, 32⟩ : ArgumentView).word memory 0) ((⟨right, 32⟩ : ArgumentView).word memory 8)
       ((⟨right, 32⟩ : ArgumentView).word memory 16) ((⟨right, 32⟩ : ArgumentView).word memory 24)
-    have kept1 := ‹MemoryBelow memory.nextIdentity memory called_1›
-    have kept2 := ‹MemoryBelow memory.nextIdentity memory called_2›
-    have kept3 := ‹MemoryBelow memory.nextIdentity memory called_3›
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [ArgumentView.word_below kept1 ⟨left, 32⟩ leftOld, ArgumentView.word_below kept1 ⟨right, 32⟩ rightOld,
-        ArgumentView.word_below kept2 ⟨left, 32⟩ leftOld, ArgumentView.word_below kept2 ⟨right, 32⟩ rightOld,
-        ArgumentView.word_below kept3 ⟨left, 32⟩ leftOld, ArgumentView.word_below kept3 ⟨right, 32⟩ rightOld,
-        inputValue_words, flagWord_eq, addFlag, subFlag]
+    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;> simp only [inputValue_words, flagWord_eq, addFlag, subFlag]
     · exact ite_congr (propext (chain.2.trans decide_eq_true_iff.symm)) (fun _ => rfl) (fun _ => rfl)
     · exact congrArg (fun v : BitVec 256 => Except.ok (numberBytes v.toNat 32)) chain.1))
 
