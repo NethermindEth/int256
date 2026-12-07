@@ -62,11 +62,10 @@ macro "wide_value " callee:term : tactic => `(tactic| (
     (by simp [checkedValue, numericValue, formValue, checkedAt, Except.mapError, ft, Bind.bind, Except.bind,
       Pure.pure, Except.pure, valueEncoding])
     enter.setup
-  cil_contract_steps [valueEntry.frame, $callee:term] with middle value called
+  cil_contract_steps [valueEntry.frame, $callee:term]
   refine ⟨Confined.frame_round_trip enter.setup
-    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
+    (call.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) call.framed.grows, _, rfl, ?_⟩
   show _ = _
-  cil_transport_inputs
   simp only [extend_flag]
   rw [inputValue_of_encoded_read loaded]))
 
@@ -136,11 +135,10 @@ macro "wide_helper " callee:term : tactic => `(tactic| (
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
-  cil_contract_steps [$callee:term, helperEntry.frame] with middle value called
+  cil_contract_steps [$callee:term, helperEntry.frame]
   refine ⟨Confined.frame_round_trip enter.setup
-    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
+    (call.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) call.framed.grows, _, rfl, ?_⟩
   show _ = _
-  cil_transport_inputs
   all_goals
     generalize inputValue memory input.left = a
     generalize inputValue memory input.right = b

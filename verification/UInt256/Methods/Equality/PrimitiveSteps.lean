@@ -31,10 +31,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
   refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans
     lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
-  · simp only [coreEntry.frame, List.mem_cons, List.not_mem_nil, or_false]
-    rintro id (rfl | rfl)
-    · exact storage.fresh ▸ enter.entryMemory.grown
-    · exact enter.numeric0.fresh
+  · simp [coreEntry.frame]; exact ⟨storage.fresh ▸ enter.entryMemory.grown, enter.numeric0.fresh⟩
   show _ = _
   have readback := write_readback _ _ _ _ _ lastLocalWrite
   simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
