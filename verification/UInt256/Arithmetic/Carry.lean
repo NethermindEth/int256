@@ -1,8 +1,6 @@
 import UInt256.RepresentationLemmas
 
 open CIL UInt256Model
-set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 
 namespace UInt256Proof
 
