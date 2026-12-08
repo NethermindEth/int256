@@ -16,12 +16,11 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
   simp only [List.map, wordView] at valid
   have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
   have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
-  have preserved := MemoryBelow.refl memory.nextIdentity entered
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) []
-  refine ⟨Confined.frame_round_trip enter.setup preserved (by omega), _, rfl, ?_⟩
+  refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
   simp only [(UInt256Proof.Compare.NativeOrder.@mask@ _ _).@part@]
   rfl

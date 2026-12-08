@@ -29,9 +29,8 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   cil_contract_construct (snapshots := frame.snapshots) word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
-  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans
-    lastCall.framed).after_leaveFrame ?_, _, rfl, ?_⟩
-  · simp [coreEntry.frame]; exact ⟨storage.fresh ▸ enter.entryMemory.grown, enter.numeric0.fresh⟩
+  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans lastCall.framed).then_below
+    frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
   show _ = _
   have readback := write_readback _ _ _ _ _ lastLocalWrite
   simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
@@ -65,9 +64,7 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
-  refine ⟨((Confined.ofMemoryBelow enter.entryMemory.kept (Nat.le_refl _) enter.entryMemory.grown).trans
-    call.framed).after_leaveFrame ?_, _, rfl, ?_⟩
-  · simpa [coreEntry.frame] using enter.numeric0.fresh
+  refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
   simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 

@@ -22,14 +22,12 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
     Extracted.program).Holds Extracted.program 0 := by
   intro ⟨w, v⟩ memory ⟨valid, world⟩
   obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory w v valid.wellFormed
-  have loaded : read entered copy 32 1 = .ok (numberBytes v.toNat 32) := by
-    have home := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at home; exact home
   apply WP.enter (by rfl)
     (by simp [checkedValue, numericValue, valueEncoding, Bind.bind, Except.bind, Pure.pure, Except.pure]) enter.setup
-  cil_contract_steps [valueEntry.frame, leaf_correctness] with middle value called
-  refine ⟨Confined.frame_round_trip enter.setup
-    (called.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) called.framed.grows, _, rfl, ?_⟩
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, leaf_correctness] with middle value called
+  refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
+  have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]
   have := v.isLt; have := w.isLt
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]

@@ -53,18 +53,16 @@ set_option hygiene false in
 macro "wide_value " callee:term : tactic => `(tactic| (
   intro ⟨this, v⟩ memory ⟨valid, world⟩
   obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory this v valid.wellFormed
-  have loaded : read entered copy 32 1 = .ok (numberBytes v.toNat 32) := by
-    have home := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at home; exact home
   have ft : form memory this = .ok this := valid.input_formed (wordView this) (by simp)
   apply WP.enter (by rfl)
     (by simp [checkedValue, numericValue, formValue, checkedAt, Except.mapError, ft, Bind.bind, Except.bind,
       Pure.pure, Except.pure, valueEncoding])
     enter.setup
-  cil_contract_steps [valueEntry.frame, $callee:term]
-  refine ⟨Confined.frame_round_trip enter.setup
-    (call.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) call.framed.grows, _, rfl, ?_⟩
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, $callee:term]
+  refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
   simp only [extend_flag]
+  have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]))
 
 /-- `EqualsScalar` ors the four limb xors; zero exactly when the operands are equal. -/
@@ -133,9 +131,8 @@ macro "wide_helper " callee:term : tactic => `(tactic| (
   apply WP.enter (by rfl)
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
-  cil_contract_steps [$callee:term, helperEntry.frame]
-  refine ⟨Confined.frame_round_trip enter.setup
-    (call.framed.nil_memoryBelow.weaken (enterFrame_fresh _ _ _ _ _ enter.setup).1.1) call.framed.grows, _, rfl, ?_⟩
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [$callee:term, helperEntry.frame]
+  refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
   all_goals
     generalize inputValue memory input.left = a
