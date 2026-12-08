@@ -346,9 +346,10 @@ set_option hygiene false in
 macro "narrow_leaf " narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
   case postcondition =>
     have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned lastCallPost.2
+    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned call_1.post.2
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [flagWord_extend, inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide)] <;>
+      simp only [flagWord_extend, inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide),
+        inputValue_below lastCallBelow leftOld, inputValue_below lastCallBelow rightOld] <;>
       $swap))
 
 set_option hygiene false in

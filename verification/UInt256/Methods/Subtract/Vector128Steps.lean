@@ -151,7 +151,8 @@ set_option hygiene false in
 /-- The wide-operand finish of a Vector128 scalar helper: the vector call's result and flag are the method's. -/
 macro "wide_finish" : tactic => `(tactic| (
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned lastCallPost.2
+  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned call_1.post.2
+  simp only [inputValue_below lastCallBelow leftOld, inputValue_below lastCallBelow rightOld] at readback ⊢
   exact ⟨framed, _, rfl, by first | exact True.intro | simp only [flagWord_extend], readback⟩))
 
 set_option hygiene false in

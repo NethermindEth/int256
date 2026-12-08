@@ -161,8 +161,6 @@ macro "add_enter" : tactic => `(tactic| (
   have grownE := enter.entryMemory.grown
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, outputOld, prepare_holds]
   have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have leftKept := inputValue_below lastCallBelow leftOld
-  have rightKept := inputValue_below lastCallBelow rightOld
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)
@@ -174,13 +172,13 @@ macro "add_enter" : tactic => `(tactic| (
     ((Confined.ofMemoryBelow (footprint := [(h0, 32), (h1, 32), (h2, 32), (h3, 32), (output, 32)]) lastCallBelow
       (Nat.le_refl _) grownE).trans call_1.framed).forget_fresh (fresh := [(h0, 32), (h1, 32), (h2, 32), (h3, 32)])
       young
-  obtain ⟨outRead, -, -, -, -⟩ := call_1.post
+  obtain ⟨outRead, -, -, -, -⟩ := lastCallPost
   have validOut : ValidCall called_1 [] [⟨output, 32⟩] :=
     (⟨frame.wellFormed, fun _ member => by simp at member, fun o member =>
       (valid.after_enterFrame enter.setup).writable o (by simpa using member)⟩ :
       ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)
   have preFin : (finishContract Extracted.program).pre
-      ⟨zip256 (· + ·) (inputValue entered left) (inputValue entered right), generatedCarry (inputValue entered left) (inputValue entered right), propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right)), output⟩
+      ⟨zip256 (· + ·) (inputValue memory left) (inputValue memory right), generatedCarry (inputValue memory left) (inputValue memory right), propagationMask (zip256 (· + ·) (inputValue memory left) (inputValue memory right)), output⟩
       called_1 :=
     ⟨validOut, ‹StaticWorldValid _ called_1›⟩))
 
@@ -190,7 +188,7 @@ macro "add_finished" : tactic => `(tactic| (
   cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin]
   obtain ⟨-, finRead⟩ := call_2.post
   have finReadOut := ((leaveFrame_preserves_memory_below _ called_2 _ owned).read output outputOld 32 1).trans finRead
-  rw [cascade_sum_value, leftKept, rightKept] at finReadOut))
+  rw [cascade_sum_value] at finReadOut))
 
 set_option hygiene false in
 /-- `Add`: the speculative sum stands unless a carry enters a full middle lane, else `FinishAdd` rewrites it. -/
@@ -202,11 +200,11 @@ macro "add_wrapping" : tactic => `(tactic| (
     exact ⟨(prepared.trans call_2.framed).after_leaveFrame owned, (), rfl, finReadOut⟩
   next guard =>
     cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
-    have fast : parentPropagationBits (propagationMask (zip256 (· + ·) (inputValue entered left) (inputValue entered right)))
-        (incomingCarry (generatedCarry (inputValue entered left) (inputValue entered right))) = BitVec.ofNat 32 0 := Classical.not_not.mp guard
+    have fast : parentPropagationBits (propagationMask (zip256 (· + ·) (inputValue memory left) (inputValue memory right)))
+        (incomingCarry (generatedCarry (inputValue memory left) (inputValue memory right))) = BitVec.ofNat 32 0 := Classical.not_not.mp guard
     refine ⟨prepared.after_leaveFrame owned, (), rfl, ?_⟩
     refine ((leaveFrame_preserves_memory_below _ called_1 _ owned).read output outputOld 32 1).trans (outRead.trans ?_)
-    rw [fast_sum_value _ _ fast, leftKept, rightKept]))
+    rw [fast_sum_value _ _ fast]))
 
 set_option hygiene false in
 /-- `AddOverflow`: with no carry into a full lane the top carry mask lane is the flag, else `FinishAdd`'s. -/
@@ -216,17 +214,16 @@ macro "add_reporting" : tactic => `(tactic| (
   next guard =>
     cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
     refine ⟨prepared.after_leaveFrame owned, _, rfl, ?_, ?_⟩
-    · rw [← leftKept, ← rightKept]
-      exact (fast_flag_value _ _ guard).trans (by simp only [decide_eq_true_eq])
+    · exact (fast_flag_value _ _ guard).trans (by simp only [decide_eq_true_eq])
     · refine ((leaveFrame_preserves_memory_below _ called_1 _ owned).read output outputOld 32 1).trans
         (outRead.trans ?_)
-      rw [fast_sum_value _ _ (parent_of_full _ _ guard), leftKept, rightKept]
+      rw [fast_sum_value _ _ (parent_of_full _ _ guard)]
   next guard =>
     add_finished
-    have cascaded := cascade_flag_value (inputValue entered left) (inputValue entered right)
+    have cascaded := cascade_flag_value (inputValue memory left) (inputValue memory right)
     simp only [gt_iff_lt] at cascaded
     refine ⟨(prepared.trans call_2.framed).after_leaveFrame owned, _, rfl, ?_, finReadOut⟩
-    rw [← leftKept, ← rightKept, cascaded]
+    rw [cascaded]
     simp only [decide_eq_true_eq]))
 
 end UInt256Proof.AddVector
