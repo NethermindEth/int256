@@ -67,8 +67,7 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
       exact owned _ (show h1.allocation ∈ [h0.allocation, h1.allocation] from List.mem_cons_of_mem _ (List.mem_singleton_self _)))
   refine ⟨c2.after_leaveFrame owned, _, rfl, ?_⟩
   show _ = _
-  cil_transport_inputs
-  rw [h0Value@commute@]
+  rw [inputValue_below walkBelow (reference := x) (valid.wellFormed.form_bound formedX), h0Value@commute@]
   rfl
 
 end UInt256Proof.@method@

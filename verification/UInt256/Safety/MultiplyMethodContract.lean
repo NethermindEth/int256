@@ -370,10 +370,12 @@ theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Prog
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
-  obtain ⟨framed, kept, -⟩ := call_finish lastCallBelow lastCallGrown call rfl owned outOld
-  refine ⟨framed, (), rfl, kept.trans (lastCallPost.trans ?_)⟩
+  obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown call rfl owned outOld
+  refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
   dsimp only
-  rw [$rules,*]
+  simp only [inputValue_below lastCallBelow (reference := x) (valid.wellFormed.form_bound xFormed),
+    inputValue_below lastCallBelow (reference := y) (valid.wellFormed.form_bound yFormed)]
+  all_goals rw [$rules,*]
   all_goals rfl))
 
 set_option hygiene false in
