@@ -23,7 +23,6 @@ set_option hygiene false in
     (`SetLimbs`), and their 32 bytes copied to the output. -/
 macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, $facts,*]
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
@@ -35,16 +34,14 @@ set_option hygiene false in
 /-- The accelerated leaf: one vector operation over the operands' 32-byte loads, stored to the output. -/
 macro "bitwise_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments]
   refine ⟨Confined.write written (by simp [numberBytes_length]), (), rfl, readback.trans ?_⟩
-  simp only [inputValue_bytes, UInt256Model.Bitwise.applyBinary]))
+  simp only [inputValue_bytes, UInt256Model.Bitwise.applyBinary, wordView]))
 
 set_option hygiene false in
 /-- A body that forwards its arguments to `callee` and returns. -/
 macro "bitwise_forward" callee:term : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps [binaryArguments, $callee]
   exact MethodContract.Holds.returns lastCall.framed lastCall.post))
 
@@ -69,7 +66,6 @@ set_option hygiene false in
     fills the local, and the local's bytes are returned. -/
 macro "operator_steps" checked:term:max callee:term:max "[" operands:term:max* "]" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   obtain ⟨home, entered, enter⟩ := $checked memory $operands* valid.wellFormed
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, $callee]
   exact ⟨frameConfined, _, rfl, rfl⟩))
