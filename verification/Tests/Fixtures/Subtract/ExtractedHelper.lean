@@ -44,18 +44,15 @@ theorem borrow_holds : (stepContract (fun x y b => x - y - b) borrowOut).Holds E
 theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
   limb_store
 
-set_option maxHeartbeats 1000000 in
 theorem operand_holds : (operandContract (· - ·) subFlag).Holds Extracted.program operandIndex := by
   sub_operand
 
-set_option maxHeartbeats 4000000 in
 theorem scalar_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program scalarIndex := by
   sub_scalar
 
 theorem impl_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program implIndex := by
   scalar_impl
 
-set_option maxHeartbeats 1000000 in
 /-- The borrow helper's difference is a call to a private pure helper. -/
 theorem correctness : (wrappingBinary (· - ·) Extracted.program).Holds Extracted.program 0 := by
   scalar_entry impl_holds

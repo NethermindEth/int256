@@ -38,7 +38,6 @@ theorem carry_holds : (stepContract (fun x y c => x + y + c) carryOut).Holds Ext
 theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
   limb_store
 
-set_option maxHeartbeats 1000000 in
 theorem operand_holds : (operandContract (· + ·) addFlag).Holds Extracted.program operandIndex := by
   add_operand
 
@@ -47,12 +46,10 @@ theorem vector_holds (detect : BitVec 32) :
     (binaryHelper (· + ·) addFlag (some detect)).Holds Extracted.program vectorIndex := by
   add_vector128_sse
 
-set_option maxHeartbeats 4000000 in
 theorem scalar_holds (detect : BitVec 32) :
     (binaryHelper (· + ·) addFlag (some detect)).Holds Extracted.program scalarIndex := by
   add_scalar128_sse
 
-set_option maxHeartbeats 1000000 in
 /-- SSE4.2 @method@: @documentation@ -/
 theorem sse_@flag@profile_correctness : @statement@ := by
   scalar_entry scalar_holds @detect@

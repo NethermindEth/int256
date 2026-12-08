@@ -34,7 +34,6 @@ theorem borrow_holds : (stepContract (fun x y b => x - y - b) borrowOut).Holds E
 theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
   limb_store
 
-set_option maxHeartbeats 1000000 in
 theorem operand_holds : (operandContract (· - ·) subFlag).Holds Extracted.program operandIndex := by
   sub_operand
 
@@ -42,14 +41,12 @@ set_option maxHeartbeats 4000000 in
 theorem vector_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program vectorIndex := by
   sub_vector128
 
-set_option maxHeartbeats 4000000 in
 theorem scalar_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program scalarIndex := by
   sub_scalar128
 
 theorem impl_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program implIndex := by
   scalar_impl
 
-set_option maxHeartbeats 1000000 in
 /-- @extension@ @method@: @documentation@ -/
 theorem @ssePrefix@@flag@profile_correctness : @statement@ := by
   scalar_entry impl_holds
