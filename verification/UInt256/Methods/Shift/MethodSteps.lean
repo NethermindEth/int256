@@ -16,11 +16,8 @@ macro "limbs_store_vector" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
     have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
     cil_contract_steps []
-    refine ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
-      (), rfl, ?_⟩
-    show read _ this 32 1 = .ok (limbBytes u0 u1 u2 u3)
-    rw [limbBytes, ← pack256_words]
-    exact readback))
+    refine ⟨Confined.write written (by simp [numberBytes_length]), (), rfl, readback.trans ?_⟩
+    rw [limbBytes, ← pack256_words]))
 
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
