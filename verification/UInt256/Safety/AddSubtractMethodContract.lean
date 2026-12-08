@@ -57,14 +57,14 @@ theorem reporting_finish {operation : BitVec 256 → BitVec 256 → BitVec 256} 
     {program : CIL.Program} {memory final : Memory} {frame : Frame} {left right output : Reference}
     {bytes : List (BitVec 8)} {value : BitVec 32}
     (outputOld : output.allocation < memory.nextIdentity) (framed : Confined [(output, 32)] memory final)
-    (readback : read final output 32 1 = .ok bytes) (owned : ∀ id ∈ frame.owned, memory.nextIdentity ≤ id)
+    (readback : read final output 32 1 = .ok bytes) (leave : MemoryBelow memory.nextIdentity final (leaveFrame frame final))
     (result : bytes = numberBytes (operation (inputValue memory left) (inputValue memory right)).toNat 32)
     (reported : value = if flag (inputValue memory left) (inputValue memory right) then 1 else 0) :
     Confined [(output, 32)] memory (leaveFrame frame final) ∧
       (reportingBinary operation flag program).Returns ⟨left, right, output⟩ memory (leaveFrame frame final)
         [.scalar (.i32 value)] := by
-  refine ⟨framed.after_leaveFrame owned, value, rfl, reported, ?_⟩
+  refine ⟨framed.then_below leave (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), value, rfl, reported, ?_⟩
   show read (leaveFrame frame final) output 32 1 = _
-  rw [(leaveFrame_preserves_memory_below frame final _ owned).read output outputOld, readback, result]
+  rw [leave.read output outputOld, readback, result]
 
 end UInt256Model.Safety

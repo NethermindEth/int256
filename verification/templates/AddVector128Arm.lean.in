@@ -29,7 +29,6 @@ bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed :
 theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
   limb_store
 
-set_option maxHeartbeats 1000000 in
 theorem operand_holds : (operandContract (· + ·) addFlag).Holds Extracted.program operandIndex := by
   add_operand_arm
 
@@ -37,11 +36,9 @@ set_option maxHeartbeats 8000000 in
 theorem vector_holds : (@helper@).Holds Extracted.program vectorIndex := by
   @vector@
 
-set_option maxHeartbeats 4000000 in
 theorem scalar_holds : (@helper@).Holds Extracted.program scalarIndex := by
   add_scalar128_arm
 
-set_option maxHeartbeats 1000000 in
 /-- AdvSimd @method@: @documentation@ -/
 theorem @flag@profile_correctness : @statement@ := by
   scalar_entry scalar_holds

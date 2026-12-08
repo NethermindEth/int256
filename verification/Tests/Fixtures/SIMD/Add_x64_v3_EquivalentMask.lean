@@ -18,7 +18,6 @@ bind_entry prepareEntry (memory : Memory) (left right output result mask incomin
     .reference (.address result), .reference (.address mask), .reference (.address incoming), .reference (.address full)]
   from memory allocating wellFormed
 
-set_option maxHeartbeats 4000000 in
 theorem prepare_holds : prepareContract.Holds Extracted.program prepareIndex := by
   add_prepare [masked_carry, generatedCarry, incomingCarry]
 
@@ -34,7 +33,6 @@ bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed :
   Extracted.method0 with [.reference (.address left), .reference (.address right), .reference (.address output)]
   from memory allocating wellFormed
 
-set_option maxHeartbeats 4000000 in
 /-- PrepareAdd masks the permuted carries with a constant lane vector instead of a zero blend. -/
 theorem correctness : (wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0 := by
   add_wrapping

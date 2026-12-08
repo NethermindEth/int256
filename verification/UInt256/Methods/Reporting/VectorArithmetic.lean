@@ -2,7 +2,6 @@ import UInt256.Arithmetic.CascadeVectors
 import UInt256.Methods.Reporting.Arithmetic
 
 open CIL CIL.Vector UInt256Model UInt256Proof UInt256Proof.SIMD
-set_option maxRecDepth 8192
 
 namespace UInt256Proof.Reporting
 

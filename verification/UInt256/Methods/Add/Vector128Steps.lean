@@ -240,7 +240,6 @@ set_option hygiene false in
 macro "arm_vector_enter" : tactic => `(tactic| (
   scalar_frame (vectorEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
   have early := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
@@ -257,7 +256,7 @@ macro "arm_vector_quiet" : tactic => `(tactic| (
   have framed := ((entered.then_below localBelow_11 localGrown_11).then_below localBelow_12 localGrown_12).then_below
     localBelow_13 localGrown_13
   have readback := ((localBelow_11.trans (localBelow_12.trans localBelow_13)).read output outputOld 32 1).trans early.2.2
-  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed owned readback
+  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed frameLeaveBelow readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
 
@@ -270,7 +269,7 @@ macro "arm_vector_repaired" : tactic => `(tactic| (
     (localBelow_15.trans (localBelow_16.trans (localBelow_17.trans (localBelow_18.trans localBelow_19)))))))
   obtain ⟨framed, -, readback⟩ := Confined.repair_upper_write (left := 16) (right := 16) entered early.2.1 between
     (by omega) outputOld (Nat.le_refl _) written_3 (numberBytes_length _ _) (‹ValidCall _ _ _›).wellFormed
-  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed owned readback
+  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed frameLeaveBelow readback
   refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
 
@@ -336,8 +335,7 @@ macro "add_operand_arm" : tactic => `(tactic| (
         case postcondition =>
           have r := ripple_arm_3 _ (W 8) (W 16) (W 24) _ (BitVec.not_le.mp c0) (Decidable.of_not_not c1)
             (Decidable.of_not_not c2)
-          have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-          obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) call_1.framed owned call_1.post
+          obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) call_1.framed frameLeaveBelow call_1.post
           refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩
           · rw [flagWord_eq, addFlag, inputValue_words]
             by_cases h3 : W 24 + 1#64 = 0#64
@@ -377,8 +375,7 @@ macro "add_vector128_sse" : tactic => `(tactic| (
     simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
     obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
       written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
-    have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback
+    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed frameLeaveBelow readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
       rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]
     · exact (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).2

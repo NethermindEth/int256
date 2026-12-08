@@ -43,15 +43,12 @@ theorem carry_holds : (stepContract (fun x y c => x + y + c) carryOut).Holds Ext
 theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.program storeIndex := by
   limb_store
 
-set_option maxHeartbeats 1000000 in
 theorem operand_holds : (operandContract (· + ·) addFlag).Holds Extracted.program operandIndex := by
   add_operand
 
-set_option maxHeartbeats 4000000 in
 theorem scalar_holds (detect : BitVec 32) : (binaryHelper (· + ·) addFlag (some detect)).Holds Extracted.program scalarIndex := by
   add_scalar
 
-set_option maxHeartbeats 1000000 in
 /-- The carry helper's first sum is a call to a private pure helper. -/
 theorem correctness : (wrappingBinary (· + ·) Extracted.program).Holds Extracted.program 0 := by
   scalar_entry scalar_holds 0
