@@ -4,7 +4,6 @@ import UInt256.Safety.MultiplyScalarOperator
 namespace UInt256Proof.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
 set_option maxHeartbeats 8000000
-set_option maxRecDepth 16384
 
 multiply_proofs product4x4
 
