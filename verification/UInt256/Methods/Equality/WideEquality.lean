@@ -12,12 +12,9 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call
   have swapped := CallingConditions.swap call
   obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
   cil_contract_steps [$callee:term, swapped] with middle value called
   refine ⟨called.framed, _, rfl, ?_⟩
   show _ = _
-  generalize inputValue memory input.left = a at *
-  generalize inputValue memory input.right = b at *
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
@@ -68,7 +65,6 @@ macro "wide_value " callee:term : tactic => `(tactic| (
 /-- `EqualsScalar` ors the four limb xors; zero exactly when the operands are equal. -/
 macro "wide_scalar_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
@@ -79,23 +75,12 @@ macro "wide_scalar_leaf" : tactic => `(tactic| (
 /-- Walks a two-operand limb ladder to each return; the eight limbs then decide the returned word. -/
 macro "wide_ladder" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   iterate 8 all_goals (try (split <;> cil_contract_steps []))
   all_goals
     refine ⟨Confined.refl _ _, _, rfl, ?_⟩
     show _ = _
     rw [inputValue_words memory input.left, inputValue_words memory input.right]
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 0 = a0 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 8 = a1 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 16 = a2 at *
-    generalize ({ reference := input.left, width := 32 } : ArgumentView).word memory 24 = a3 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 0 = b0 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 8 = b1 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 16 = b2 at *
-    generalize ({ reference := input.right, width := 32 } : ArgumentView).word memory 24 = b3 at *
-    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt
-    have := b0.isLt; have := b1.isLt; have := b2.isLt; have := b3.isLt
     simp only [UInt256Model.Compare.compareWord, extend_flag, extend_flag', CIL.Value.i32.injEq, words_toNat,
       BitVec.lt_def, BitVec.le_def, ← BitVec.toNat_inj] at *
     (repeat' split) <;> first | rfl | (exfalso; omega)))
@@ -103,20 +88,13 @@ macro "wide_ladder" : tactic => `(tactic| (
 /-- Walks a one-operand limb ladder against a 64-bit word; `operand` unfolds the leaf's reading of the word. -/
 macro "scalar_ladder " operand:ident : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   iterate 5 all_goals (try (split <;> cil_contract_steps []))
   all_goals
     refine ⟨Confined.refl _ _, _, rfl, ?_⟩
     show _ = _
     rw [inputValue_words memory input.input]
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 0 = a0 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 8 = a1 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 16 = a2 at *
-    generalize ({ reference := input.input, width := 32 } : ArgumentView).word memory 24 = a3 at *
-    generalize input.scalar = w at *
-    have := a0.isLt; have := a1.isLt; have := a2.isLt; have := a3.isLt; have := w.isLt
-    rcases Nat.lt_or_ge (2 * w.toNat) (2 ^ 64) with sign | sign <;>
+    rcases Nat.lt_or_ge (2 * input.scalar.toNat) (2 ^ 64) with sign | sign <;>
     simp only [$operand:ident, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj,
       BitVec.toNat_ofNat, BitVec.toInt_eq_toNat_cond, sign, Nat.zero_mod, Nat.not_lt, ↓reduceIte] at * <;>
     (repeat' split) <;> first | rfl | (exfalso; omega)))
@@ -134,10 +112,7 @@ macro "wide_helper " callee:term : tactic => `(tactic| (
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [$callee:term, helperEntry.frame]
   refine ⟨frameConfined, _, rfl, ?_⟩
   show _ = _
-  all_goals
-    generalize inputValue memory input.left = a
-    generalize inputValue memory input.right = b
-    try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
-    all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
+  try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
+  all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
 
 end UInt256Proof.WideEquality

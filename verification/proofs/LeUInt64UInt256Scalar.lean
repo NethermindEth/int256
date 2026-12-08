@@ -29,7 +29,6 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   show _ = _
   have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]
-  have := v.isLt; have := w.isLt
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
 theorem scalar_family (profile : CIL.FeatureProfile) :

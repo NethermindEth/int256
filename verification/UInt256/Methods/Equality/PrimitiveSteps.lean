@@ -23,7 +23,6 @@ set_option hygiene false in
 /-- The primitive widens into a private local passed to `leaf_holds`; `coreEntry` binds the body. -/
 macro "prim_eq_scalar_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
@@ -38,16 +37,14 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   have homeValue : inputValue lastLocalMemory h0 = BitVec.ofNat 256 w.toNat := by
     rw [inputValue_of_encoded_read readback]
     apply BitVec.eq_of_toNat_eq
-    have := w.isLt
     simp [words_toNat]
     omega
-  rw [homeValue, inputValue_below lastCallBelow (valid.input_bound (input := ⟨this, 32⟩) (by simp))]
+  rw [homeValue, inputValue_below lastCallBelow (valid.input_bound (input := ⟨this, 32⟩) (by simp [wordView]))]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   refine ⟨Confined.refl _ _, _, rfl, ?_⟩
   show _ = _
@@ -60,7 +57,6 @@ set_option hygiene false in
 /-- The accelerated body forwards to `leaf_holds` and retires its unused local; `coreEntry` binds it. -/
 macro "prim_eq_vector_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
@@ -71,14 +67,12 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
 macro "prim_eq_forward" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps [$holds] with middle value called
   exact ⟨called.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
 
 /-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/
 macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   by_cases negative : w.toInt < 0
   · simp only [negative, ↓reduceIte]
