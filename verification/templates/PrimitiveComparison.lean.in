@@ -19,16 +19,12 @@ theorem scalar_correctness : (readOnlyScalar @first@ CIL.Value.i@width@
     (fun input word => .i32 (if @left@ @operation@ @right@ then 1 else 0)) Extracted.program).Holds
     Extracted.program 0 := by
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps [leaf_correctness]
   refine ⟨call.framed, _, rfl, ?_⟩
   show _ = _
   try simp only [@widen@]
   all_goals
-    generalize inputValue memory input.input = v at *
-    generalize input.scalar = w at *
-    have := v.isLt; have := w.isLt
-    rcases Nat.lt_or_ge (2 * w.toNat) (2 ^ @width@) with sign | sign <;>
+    rcases Nat.lt_or_ge (2 * input.scalar.toNat) (2 ^ @width@) with sign | sign <;>
     simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, BitVec.toInt_eq_toNat_cond, sign,
       Nat.not_lt, ↓reduceIte] at * <;>
     (repeat' split) <;> first | rfl | (exfalso; omega)
