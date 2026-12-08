@@ -9,9 +9,9 @@ Proofs establish arithmetic results, finite return, permitted overlap and preser
 caller memory. Frame setup supplies typed storage evidence for numeric locals; initialized
 values and later writes require their own checked facts. Profile-parametric comparison proofs
 use `ProfileAgreement.of_flags` and a kernel-checked empty feature-read list for scalar programs.
-See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/1d635abc3b5f86e6876d73461d9a4a355bcc417e/docs/PROOFS.md)
+See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/87b36a5ba6bec185e81c845249c69c9551cb7818/docs/PROOFS.md)
 for the checked execution and contract APIs, and its
-[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/1d635abc3b5f86e6876d73461d9a4a355bcc417e/docs/CONSUMERS.md)
+[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/87b36a5ba6bec185e81c845249c69c9551cb7818/docs/CONSUMERS.md)
 for the commands and manifest formats used here.
 
 Whole-path ARM addition and multiplication proofs compose checked execution through `WP`.
@@ -104,8 +104,8 @@ cases are the gate's `variants`. The `x64-v3-v128` and `x64-v4-v128` profiles ar
 which `--plan` uses to balance jobs; a gate without a measurement costs its method's median.
 
 `bindings.json` is the binding catalog. `leancil bindings bindings.json` expands its families
-from `templates/*.lean.in` into the 142 generated proofs under `proofs/Bindings/`; the other 8
-catalog entries and the remaining gate proofs are handwritten. Edit the catalog or a template
+from `templates/*.lean.in` into the 150 generated gate proofs under `proofs/Bindings/`; the other 3 gate
+proofs (`proofs/*.lean`) are handwritten. Edit the catalog or a template
 rather than a generated file. The catalog covers primitive operators, comparisons, bitwise
 operations, shifts, accelerated Add/Subtract and Multiply wrappers. The contracts, checked
 method-body equalities and profile theorems are part of the generated source that the verifier
