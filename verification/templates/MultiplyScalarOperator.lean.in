@@ -4,7 +4,6 @@ import UInt256.Safety.MultiplyScalarOperator
 namespace UInt256Proof.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
 set_option maxHeartbeats 8000000
-set_option maxRecDepth 16384
 
 multiply_proofs product4x4
 
@@ -48,27 +47,19 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   dsimp only [readOnlyScalar]
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds]
-  have c0 : Confined [(h1, 32)] memory storedLocal :=
-    Confined.ofMemoryBelow walkBelow (Nat.le_refl _) (walkHomes.lower_le_nextIdentity localFormed)
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
     rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
     rw [inputValue_of_encoded_read h0Read]
-  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ []
-  intro called_1 output_1 call_1
+  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [] with called_1 output_1 call_1
   have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
   cil_contract_steps [h1Load]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have c1 : Confined [(h1, 32)] memory called_1 := c0.trans call_1.framed
-  have c2 : Confined [] memory called_1 := Confined.forget_fresh (fresh := [(h1, 32)]) (footprint := []) c1
-    (fun _ member => by
-      simp only [List.mem_singleton] at member; subst member
-      exact owned _ (show h1.allocation ∈ [h0.allocation, h1.allocation] from List.mem_cons_of_mem _ (List.mem_singleton_self _)))
-  refine ⟨c2.after_leaveFrame owned, _, rfl, ?_⟩
+  refine ⟨(((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans call_1.framed).forget_fresh
+    (fresh := [(h1, 32)]) (footprint := []) (by simpa using lastCallHomes.writable.home_bound 1 _ _ rfl)).then_below
+    frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
   show _ = _
-  cil_transport_inputs
-  rw [h0Value@commute@]
+  rw [inputValue_below walkBelow (reference := x) (valid.wellFormed.form_bound formedX), h0Value@commute@]
   rfl
 
 end UInt256Proof.@method@
