@@ -3,7 +3,6 @@ import UInt256.Arithmetic.Borrow
 import UInt256.RepresentationLemmas
 
 open CIL UInt256Model UInt256Proof
-set_option maxRecDepth 8192
 
 namespace UInt256Proof.Reporting
 

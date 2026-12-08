@@ -60,10 +60,6 @@ def finishContract (program : CIL.Program) : MethodContract FinishInput (BitVec 
     read final i.output 32 1 = .ok (numberBytes (zip256 (· + ·) i.result
       (UInt256Proof.SIMD.cascadeVector (UInt256Proof.SIMD.cascadeIndex (moveMask64 i.mask) (moveMask64 i.full)))).toNat 32)
 
-theorem readback32 {m : Memory} {r : Reference} {n : Nat}
-    (h : read m r (numberBytes n 32).length 1 = .ok (numberBytes n 32)) : read m r 32 1 = .ok (numberBytes n 32) := by
-  simpa only [numberBytes_length] using h
-
 theorem read_apart {before after : Memory} {r t : Reference} {bytes v : List (BitVec 8)} {alignment : Nat}
     (h : read before r 32 1 = .ok v) (written : write before t bytes alignment = .ok after)
     (apart : r.allocation ≠ t.allocation) : read after r 32 1 = .ok v :=
@@ -101,7 +97,6 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
   have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leftOld, rightOld]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have grownE := enter.entryMemory.grown
   have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
   have framed := (((((Confined.ofMemoryBelow
@@ -112,19 +107,18 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
     (Confined.write_within written_2 ⟨_, by simp, rfl, by simp, by simp [numberBytes_length]⟩)).trans
     (Confined.write_within written_3 ⟨_, by simp, rfl, by simp, by simp [numberBytes_length]⟩)).trans
     (Confined.write_within written_4 ⟨_, by simp, rfl, by simp, by simp [numberBytes_length]⟩)
-  have keep := leaveFrame_preserves_memory_below _ stored_4 _ owned
   have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
   have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
-  refine ⟨framed.after_leaveFrame owned, (), rfl, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨framed.then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), (), rfl, ?_, ?_, ?_, ?_, ?_⟩ <;>
     simp only [lv, rv, propagationMask, $carry,*] at readback readback_1 readback_2 readback_3 readback_4 ⊢
-  · exact (keep.read output outputOld 32 1).trans (read_apart readback_3 written_4 oF)
-  · exact (keep.read result resultOld 32 1).trans (read_apart (read_apart (read_apart (read_apart
+  · exact (frameLeaveBelow.read output outputOld 32 1).trans (read_apart readback_3 written_4 oF)
+  · exact (frameLeaveBelow.read result resultOld 32 1).trans (read_apart (read_apart (read_apart (read_apart
       readback written_1 rM) written_2 rI) written_3 (Ne.symm oR)) written_4 rF)
-  · exact (keep.read mask maskOld 32 1).trans (read_apart (read_apart (read_apart readback_1
+  · exact (frameLeaveBelow.read mask maskOld 32 1).trans (read_apart (read_apart (read_apart readback_1
       written_2 mI) written_3 (Ne.symm oM)) written_4 mF)
-  · exact (keep.read incoming incomingOld 32 1).trans (read_apart (read_apart readback_2
+  · exact (frameLeaveBelow.read incoming incomingOld 32 1).trans (read_apart (read_apart readback_2
       written_3 (Ne.symm oI)) written_4 iF)
-  · exact (keep.read full fullOld 32 1).trans readback_4))
+  · exact (frameLeaveBelow.read full fullOld 32 1).trans readback_4))
 
 set_option hygiene false in
 /-- `FinishAdd` against `finishContract`: the masks select a row of the `BroadcastLookup` table. -/
@@ -135,16 +129,9 @@ macro "add_finish" : tactic => `(tactic| (
   have frame := enter.frame [(output, 32)]
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
   have worldE := enter.staticWorld _ valid.wellFormed world
-  have grownE := enter.entryMemory.grown
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, outputOld, lookup_holds,
     UInt256Proof.SubtractVector.table_row]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  have before := (Confined.ofMemoryBelow (footprint := [(output, 32)]) lastCallBelow (Nat.le_refl _) (by omega)).trans
-    (call_1.framed.widen (by simp [UInt256Proof.SubtractVector.lookupContract]))
-  have framed := (before.then_below localBelow_5 localGrown_5).trans
-    (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-  refine ⟨framed.after_leaveFrame owned, _, rfl, rfl, ?_⟩
-  exact ((leaveFrame_preserves_memory_below _ stored _ owned).read output outputOld 32 1).trans (readback32 readback)))
+  exact ⟨frameConfined, _, rfl, rfl, frameReadback⟩))
 
 set_option hygiene false in
 /-- The entry up to its branch: `PrepareAdd` writes `res` and four private homes, whose readbacks the walk
@@ -155,12 +142,9 @@ macro "add_enter" : tactic => `(tactic| (
   obtain ⟨h0, h1, h2, h3, entered, enter⟩ := entry.checked memory left right output valid.wellFormed
   have frame := enter.frame [(output, 32)]
   have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
-  have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
   have worldE := enter.staticWorld _ valid.wellFormed world
   have grownE := enter.entryMemory.grown
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, outputOld, prepare_holds]
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
   have young : ∀ entry ∈ [(h0, 32), (h1, 32), (h2, 32), (h3, 32)], memory.nextIdentity ≤ entry.1.allocation := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro _ (rfl | rfl | rfl | rfl)
@@ -187,7 +171,7 @@ set_option hygiene false in
 macro "add_finished" : tactic => `(tactic| (
   cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin]
   obtain ⟨-, finRead⟩ := call_2.post
-  have finReadOut := ((leaveFrame_preserves_memory_below _ called_2 _ owned).read output outputOld 32 1).trans finRead
+  have finReadOut := (frameLeaveBelow.read output outputOld 32 1).trans finRead
   rw [cascade_sum_value] at finReadOut))
 
 set_option hygiene false in
@@ -197,13 +181,14 @@ macro "add_wrapping" : tactic => `(tactic| (
   split
   next guard =>
     add_finished
-    exact ⟨(prepared.trans call_2.framed).after_leaveFrame owned, (), rfl, finReadOut⟩
+    exact ⟨(prepared.trans call_2.framed).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
+      (), rfl, finReadOut⟩
   next guard =>
     cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
     have fast : parentPropagationBits (propagationMask (zip256 (· + ·) (inputValue memory left) (inputValue memory right)))
         (incomingCarry (generatedCarry (inputValue memory left) (inputValue memory right))) = BitVec.ofNat 32 0 := Classical.not_not.mp guard
-    refine ⟨prepared.after_leaveFrame owned, (), rfl, ?_⟩
-    refine ((leaveFrame_preserves_memory_below _ called_1 _ owned).read output outputOld 32 1).trans (outRead.trans ?_)
+    refine ⟨prepared.then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), (), rfl, ?_⟩
+    refine (frameLeaveBelow.read output outputOld 32 1).trans (outRead.trans ?_)
     rw [fast_sum_value _ _ fast]))
 
 set_option hygiene false in
@@ -213,16 +198,16 @@ macro "add_reporting" : tactic => `(tactic| (
   split
   next guard =>
     cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) []
-    refine ⟨prepared.after_leaveFrame owned, _, rfl, ?_, ?_⟩
+    refine ⟨prepared.then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_, ?_⟩
     · exact (fast_flag_value _ _ guard).trans (by simp only [decide_eq_true_eq])
-    · refine ((leaveFrame_preserves_memory_below _ called_1 _ owned).read output outputOld 32 1).trans
-        (outRead.trans ?_)
+    · refine (frameLeaveBelow.read output outputOld 32 1).trans (outRead.trans ?_)
       rw [fast_sum_value _ _ (parent_of_full _ _ guard)]
   next guard =>
     add_finished
     have cascaded := cascade_flag_value (inputValue memory left) (inputValue memory right)
     simp only [gt_iff_lt] at cascaded
-    refine ⟨(prepared.trans call_2.framed).after_leaveFrame owned, _, rfl, ?_, finReadOut⟩
+    refine ⟨(prepared.trans call_2.framed).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
+      _, rfl, ?_, finReadOut⟩
     rw [cascaded]
     simp only [decide_eq_true_eq]))
 

@@ -296,10 +296,6 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
     have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
     have grownE := enter.entryMemory.grown
-    have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation, h5.allocation,
-        h6.allocation, h7.allocation, h8.allocation], memory.nextIdentity ≤ id := by
-      simp [enter.numeric0.fresh, enter.numeric1.fresh, enter.numeric2.fresh, enter.numeric3.fresh, enter.numeric4.fresh,
-        enter.numeric5.fresh, enter.numeric6.fresh, enter.numeric7.fresh, enter.numeric8.fresh]
     have worldE := enter.staticWorld _ valid.wellFormed world
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
     cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftOld, rightOld, outputOld]
@@ -314,8 +310,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
         (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)).then_below
           localBelow_5 localGrown_5
       rw [$guarded,*] at guard
-      refine reporting_finish outputOld framed readback ?_ ?_ ?_
-      · exact owned
+      refine reporting_finish outputOld framed readback frameLeaveBelow ?_ ?_
       · rw [$incoming,*]
         rw [fast_value _ _ guard, lv, rv]
       · rw [$borrow,*]
@@ -328,8 +323,7 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
         (localBelow_9.trans localBelow_10))))) (by omega)).trans (lastCall.framed.widen (by simp [lookupContract]))
       have f3 := (f2.then_below localBelow_11 localGrown_11).trans
         (Confined.write_within written_1 ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-      refine reporting_finish outputOld f3 readback_1 ?_ ?_ ?_
-      · exact owned
+      refine reporting_finish outputOld f3 readback_1 frameLeaveBelow ?_ ?_
       · rw [$borrow,*]
         rw [slow_value, lv, rv]
       · rw [$borrow,*]

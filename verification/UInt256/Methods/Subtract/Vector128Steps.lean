@@ -137,8 +137,7 @@ macro "sub_vector128" : tactic => `(tactic| (
       guard
     obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
       written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
-    have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed owned readback
+    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed frameLeaveBelow readback
     refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
       rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]
     · exact flag
@@ -150,8 +149,7 @@ macro "sub_vector128" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The wide-operand finish of a Vector128 scalar helper: the vector call's result and flag are the method's. -/
 macro "wide_finish" : tactic => `(tactic| (
-  have owned := fun id member => ((enterFrame_fresh _ _ _ _ _ enter.setup).2 id member).1
-  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed owned call_1.post.2
+  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed frameLeaveBelow call_1.post.2
   simp only [inputValue_below lastCallBelow leftOld, inputValue_below lastCallBelow rightOld] at readback ⊢
   exact ⟨framed, _, rfl, by first | exact True.intro | simp only [flagWord_extend], readback⟩))
 
