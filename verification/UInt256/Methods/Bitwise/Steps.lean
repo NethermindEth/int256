@@ -72,8 +72,7 @@ macro "operator_steps" checked:term:max callee:term:max "[" operands:term:max* "
   simp only [List.map, wordView] at valid
   obtain ⟨home, entered, enter⟩ := $checked memory $operands* valid.wellFormed
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, $callee]
-  exact ⟨frameConfined, _, rfl, by
-    show _ = _; cil_transport_inputs; simp⟩))
+  exact ⟨frameConfined, _, rfl, rfl⟩))
 
 set_option hygiene false in
 /-- Carries `holds` to every profile whose vector-acceleration flag is `storageProfile`'s; `contract`
