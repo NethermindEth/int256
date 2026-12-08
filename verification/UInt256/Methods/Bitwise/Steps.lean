@@ -27,14 +27,9 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_steps [binaryArguments, $facts,*]
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
-  generalize stack : limbBytes _ _ _ _ = bytes
-  obtain ⟨stored, written, formed, framed, readback⟩ := storage.store_output (frame := ⟨memory.nextIdentity, [], [], 0, []⟩)
-    built.framed (valid.writable ⟨input.output, 32⟩ (by simp)) (valid.output_bound (output := ⟨input.output, 32⟩) (by simp))
-    (stack ▸ limbBytes_length _ _ _ _) (fun _ h => nomatch h)
-  cil_contract_steps [written, formed, stack ▸ limbBytes_length _ _ _ _]
-  refine ⟨framed, (), rfl, readback.trans ?_⟩
-  rw [← stack, limbBytes]
-  simp only [inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
+  cil_contract_steps [limbBytes_length _ _ _ _]
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
+  simp only [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in
 /-- The accelerated leaf: one vector operation over the operands' 32-byte loads, stored to the output. -/
