@@ -123,14 +123,14 @@ theorem shiftOut_finish {direction : Direction} {program : CIL.Program} {memory 
     (outputOld : output.allocation < memory.nextIdentity)
     (kept : MemoryBelow memory.nextIdentity memory last) (grows : memory.nextIdentity ≤ last.nextIdentity)
     (framed : Confined [(output, 32)] last final) (readback : read final output 32 1 = .ok bytes)
-    (owned : ∀ id ∈ frame.owned, memory.nextIdentity ≤ id)
+    (leave : MemoryBelow memory.nextIdentity final (leaveFrame frame final))
     (value : bytes = numberBytes (result direction (inputValue memory input) count).toNat 32) :
     Confined [(output, 32)] memory (leaveFrame frame final) ∧
       (shiftOut direction program).Returns ⟨input, count, output⟩ memory (leaveFrame frame final) [] := by
-  refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans framed).after_leaveFrame owned,
-    (), rfl, ?_⟩
+  refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans framed).then_below leave
+    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), (), rfl, ?_⟩
   show read (leaveFrame frame final) output 32 1 = _
-  rw [(leaveFrame_preserves_memory_below frame final _ owned).read output outputOld, readback, value]
+  rw [leave.read output outputOld, readback, value]
 
 /-- A run whose output denotes another value refutes the out-parameter contract. -/
 theorem shiftOut_refuted {direction : Direction} {program : CIL.Program} {method : Nat} (fuel : Nat)

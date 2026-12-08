@@ -25,8 +25,7 @@ macro "limbs_store_vector" : tactic => `(tactic| (
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
 macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tactic| (
-  refine shiftOut_finish outputOld lastCallBelow lastCallGrown lastCall.framed lastCall.post ?_ ?_
-  · intro id member; exact owned id (by simpa [entry.frame] using member)
+  refine shiftOut_finish outputOld lastCallBelow lastCallGrown lastCall.framed lastCall.post frameLeaveBelow ?_
   rw [inputValue_words]
   exact shiftLimbs_result $dir $whole (by decide) _ _ _ _ count (by simpa using $sel)))
 
@@ -34,9 +33,7 @@ set_option hygiene false in
 /-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
 macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
   cil_contract_steps [BitVec.ofNat_eq_ofNat]
-  refine shiftOut_finish outputOld base.2 grown1 (Confined.write_within ‹write _ output _ 1 = _›
-    ⟨_, List.mem_singleton_self _, rfl, by simp, by simp⟩) ‹read _ output 32 1 = _› ?_ (zero_result _ _ _ $none)
-  intro id member; exact owned id (by simpa [entry.frame] using member)))
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
 
 set_option hygiene false in
 /-- Enters the out-parameter shift body with its seven numeric homes and the caller facts the routes use. -/
@@ -47,20 +44,12 @@ macro "shift_out_enter" : tactic => `(tactic| (
       entry.checked memory input output count valid.wellFormed
     have frame := enter.frame [(output, 32)]
     have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-    have owned : ∀ id ∈ [h0.allocation, h1.allocation, h2.allocation, h3.allocation, h4.allocation,
-        h5.allocation, h6.allocation], memory.nextIdentity ≤ id := by
-      simp [enter.numeric0.fresh, enter.numeric1.fresh, enter.numeric2.fresh, enter.numeric3.fresh,
-        enter.numeric4.fresh, enter.numeric5.fresh, enter.numeric6.fresh]
-    have grown0 := enter.entryMemory.grown
 ))
 
 set_option hygiene false in
 /-- From the stored count: zero for out-of-range counts, otherwise the whole-limb route selected by
     `count >> 6` (or by the remainder of a negative count) stores through `SetLimbs`. -/
 macro "shift_out_route" dir:term:max : tactic => `(tactic| (
-    -- Wrapped so later steps do not transport it past the stores whose reads it restates.
-    have base : True ∧ MemoryBelow memory.nextIdentity memory storedLocal := ⟨trivial, walkBelow⟩
-    have grown1 : memory.nextIdentity ≤ storedLocal.nextIdentity := by omega
     by_cases small : count.sshiftRight 6 < 4#32
     · rw [if_pos small]
       cil_contract_steps (snapshots := localSnapshots) []
