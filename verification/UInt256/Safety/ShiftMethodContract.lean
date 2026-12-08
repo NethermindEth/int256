@@ -127,10 +127,9 @@ theorem shiftOut_finish {direction : Direction} {program : CIL.Program} {memory 
     (value : bytes = numberBytes (result direction (inputValue memory input) count).toNat 32) :
     Confined [(output, 32)] memory (leaveFrame frame final) ∧
       (shiftOut direction program).Returns ⟨input, count, output⟩ memory (leaveFrame frame final) [] := by
-  refine ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans framed).then_below leave
-    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), (), rfl, ?_⟩
-  show read (leaveFrame frame final) output 32 1 = _
-  rw [leave.read output outputOld, readback, value]
+  exact ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans framed).then_below leave
+    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), (), rfl,
+    (leave.read output outputOld 32 1).trans (value ▸ readback)⟩
 
 /-- A run whose output denotes another value refutes the out-parameter contract. -/
 theorem shiftOut_refuted {direction : Direction} {program : CIL.Program} {method : Nat} (fuel : Nat)
