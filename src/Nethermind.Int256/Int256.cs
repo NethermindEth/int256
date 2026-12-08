@@ -717,40 +717,28 @@ public readonly partial struct Int256 : IEquatable<Int256>, IComparable, ICompar
     public DateTime ToDateTime(IFormatProvider? provider) => System.Convert.ToDateTime(ToDecimal(provider));
     // The integral members narrow from here, so none of them build a BigInteger.
     public decimal ToDecimal(IFormatProvider? provider) => UInt256.ToDecimal(Magnitude(in this), IsNegative, ConversionMode.Checked);
+    // Rounds to nearest, as BigInteger and double.CreateChecked do.
     public double ToDouble(IFormatProvider? provider)
     {
-        double magnitude = TruncateToDouble(Magnitude(in this));
+        double magnitude = UInt256.ToDouble(Magnitude(in this));
         return IsNegative ? -magnitude : magnitude;
     }
     public short ToInt16(IFormatProvider? provider) => System.Convert.ToInt16(ToDecimal(provider));
     public int ToInt32(IFormatProvider? provider) => System.Convert.ToInt32(ToDecimal(provider));
     public long ToInt64(IFormatProvider? provider) => System.Convert.ToInt64(ToDecimal(provider));
     public sbyte ToSByte(IFormatProvider? provider) => System.Convert.ToSByte(ToDecimal(provider));
-    // Rounds through double, as the BigInteger conversion this replaces did.
-    public float ToSingle(IFormatProvider? provider) => (float)ToDouble(provider);
+    // Rounds once to nearest, as BigInteger does; narrowing a rounded double could round twice.
+    public float ToSingle(IFormatProvider? provider)
+    {
+        float magnitude = UInt256.ToSingle(Magnitude(in this));
+        return IsNegative ? -magnitude : magnitude;
+    }
     public object ToType(Type conversionType, IFormatProvider? provider) => conversionType == typeof(BigInteger)
         ? (BigInteger)this
         : System.Convert.ChangeType(ToDecimal(provider), conversionType, provider);
     public ushort ToUInt16(IFormatProvider? provider) => System.Convert.ToUInt16(ToDecimal(provider));
     public uint ToUInt32(IFormatProvider? provider) => System.Convert.ToUInt32(ToDecimal(provider));
     public ulong ToUInt64(IFormatProvider? provider) => System.Convert.ToUInt64(ToDecimal(provider));
-
-    /// <summary>
-    /// Keeps the top 53 bits and drops the rest, as the <see cref="BigInteger"/> conversion that <see cref="ToDouble"/>
-    /// used before. <c>double.CreateChecked</c> rounds to nearest instead.
-    /// </summary>
-    private static double TruncateToDouble(in UInt256 magnitude)
-    {
-        int length = magnitude.BitLen;
-        if (length <= 53)
-        {
-            return magnitude.u0;
-        }
-
-        magnitude.RightShift(length - 53, out UInt256 top);
-        ulong exponent = (ulong)(length - 1 + 1023);
-        return BitConverter.UInt64BitsToDouble((exponent << 52) | (top.u0 & 0x000F_FFFF_FFFF_FFFF));
-    }
 
     // The sign has always been a literal '-' here and the digits are ASCII, so the provider changes nothing.
     public string ToString(IFormatProvider? provider) => ToString();
