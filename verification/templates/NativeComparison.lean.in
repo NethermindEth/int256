@@ -33,8 +33,7 @@ theorem avx512_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
   refine readOnlyPair_reprofile Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) avx512_correctness
   have member := reads feature listed
-  simp only [CIL.FeatureProfile.Valid] at valid
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl <;> simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+  rcases member with rfl | rfl | rfl | rfl <;> simp_all [CIL.FeatureProfile.evaluate, CIL.FeatureProfile.Valid, Extracted.profile]
 
 end UInt256Proof.Compare.@name@UInt256UInt256

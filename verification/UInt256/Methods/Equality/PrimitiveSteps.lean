@@ -85,9 +85,8 @@ macro "prim_eq_family" holds:term : tactic => `(tactic| (
     decide +kernel
   refine readOnlyScalar_reprofile Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) $holds
-  rcases List.mem_cons.mp (reads feature listed) with rfl | read
-  · simpa [CIL.FeatureProfile.evaluate] using vector
-  · simp at read))
+  obtain rfl := List.mem_singleton.mp (reads feature listed)
+  simpa [CIL.FeatureProfile.evaluate] using vector))
 
 set_option hygiene false in
 /-- Binds the scalar `route` (widen into a local, then `leaf`) and proves it as `core_holds`. -/

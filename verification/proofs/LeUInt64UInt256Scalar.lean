@@ -13,11 +13,10 @@ theorem leaf_correctness : (readOnlyScalar false CIL.Value.i64
     Extracted.program 1 := by
   scalar_ladder leafOperand
 
-
-/-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
 bind_entry valueEntry (memory : Memory) (w : BitVec 64) (v : BitVec 256) (formed : memory.WellFormed) :=
   Extracted.method0 with [.scalar (.i64 w), .scalar (valueEncoding v)] from memory allocating formed
 
+/-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
 theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
     Extracted.program).Holds Extracted.program 0 := by
   intro ⟨w, v⟩ memory ⟨valid, world⟩
@@ -30,6 +29,7 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   rw [inputValue_of_encoded_read loaded]
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
+
 theorem scalar_family (profile : CIL.FeatureProfile) :
     (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
       (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
