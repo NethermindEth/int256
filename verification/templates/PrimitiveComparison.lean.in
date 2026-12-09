@@ -20,8 +20,7 @@ theorem scalar_correctness : (readOnlyScalar @first@ CIL.Value.i@width@
     Extracted.program 0 := by
   intro input memory ⟨valid, world⟩
   cil_contract_steps [leaf_correctness]
-  refine ⟨call.framed, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns call.framed
   try simp only [@widen@]
   all_goals
     rcases Nat.lt_or_ge (2 * input.scalar.toNat) (2 ^ @width@) with sign | sign <;>

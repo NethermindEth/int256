@@ -38,14 +38,9 @@ theorem @family@_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
       feature ∈ [CIL.Feature.avx512FVL, .avx2, .vector256Accelerated] := by decide +kernel
   refine readOnlyPair_reprofile Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) @family@_correctness
-  rcases List.mem_cons.mp (reads feature listed) with rfl | read
-  · simpa [CIL.FeatureProfile.evaluate] using native
-  rcases List.mem_cons.mp read with rfl | read
-  · simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
-  rcases List.mem_cons.mp read with rfl | read
-  · first
-      | exact absurd listed (show CIL.Feature.vector256Accelerated ∉ Extracted.program.profileReads by decide +kernel)
-      | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
-  · simp at read
+  have member := reads feature listed
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl <;>
+    first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
 
 end UInt256Proof.Compare.@name@UInt256UInt256

@@ -13,8 +13,7 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
   have swapped := CallingConditions.swap call
   obtain ⟨valid, world⟩ := call
   cil_contract_steps [$callee:term, swapped] with middle value called
-  refine ⟨called.framed, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns called.framed
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
@@ -23,8 +22,7 @@ macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   simp only [xor_eq_zero, inputValue_byteNumber]))
 
 set_option hygiene false in
@@ -33,14 +31,8 @@ macro "wide_sse_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨entered, enter⟩ := leafEntry.checked memory input.left input.right valid.wellFormed
   simp only [List.map, wordView] at valid
-  have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
-  have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
-    enter.setup
-  cil_contract_steps [leafEntry.frame]
-  refine ⟨Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leafEntry.frame]
+  cil_contract_returns (Confined.refl _ _)
   simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
       (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
       (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
@@ -56,8 +48,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
       Pure.pure, Except.pure, valueEncoding])
     enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, $callee:term]
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [extend_flag]
   have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]))
@@ -66,8 +57,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
 macro "wide_scalar_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   rw [inputValue_words memory input.left, inputValue_words memory input.right]
   simp only [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, words_eq_iff, and_assoc]
   rfl))
@@ -78,8 +68,7 @@ macro "wide_ladder" : tactic => `(tactic| (
   cil_contract_steps []
   iterate 8 all_goals (try (split <;> cil_contract_steps []))
   all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
+    cil_contract_returns (Confined.refl _ _)
     rw [inputValue_words memory input.left, inputValue_words memory input.right]
     simp only [UInt256Model.Compare.compareWord, extend_flag, extend_flag', CIL.Value.i32.injEq, words_toNat,
       BitVec.lt_def, BitVec.le_def, ← BitVec.toNat_inj] at *
@@ -91,8 +80,7 @@ macro "scalar_ladder " operand:ident : tactic => `(tactic| (
   cil_contract_steps []
   iterate 5 all_goals (try (split <;> cil_contract_steps []))
   all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
+    cil_contract_returns (Confined.refl _ _)
     rw [inputValue_words memory input.input]
     rcases Nat.lt_or_ge (2 * input.scalar.toNat) (2 ^ 64) with sign | sign <;>
     simp only [$operand:ident, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj,
@@ -104,14 +92,8 @@ set_option hygiene false in
 macro "wide_helper " callee:term : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
-  have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
-  have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
-    enter.setup
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) [$callee:term, helperEntry.frame]
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, $callee:term, helperEntry.frame]
+  cil_contract_returns
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
 

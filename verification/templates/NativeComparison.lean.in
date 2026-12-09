@@ -13,15 +13,8 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
     Extracted.program 1 := by
   intro input memory ⟨valid, world⟩
   obtain ⟨h0, h1, h2, entered, enter⟩ := nativeEntry.checked memory input.left input.right valid.wellFormed
-  simp only [List.map, wordView] at valid
-  have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
-  have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
-    enter.setup
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) []
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup]
+  cil_contract_returns
   simp only [(UInt256Proof.Compare.NativeOrder.@mask@ _ _).@part@]
   rfl
 
@@ -40,8 +33,7 @@ theorem avx512_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
   refine readOnlyPair_reprofile Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) avx512_correctness
   have member := reads feature listed
-  simp only [CIL.FeatureProfile.Valid] at valid
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl <;> simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+  rcases member with rfl | rfl | rfl | rfl <;> simp_all [CIL.FeatureProfile.evaluate, CIL.FeatureProfile.Valid, Extracted.profile]
 
 end UInt256Proof.Compare.@name@UInt256UInt256

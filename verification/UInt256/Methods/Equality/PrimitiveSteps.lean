@@ -28,9 +28,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   cil_contract_construct (snapshots := frame.snapshots) word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
-  refine ⟨((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans lastCall.framed).then_below
-    frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   have readback := write_readback _ _ _ _ _ lastLocalWrite
   simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
     at readback
@@ -39,15 +37,14 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     apply BitVec.eq_of_toNat_eq
     simp [words_toNat]
     omega
-  rw [homeValue, inputValue_below lastCallBelow (valid.input_bound (input := ⟨this, 32⟩) (by simp [wordView]))]
+  rw [homeValue]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]
   simp only [show ∀ a b : BitVec 256, (a ^^^ b = 0) ↔ a = b from fun _ _ => BitVec.xor_eq_zero_iff,
     BitVec.zeroExtend_eq_setWidth, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]
@@ -60,8 +57,7 @@ macro "prim_eq_vector_core" : tactic => `(tactic| (
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
   have frame := enter.frame []
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
@@ -89,9 +85,8 @@ macro "prim_eq_family" holds:term : tactic => `(tactic| (
     decide +kernel
   refine readOnlyScalar_reprofile Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) $holds
-  rcases List.mem_cons.mp (reads feature listed) with rfl | read
-  · simpa [CIL.FeatureProfile.evaluate] using vector
-  · simp at read))
+  obtain rfl := List.mem_singleton.mp (reads feature listed)
+  simpa [CIL.FeatureProfile.evaluate] using vector))
 
 set_option hygiene false in
 /-- Binds the scalar `route` (widen into a local, then `leaf`) and proves it as `core_holds`. -/
