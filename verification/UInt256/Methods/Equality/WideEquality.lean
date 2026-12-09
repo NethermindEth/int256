@@ -13,8 +13,7 @@ macro "wide_forward " callee:term : tactic => `(tactic| (
   have swapped := CallingConditions.swap call
   obtain ⟨valid, world⟩ := call
   cil_contract_steps [$callee:term, swapped] with middle value called
-  refine ⟨called.framed, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns called.framed
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
@@ -23,8 +22,7 @@ macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   simp only [List.map, wordView] at valid
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   simp only [xor_eq_zero, inputValue_byteNumber]))
 
 set_option hygiene false in
@@ -64,8 +62,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
 macro "wide_scalar_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   rw [inputValue_words memory input.left, inputValue_words memory input.right]
   simp only [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, words_eq_iff, and_assoc]
   rfl))
@@ -76,8 +73,7 @@ macro "wide_ladder" : tactic => `(tactic| (
   cil_contract_steps []
   iterate 8 all_goals (try (split <;> cil_contract_steps []))
   all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
+    cil_contract_returns (Confined.refl _ _)
     rw [inputValue_words memory input.left, inputValue_words memory input.right]
     simp only [UInt256Model.Compare.compareWord, extend_flag, extend_flag', CIL.Value.i32.injEq, words_toNat,
       BitVec.lt_def, BitVec.le_def, ← BitVec.toNat_inj] at *
@@ -89,8 +85,7 @@ macro "scalar_ladder " operand:ident : tactic => `(tactic| (
   cil_contract_steps []
   iterate 5 all_goals (try (split <;> cil_contract_steps []))
   all_goals
-    refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-    show _ = _
+    cil_contract_returns (Confined.refl _ _)
     rw [inputValue_words memory input.input]
     rcases Nat.lt_or_ge (2 * input.scalar.toNat) (2 ^ 64) with sign | sign <;>
     simp only [$operand:ident, extend_flag', CIL.Value.i32.injEq, words_toNat, BitVec.lt_def, ← BitVec.toNat_inj,

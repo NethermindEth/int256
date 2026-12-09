@@ -44,8 +44,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
 macro "prim_eq_vector_leaf" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   cil_contract_steps []
-  refine ⟨Confined.refl _ _, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.refl _ _)
   rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]
   simp only [show ∀ a b : BitVec 256, (a ^^^ b = 0) ↔ a = b from fun _ _ => BitVec.xor_eq_zero_iff,
     BitVec.zeroExtend_eq_setWidth, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]
