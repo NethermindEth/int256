@@ -1,5 +1,6 @@
 import Extracted
-import UInt256.Safety.MultiplyScalarOperator
+import UInt256.Safety.MultiplyMethodContract
+import UInt256.Safety.ScalarResultContract
 
 namespace UInt256Proof.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
