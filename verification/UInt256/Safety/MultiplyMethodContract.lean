@@ -309,8 +309,7 @@ macro "kernel_walk" : tactic => `(tactic| (
   have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
   apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, addc_holds, store_holds]
-  obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown lastCall rfl frameLeaveBelow outOld
-  refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
 def kernel2x2 : MethodContract BinaryInput Unit where
@@ -355,25 +354,10 @@ theorem product1x1 (x0 y0 : BitVec 64) :
     simpa only [zero_words, BitVec.zero_add, BitVec.add_zero] using product4x4 x0 0 0 0 y0 0 0 0
   exact h
 
-/-- A kernel call confined to the output, then the frame exit, leaves the output as the kernel wrote it. -/
-theorem call_finish {α : Type} {c : MethodContract α Unit} {program : CIL.Program} {index : Nat} {input : α}
-    {m current final : Memory} {frame : Frame} {out : Reference}
-    (chain : MemoryBelow m.nextIdentity m current) (grown : m.nextIdentity ≤ current.nextIdentity)
-    (call : CallResult c program index input current final ()) (footprint : c.footprint input = [(out, 32)])
-    (leave : MemoryBelow m.nextIdentity final (leaveFrame frame final)) (old : out.allocation < m.nextIdentity) :
-    Confined [(out, 32)] m (leaveFrame frame final) ∧ read (leaveFrame frame final) out 32 1 = read final out 32 1 ∧
-      c.post input current final () :=
-  ⟨((Confined.ofMemoryBelow chain (Nat.le_refl _) grown).trans (footprint ▸ call.framed)).then_below leave
-    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), leave.read out old 32 1, call.post⟩
-
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
-  obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown call rfl frameLeaveBelow outOld
-  refine ⟨framed, (), rfl, kept.trans (post.trans ?_)⟩
-  dsimp only
-  simp only [inputValue_below lastCallBelow (reference := x) (valid.wellFormed.form_bound xFormed),
-    inputValue_below lastCallBelow (reference := y) (valid.wellFormed.form_bound yFormed)]
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   all_goals rw [$rules,*]
   all_goals rfl))
 
@@ -492,8 +476,7 @@ macro "multiply_proofs" product:ident : command => `(
     by_cases big : 1#64 < y
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
-      obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown lastCall rfl frameLeaveBelow outOld
-      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
+      refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
       rw [inputValue_words m x]
       simp only [signExtend_flag]
       rw [← product_by_word]
@@ -503,8 +486,7 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
-        obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown lastCall rfl frameLeaveBelow outOld
-        refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
+        refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
         dsimp only
         rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
         rfl
@@ -583,8 +565,7 @@ macro "multiply_proofs" product:ident : command => `(
       simp only [ne_eq, Decidable.not_not, BitVec.or_eq_zero_iff] at narrow
       obtain ⟨⟨x1, x2, x3⟩, y1, y2, y3⟩ := narrow
       cil_contract_steps (snapshots := localSnapshots_5) [mul64_holds, store_holds]
-      obtain ⟨framed, kept, post⟩ := call_finish lastCallBelow lastCallGrown lastCall rfl frameLeaveBelow outOld
-      refine ⟨framed, (), rfl, kept.trans (Eq.trans post ?_)⟩
+      refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]
       rfl)
