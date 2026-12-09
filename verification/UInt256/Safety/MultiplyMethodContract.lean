@@ -304,7 +304,6 @@ set_option hygiene false in
 /-- Steps a schoolbook kernel from its entry to `StoreProduct`, leaving the stored bytes to match. -/
 macro "kernel_walk" : tactic => `(tactic| (
   have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-  have outOld : out.allocation < m.nextIdentity := valid.wellFormed.form_bound outFormed
   have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
   have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
   apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
@@ -405,13 +404,9 @@ macro "multiply_proofs" product:ident : command => `(
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
         have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-        obtain ⟨m1, a0, w0, -, c1⟩ := valid.store_word ⟨this, 32⟩ (by simp) 0 (by simp) u0
-        obtain ⟨m2, a1, w1, -, c2⟩ := c1.store_word ⟨this, 32⟩ (by simp) 8 (by simp) u1
-        obtain ⟨m3, a2, w2, -, c3⟩ := c2.store_word ⟨this, 32⟩ (by simp) 16 (by simp) u2
-        obtain ⟨m4, a3, w3, -, c4⟩ := c3.store_word ⟨this, 32⟩ (by simp) 24 (by simp) u3
-        simp only at w0 w1 w2 w3 a0 a1 a2 a3
-        cil_contract_steps [w0, w1, w2, w3, add_formed a0, add_formed a1, add_formed a2, add_formed a3]
-        obtain ⟨framed, readback⟩ := four_limb_writes w0 w1 w2 w3 c4.wellFormed (by simpa using c4.writable ⟨this, 32⟩ (by simp))
+        cil_contract_steps []
+        obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
+          (storedCall_3.writable _ (by simp))
         exact ⟨framed, (), rfl, readback⟩
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
@@ -469,7 +464,6 @@ macro "multiply_proofs" product:ident : command => `(
     change ValidCall m [⟨x, 32⟩] [⟨out, 32⟩] at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, entered, enter⟩ := mbwEntry.checked m x y out valid.wellFormed
     have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have outOld : out.allocation < m.nextIdentity := valid.wellFormed.form_bound outFormed
     have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
     apply WP.enter (by rfl) (by cil_checked_side [xFormed, outFormed]) enter.setup
     cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
@@ -499,7 +493,6 @@ macro "multiply_proofs" product:ident : command => `(
           simp only [BitVec.toNat_ofNat]
           omega
         refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-        dsimp only
         rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
 
 
@@ -512,7 +505,6 @@ macro "multiply_proofs" product:ident : command => `(
     simp only [List.map, wordView] at valid
     obtain ⟨_, _, _, _, _, _, _, _, entered, enter⟩ := mulEntry.checked m x y out valid.wellFormed
     have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have outOld : out.allocation < m.nextIdentity := valid.wellFormed.form_bound outFormed
     have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
     have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
     apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
