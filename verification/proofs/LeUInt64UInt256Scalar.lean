@@ -25,8 +25,7 @@ theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 
   apply WP.enter (by rfl)
     (by simp [checkedValue, numericValue, valueEncoding, Bind.bind, Except.bind, Pure.pure, Except.pure]) enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, leaf_correctness] with middle value called
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]

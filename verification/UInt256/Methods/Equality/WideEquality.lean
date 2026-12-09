@@ -39,8 +39,7 @@ macro "wide_sse_leaf" : tactic => `(tactic| (
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps [leafEntry.frame]
-  refine ⟨Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns (Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _))
   simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
       (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
       (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
@@ -56,8 +55,7 @@ macro "wide_value " callee:term : tactic => `(tactic| (
       Pure.pure, Except.pure, valueEncoding])
     enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, $callee:term]
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [extend_flag]
   have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
   rw [inputValue_of_encoded_read loaded]))
@@ -110,8 +108,7 @@ macro "wide_helper " callee:term : tactic => `(tactic| (
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [$callee:term, helperEntry.frame]
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
 

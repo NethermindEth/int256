@@ -20,8 +20,7 @@ theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1
     (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
     enter.setup
   cil_contract_steps (snapshots := (enter.frame []).snapshots) []
-  refine ⟨frameConfined, _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [(UInt256Proof.Compare.NativeOrder.@mask@ _ _).@part@]
   rfl
 
