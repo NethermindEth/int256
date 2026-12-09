@@ -27,7 +27,9 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
   cil_contract_steps [limbBytes_length _ _ _ _]
-  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
+  refine ⟨(((storage.confined_nil built.framed).widen (fun _ h => nomatch h)).trans (Confined.write written
+    (by simp [limbBytes_length]))).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
+    (), rfl, frameReadback.trans ?_⟩
   simp only [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in

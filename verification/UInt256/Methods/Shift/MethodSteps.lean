@@ -30,7 +30,9 @@ set_option hygiene false in
 /-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
 macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
   cil_contract_steps [BitVec.ofNat_eq_ofNat]
-  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
+  exact ⟨((Confined.ofMemoryBelow walkBelow (Nat.le_refl _) (by have := enter.entryMemory.grown; omega)).trans
+    (Confined.write written (by simp))).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
+    (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
 
 set_option hygiene false in
 /-- Enters the out-parameter shift body with its seven numeric homes and the caller facts the routes use. -/
