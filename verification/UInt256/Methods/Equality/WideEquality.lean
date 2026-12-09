@@ -102,12 +102,7 @@ set_option hygiene false in
 macro "wide_helper " callee:term : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨h0, h1, h2, entered, enter⟩ := helperEntry.checked memory input.left input.right valid.wellFormed
-  have fl : form memory input.left = .ok input.left := valid.input_formed (wordView input.left) (by simp)
-  have fr : form memory input.right = .ok input.right := valid.input_formed (wordView input.right) (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
-    enter.setup
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) [$callee:term, helperEntry.frame]
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, $callee:term, helperEntry.frame]
   cil_contract_returns
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))))
