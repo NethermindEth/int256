@@ -59,7 +59,7 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
     (fresh := [(h1, 32)]) (footprint := []) (by simpa using lastCallHomes.writable.home_bound 1 _ _ rfl)).then_below
     frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
   show _ = _
-  rw [inputValue_below walkBelow (reference := x) (valid.wellFormed.form_bound formedX), h0Value@commute@]
+  rw [h0Value@commute@]
   rfl
 
 end UInt256Proof.@method@
