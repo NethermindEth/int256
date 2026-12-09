@@ -356,9 +356,7 @@ theorem product1x1 (x0 y0 : BitVec 64) :
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
-  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-  all_goals rw [$rules,*]
-  all_goals rfl))
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (by rw [$rules,*] <;> rfl)⟩))
 
 set_option hygiene false in
 /-- Binds `Multiply` and its helpers in `Extracted` and proves each against its contract, ending with
@@ -371,7 +369,6 @@ macro "multiply_proofs" product:ident : command => `(
   theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
     have valid : ValidCall m [] [⟨low, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
-    dsimp only at writable
     obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
     cil_contract_steps [stored]
     exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
@@ -384,8 +381,6 @@ macro "multiply_proofs" product:ident : command => `(
     have valid : ValidCall m [⟨carry, 8⟩] [⟨carry, 8⟩] := ⟨formed, by simpa using ⟨_, readable⟩, by simpa using writable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
     have formC : form m carry = .ok carry := access_reference_valid _ _ _ _ _ writable
-    dsimp only at writable readable
-    have old : carry.allocation < m.nextIdentity := formed.form_bound formC
     apply WP.enter (by rfl) (by cil_checked_side [formC]) enter.setup
     cil_contract_steps (snapshots := LocalSnapshots.empty _ _) []
     refine ⟨frameConfined, x + y, rfl, rfl, frameReadback.trans ?_⟩
@@ -431,7 +426,6 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, out⟩ m ⟨valid, x2, x3, y2, y3⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ := k22Entry.checked m x y out valid.wellFormed
     kernel_walk
-    dsimp only at x2 x3 y2 y3
     rw [x2, x3, y2, y3, ← product2x2]
     rfl
 
@@ -439,7 +433,6 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, out⟩ m ⟨valid, x2, x3⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ := k24Entry.checked m x y out valid.wellFormed
     kernel_walk
-    dsimp only at x2 x3
     rw [x2, x3, ← product2x4]
     rfl
 
@@ -471,8 +464,7 @@ macro "multiply_proofs" product:ident : command => `(
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
       refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-      rw [inputValue_words m x]
-      simp only [signExtend_flag]
+      simp only [inputValue_words m x, signExtend_flag]
       rw [← product_by_word]
       rfl
     · simp only [big, ↓reduceIte]
@@ -486,12 +478,7 @@ macro "multiply_proofs" product:ident : command => `(
         rfl
       · simp only [zero, not_false_eq_true, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
-        have one : y = 1#64 := by
-          apply BitVec.eq_of_toNat_eq
-          have h0 : y.toNat ≠ 0 := fun h => zero (BitVec.eq_of_toNat_eq (by simpa using h))
-          simp only [BitVec.lt_def, BitVec.toNat_ofNat] at big
-          simp only [BitVec.toNat_ofNat]
-          omega
+        have one : y = 1#64 := by bv_omega
         refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
         rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
 
@@ -502,11 +489,10 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem multiply_holds : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program mul := by
     rintro ⟨x, y, out⟩ m ⟨valid, world⟩
-    simp only [List.map, wordView] at valid
     obtain ⟨_, _, _, _, _, _, _, _, entered, enter⟩ := mulEntry.checked m x y out valid.wellFormed
-    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-    have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
+    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp [wordView])
+    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp [wordView])
+    have yFormed := valid.input_formed ⟨y, 32⟩ (by simp [wordView])
     apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
     cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds, mbw_holds, k22_holds, k24_holds, k44_holds]
     split
