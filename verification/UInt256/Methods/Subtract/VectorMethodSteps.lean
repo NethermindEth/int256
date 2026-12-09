@@ -292,42 +292,24 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ :=
       entry.checked memory left right output valid.wellFormed
     have frame := enter.frame [(output, 32)]
-    have snapshots := frame.snapshots
-    have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
-    have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-    have grownE := enter.entryMemory.grown
     have worldE := enter.staticWorld _ valid.wellFormed world
-    have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-    cil_contract_steps (snapshots := snapshots) [enter.setup, binaryArguments, leftOld, rightOld, outputOld]
-    have kept : MemoryBelow memory.nextIdentity memory storedLocal_4 := enter.entryMemory.kept.trans
-      (localBelow.trans (localBelow_1.trans (localBelow_2.trans (localBelow_3.trans localBelow_4))))
+    cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments]
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
     have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
     split
     next guard =>
-      cil_contract_steps (snapshots := localSnapshots_5) [outputOld]
-      have framed := ((Confined.ofMemoryBelow kept (Nat.le_refl _) (by omega)).trans
-        (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)).then_below
-          localBelow_5 localGrown_5
+      cil_contract_steps (snapshots := localSnapshots_5) []
       rw [$guarded,*] at guard
-      refine reporting_finish outputOld framed readback frameLeaveBelow ?_ ?_
-      · rw [$incoming,*]
-        rw [fast_value _ _ guard, lv, rv]
+      refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩
       · rw [$borrow,*]
         rw [fast_reported, fast_flag _ _ guard, lv, rv]
+      · rw [$incoming,*]
+        rw [fast_value _ _ guard, lv, rv]
     next guard =>
-      cil_contract_steps (snapshots := localSnapshots_5) [outputOld, lookup_holds, table_row, bextr_bit]
-      have f1 := (Confined.ofMemoryBelow (footprint := [(output, 32)]) kept (Nat.le_refl _) (by omega)).trans
-        (Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-      have f2 := (f1.then_below (localBelow_5.trans (localBelow_6.trans (localBelow_7.trans (localBelow_8.trans
-        (localBelow_9.trans localBelow_10))))) (by omega)).trans (lastCall.framed.widen (by simp [lookupContract]))
-      have f3 := (f2.then_below localBelow_11 localGrown_11).trans
-        (Confined.write_within written_1 ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩)
-      refine reporting_finish outputOld f3 readback_1 frameLeaveBelow ?_ ?_
-      · rw [$borrow,*]
-        rw [slow_value, lv, rv]
-      · rw [$borrow,*]
-        rw [slow_flag, extend_flag, lv, rv]))
+      cil_contract_steps (snapshots := localSnapshots_5) [lookup_holds, table_row, bextr_bit]
+      refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;> rw [$borrow,*]
+      · rw [slow_flag, extend_flag, lv, rv]
+      · rw [slow_value, lv, rv]))
 
 set_option hygiene false in
 /-- `Subtract` discards the reported borrow of `SubtractImpl`. -/

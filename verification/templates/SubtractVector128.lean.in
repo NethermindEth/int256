@@ -37,7 +37,6 @@ theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.pr
 theorem operand_holds : (operandContract (· - ·) subFlag).Holds Extracted.program operandIndex := by
   sub_operand
 
-set_option maxHeartbeats 4000000 in
 theorem vector_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.program vectorIndex := by
   sub_vector128
 

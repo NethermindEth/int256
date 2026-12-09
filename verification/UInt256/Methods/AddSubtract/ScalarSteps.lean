@@ -199,16 +199,6 @@ def binaryHelper (operation : BitVec 256 → BitVec 256 → BitVec 256) (flag : 
   post i initial final v := v = flagWord (flag (inputValue initial i.left) (inputValue initial i.right)) ∧
     read final i.output 32 1 = .ok (numberBytes (operation (inputValue initial i.left) (inputValue initial i.right)).toNat 32)
 
-/-- Caller memory kept below the frame, then a call confined to the output, then the frame retires. -/
-theorem frame_finish {memory before final : Memory} {frame : Frame} {output : Reference} {bytes : List (BitVec 8)}
-    (outputOld : output.allocation < memory.nextIdentity) (preserved : MemoryBelow memory.nextIdentity memory before)
-    (grows : memory.nextIdentity ≤ before.nextIdentity) (framed : Confined [(output, 32)] before final)
-    (leave : MemoryBelow memory.nextIdentity final (leaveFrame frame final)) (readback : read final output 32 1 = .ok bytes) :
-    Confined [(output, 32)] memory (leaveFrame frame final) ∧ read (leaveFrame frame final) output 32 1 = .ok bytes :=
-  ⟨((Confined.ofMemoryBelow preserved (Nat.le_refl _) grows).trans framed).then_below leave
-    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), (leave.read output outputOld 32 1).trans readback⟩
-
-
 set_option hygiene false in
 /-- `AddWithCarry` against `stepContract`; its two homes are private, so only the carry and sum homes change. -/
 macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
@@ -218,18 +208,10 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   have enter := carryEntry.checked memory x y carry sum formed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(carry, 8), (sum, 8)]
-  have carryOld := formed.access_bound carryWritable
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $facts,*]
-  have grownE := enter.entryMemory.grown
   have sumOld := formed.access_bound sumWritable
-  have kept := enter.entryMemory.kept.trans (localBelow.trans localBelow_1)
   simp only [Nat.add_zero] at written written_1 readback readback_1
-  have framed := ((Confined.ofMemoryBelow (footprint := [(carry, 8), (sum, 8)]) kept (Nat.le_refl _) (by omega)).trans
-    (Confined.write_within written ⟨_, List.mem_cons_self .., rfl, by simp, by simp [numberBytes_length]⟩)).trans
-    (Confined.write_within written_1 ⟨_, by simp, rfl, by simp, by simp [numberBytes_length]⟩)
-  refine ⟨framed.then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), (), rfl,
-    (frameLeaveBelow.read sum sumOld 8 1).trans readback_1, (frameLeaveBelow.read carry carryOld 8 1).trans
-      ((write_preserves_disjoint_read written_1 readback (Or.inl apart)).trans ?_)⟩
+  refine ⟨frameConfined, (), rfl, (frameLeaveBelow.read sum sumOld 8 1).trans readback_1, frameReadback.trans ?_⟩
   rw [carryOut]
   dsimp only
   split <;> split <;> rfl))
@@ -273,8 +255,7 @@ set_option hygiene false in
 macro "operand_leaf " ripple:term : tactic => `(tactic| (
   case postcondition =>
     have r := $ripple
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) call_1.framed frameLeaveBelow call_1.post
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩
+    refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩
     · rw [flagWord_eq]
       first | rw [addFlag] | rw [subFlag]
       rw [inputValue_words]
@@ -289,9 +270,6 @@ macro "operand_frame" : tactic => `(tactic| (
   have enter := operandEntry.checked memory source word output valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(output, 32)]
-  have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have preserved := enter.entryMemory.kept
-  have grown := enter.entryMemory.grown
   let W := (⟨source, 32⟩ : ArgumentView).word memory
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
   split))
@@ -342,23 +320,16 @@ set_option hygiene false in
 /-- A narrow operand delegates to `AddScalarUInt64` with its low word; `swap` commutes when it is the left one. -/
 macro "narrow_leaf " narrow:ident wide:ident swap:tactic : tactic => `(tactic| (
   case postcondition =>
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed frameLeaveBelow call_1.post.2
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
-      simp only [flagWord_extend, inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide),
-        inputValue_below lastCallBelow leftOld, inputValue_below lastCallBelow rightOld] <;>
+    refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;>
+      simp only [flagWord_extend, inputValue_words memory $narrow, words_narrow _ _ _ _ (Decidable.of_not_not $wide)] <;>
       $swap))
 
 set_option hygiene false in
-/-- Enters a binary method's frame and names the caller bounds and the kept memory. -/
+/-- Enters a binary method's frame. -/
 macro "binary_frame " checked:term : tactic => `(tactic| (
   have enter := $checked valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
-  have frame := enter.frame [(output, 32)]
-  have leftOld : left.allocation < memory.nextIdentity := valid.input_bound (input := ⟨left, 32⟩) (by simp)
-  have rightOld : right.allocation < memory.nextIdentity := valid.input_bound (input := ⟨right, 32⟩) (by simp)
-  have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have preserved := enter.entryMemory.kept
-  have grown := enter.entryMemory.grown))
+  have frame := enter.frame [(output, 32)]))
 
 set_option hygiene false in
 /-- Enters a limb helper's frame and names what its walks and leaves use. -/
@@ -371,12 +342,11 @@ set_option hygiene false in
 /-- The four-step limb chain and `StoreLimbs`, closed by `chain` on the words each step read. -/
 macro "chain_finish " chain:ident : tactic => `(tactic| (
   case postcondition =>
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_5.framed frameLeaveBelow call_5.post
     have chain := $chain ((⟨left, 32⟩ : ArgumentView).word memory 0) ((⟨left, 32⟩ : ArgumentView).word memory 8)
       ((⟨left, 32⟩ : ArgumentView).word memory 16) ((⟨left, 32⟩ : ArgumentView).word memory 24)
       ((⟨right, 32⟩ : ArgumentView).word memory 0) ((⟨right, 32⟩ : ArgumentView).word memory 8)
       ((⟨right, 32⟩ : ArgumentView).word memory 16) ((⟨right, 32⟩ : ArgumentView).word memory 24)
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;> simp only [inputValue_words, flagWord_eq, addFlag, subFlag]
+    refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;> simp only [inputValue_words, flagWord_eq, addFlag, subFlag]
     · exact ite_congr (propext (chain.2.trans decide_eq_true_iff.symm)) (fun _ => rfl) (fun _ => rfl)
     · exact congrArg (fun v : BitVec 256 => Except.ok (numberBytes v.toNat 32)) chain.1))
 
@@ -417,11 +387,9 @@ set_option hygiene false in
 macro "scalar_impl" : tactic => `(tactic| (
   scalar_frame (implEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, scalar_holds]
-  obtain ⟨-, readback⟩ := call_1.post
   first
-    | exact ⟨call_1.framed, _, rfl, by simp only [flagWord_extend], readback⟩
-    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed frameLeaveBelow lastCallPost.2
-      exact ⟨framed, _, rfl, by simp only [flagWord_extend], readback⟩))
+    | exact ⟨call_1.framed, _, rfl, by simp only [flagWord_extend], call_1.post.2⟩
+    | exact ⟨frameConfined, _, rfl, by simp only [flagWord_extend], frameReadback⟩))
 
 set_option hygiene false in
 /-- An entry that enters its frame, calls the limb helper and returns its flag (`report`) or nothing. -/
@@ -430,13 +398,10 @@ macro "scalar_entry " helper:term : tactic => `(tactic| (
   simp only [List.map, wordView] at valid
   binary_frame (entry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $helper]
-  obtain ⟨-, readback⟩ := call_1.post
   first
-    | exact ⟨call_1.framed, (), rfl, readback⟩
-    | exact ⟨call_1.framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩
-    | obtain ⟨framed, readback⟩ := frame_finish outputOld preserved grown call_1.framed frameLeaveBelow lastCallPost.2
-      first
-        | exact ⟨framed, (), rfl, readback⟩
-        | exact ⟨framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], readback⟩))
+    | exact ⟨call_1.framed, (), rfl, call_1.post.2⟩
+    | exact ⟨call_1.framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], call_1.post.2⟩
+    | exact ⟨frameConfined, (), rfl, frameReadback⟩
+    | exact ⟨frameConfined, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], frameReadback⟩))
 
 end UInt256Proof.AddSubtractScalar

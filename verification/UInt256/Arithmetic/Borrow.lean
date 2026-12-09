@@ -5,11 +5,6 @@ open CIL UInt256Model
 
 namespace UInt256Proof
 
-@[simp] theorem extend_subtract_choice (p : Prop) [Decidable p] :
-    (if p then BitVec.ofNat 32 1 else BitVec.ofNat 32 0).signExtend 64 =
-      if p then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
-  split <;> rfl
-
 @[irreducible] def borrow (x y c : W64) : W64 :=
   if x.toNat < y.toNat + c.toNat then 1 else 0
 
@@ -55,30 +50,6 @@ theorem borrow_flags_or (x y c : W64) (hc : c.toNat ≤ 1) :
       (c &&& (if x = y then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) = borrow x y c := by
   rw [borrow_initial_flag]
   exact borrow_expression x y c hc
-
-theorem borrow_zero_right (x c : W64) (hc : c.toNat ≤ 1) :
-    borrow x 0 c = if x = 0 then c else 0 := by
-  have hx := x.isLt
-  by_cases hz : x = 0
-  · subst x
-    have hn : c.toNat = 0 ∨ c.toNat = 1 := by omega
-    rcases hn with hn | hn
-    all_goals apply BitVec.eq_of_toNat_eq
-    all_goals simp [borrow, hn]
-  · have hn : x.toNat ≠ 0 := by
-      intro he
-      exact hz (BitVec.eq_of_toNat_eq (by simpa using he))
-    have hnot : ¬ x.toNat < c.toNat := by omega
-    simp [borrow, hnot]
-    intro he
-    have heNat : x.toNat = 0 := by simpa using congrArg BitVec.toNat he
-    exact False.elim (hn heNat)
-
-@[simp] theorem borrow_zero_zero (x : W64) : borrow x 0 0 = 0 := by
-  simp [borrow]
-
-@[simp] theorem borrow_zero_one (x : W64) : borrow x 0 1 = if x = 0 then 1 else 0 := by
-  exact borrow_zero_right x 1 (by decide)
 
 -- The borrow chain is mathematical data; execution must establish these words.
 def differenceWords (a b : Limbs) : Limbs :=

@@ -126,7 +126,7 @@ macro "sub_vector128" : tactic => `(tactic| (
     cil_contract_steps (snapshots := localSnapshots_9) [borrow_holds, stored]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
-    simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
+    simp only [leftLow, leftHigh, rightLow, rightHigh] at guard frameReadback ⊢
     obtain ⟨bytes, flag⟩ := fast_difference _ _ _ _
       (by first
         | (simp only [zip128, lane128_0, lane128_1, sse_incoming_low]; done)
@@ -135,10 +135,7 @@ macro "sub_vector128" : tactic => `(tactic| (
         | (simp only [zip128, lane128_0, lane128_1, sse_incoming_high]; done)
         | (simp only [zip128, lane128_0, lane128_1, adv_incoming]; done))
       guard
-    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
-      written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed frameLeaveBelow readback
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
+    refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;>
       rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]
     · exact flag
     · exact congrArg Except.ok bytes
@@ -149,9 +146,7 @@ macro "sub_vector128" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The wide-operand finish of a Vector128 scalar helper: the vector call's result and flag are the method's. -/
 macro "wide_finish" : tactic => `(tactic| (
-  obtain ⟨framed, readback⟩ := frame_finish outputOld preserved lastCallGrown call_1.framed frameLeaveBelow call_1.post.2
-  simp only [inputValue_below lastCallBelow leftOld, inputValue_below lastCallBelow rightOld] at readback ⊢
-  exact ⟨framed, _, rfl, by first | exact True.intro | simp only [flagWord_extend], readback⟩))
+  exact ⟨frameConfined, _, rfl, by first | exact True.intro | simp only [flagWord_extend], frameReadback⟩))
 
 set_option hygiene false in
 /-- `SubtractScalar` on a Vector128 profile: the narrow right delegation, else `SubtractVector128`. -/

@@ -52,19 +52,4 @@ theorem reportingBinary_flag_refuted {operation : BitVec 256 → BitVec 256 → 
     exact .of_return (input := ⟨left, right, output⟩) call ran
       fun ⟨_, value, returned, chosen, _⟩ => different (by rw [← observed, returned, chosen]; rfl)
 
-/-- A reporting return whose output reads back the operation and whose flag is its predicate. -/
-theorem reporting_finish {operation : BitVec 256 → BitVec 256 → BitVec 256} {flag : BitVec 256 → BitVec 256 → Bool}
-    {program : CIL.Program} {memory final : Memory} {frame : Frame} {left right output : Reference}
-    {bytes : List (BitVec 8)} {value : BitVec 32}
-    (outputOld : output.allocation < memory.nextIdentity) (framed : Confined [(output, 32)] memory final)
-    (readback : read final output 32 1 = .ok bytes) (leave : MemoryBelow memory.nextIdentity final (leaveFrame frame final))
-    (result : bytes = numberBytes (operation (inputValue memory left) (inputValue memory right)).toNat 32)
-    (reported : value = if flag (inputValue memory left) (inputValue memory right) then 1 else 0) :
-    Confined [(output, 32)] memory (leaveFrame frame final) ∧
-      (reportingBinary operation flag program).Returns ⟨left, right, output⟩ memory (leaveFrame frame final)
-        [.scalar (.i32 value)] := by
-  refine ⟨framed.then_below leave (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), value, rfl, reported, ?_⟩
-  show read (leaveFrame frame final) output 32 1 = _
-  rw [leave.read output outputOld, readback, result]
-
 end UInt256Model.Safety
