@@ -242,35 +242,22 @@ macro "arm_vector_enter" : tactic => `(tactic| (
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
   obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
-  have early := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
-    written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
-  have entered := (Confined.ofMemoryBelow (footprint := [(output, 32)]) preserved (Nat.le_refl _) (by omega)).trans
-    early.1
   split))
 
 set_option hygiene false in
 /-- The ARM quiet branch: the early half stores are the result; leaves the flag and byte goals. -/
 macro "arm_vector_quiet" : tactic => `(tactic| (
   cil_contract_steps (snapshots := localSnapshots_13) []
-  simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 early entered ⊢
-  have framed := ((entered.then_below localBelow_11 localGrown_11).then_below localBelow_12 localGrown_12).then_below
-    localBelow_13 localGrown_13
-  have readback := ((localBelow_11.trans (localBelow_12.trans localBelow_13)).read output outputOld 32 1).trans early.2.2
-  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed frameLeaveBelow readback
-  refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
+  simp only [leftLow, leftHigh, rightLow, rightHigh] at guard frameReadback ⊢
+  refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
 
 set_option hygiene false in
 /-- The ARM repair branch: the high half is stored again; leaves the flag and byte goals. -/
 macro "arm_vector_repaired" : tactic => `(tactic| (
   cil_contract_steps (snapshots := localSnapshots_13) []
-  simp only [leftLow, leftHigh, rightLow, rightHigh] at written_1 written_2 written_3 early entered ⊢
-  have between := localBelow_11.trans (localBelow_12.trans (localBelow_13.trans (localBelow_14.trans
-    (localBelow_15.trans (localBelow_16.trans (localBelow_17.trans (localBelow_18.trans localBelow_19)))))))
-  obtain ⟨framed, -, readback⟩ := Confined.repair_upper_write (left := 16) (right := 16) entered early.2.1 between
-    (by omega) outputOld (Nat.le_refl _) written_3 (numberBytes_length _ _) (‹ValidCall _ _ _›).wellFormed
-  obtain ⟨framed, readback⟩ := frame_finish outputOld (MemoryBelow.refl _ memory) (Nat.le_refl _) framed frameLeaveBelow readback
-  refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
+  simp only [leftLow, leftHigh, rightLow, rightHigh] at frameReadback ⊢
+  refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;>
     try rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]))
 
 /-- The incoming carry of the low half: none into lane 0, lane 0's carry into lane 1. -/
@@ -335,8 +322,7 @@ macro "add_operand_arm" : tactic => `(tactic| (
         case postcondition =>
           have r := ripple_arm_3 _ (W 8) (W 16) (W 24) _ (BitVec.not_le.mp c0) (Decidable.of_not_not c1)
             (Decidable.of_not_not c2)
-          obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) call_1.framed frameLeaveBelow call_1.post
-          refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩
+          refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩
           · rw [flagWord_eq, addFlag, inputValue_words]
             by_cases h3 : W 24 + 1#64 = 0#64
             · rw [ite_eq_left_of_eq_true _ _ (eq_true h3), decide_eq_true (r.2.mpr h3)]; rfl
@@ -372,11 +358,8 @@ macro "add_vector128_sse" : tactic => `(tactic| (
     cil_contract_steps (snapshots := localSnapshots_13) [carry_holds, stored]
     obtain ⟨leftLow, leftHigh⟩ := halves_value ((⟨left, 32⟩ : ArgumentView).bytes memory) (by simp)
     obtain ⟨rightLow, rightHigh⟩ := halves_value ((⟨right, 32⟩ : ArgumentView).bytes memory) (by simp)
-    simp only [leftLow, leftHigh, rightLow, rightHigh] at guard written_1 written_2 ⊢
-    obtain ⟨framed, -, readback⟩ := Confined.two_half_writes (‹ValidCall _ _ _›).wellFormed
-      written_1 (numberBytes_length _ _) written_2 (numberBytes_length _ _)
-    obtain ⟨framed, readback⟩ := frame_finish outputOld preserved (by omega) framed frameLeaveBelow readback
-    refine ⟨framed, _, rfl, ?_, readback.trans ?_⟩ <;>
+    simp only [leftLow, leftHigh, rightLow, rightHigh] at guard frameReadback ⊢
+    refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;>
       rw [UInt256Proof.WideComparison.inputValue_byteNumber, UInt256Proof.WideComparison.inputValue_byteNumber]
     · exact (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).2
     · exact congrArg Except.ok (fast_carry _ _ _ _ (by incoming_low) (by incoming_high) guard).1
