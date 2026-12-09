@@ -22,7 +22,7 @@ macro "limbs_store_vector" : tactic => `(tactic| (
 set_option hygiene false in
 /-- Closes a route that stored its limbs through `SetLimbs`: the call's readback is the shift result. -/
 macro "shift_call_finish" dir:term:max whole:num sel:term:max : tactic => `(tactic| (
-  refine shiftOut_finish outputOld lastCallBelow lastCallGrown lastCall.framed lastCall.post frameLeaveBelow ?_
+  refine ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ ?_)⟩
   rw [inputValue_words]
   exact shiftLimbs_result $dir $whole (by decide) _ _ _ _ count (by simpa using $sel)))
 
@@ -35,14 +35,13 @@ macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
     (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
 
 set_option hygiene false in
-/-- Enters the out-parameter shift body with its seven numeric homes and the caller facts the routes use. -/
+/-- Enters the out-parameter shift body with its seven numeric homes and its loop frame. -/
 macro "shift_out_enter" : tactic => `(tactic| (
     rintro ⟨input, count, output⟩ memory ⟨valid, world⟩
     simp only [List.map, wordView] at valid
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, entered, enter⟩ :=
       entry.checked memory input output count valid.wellFormed
     have frame := enter.frame [(output, 32)]
-    have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
 ))
 
 set_option hygiene false in

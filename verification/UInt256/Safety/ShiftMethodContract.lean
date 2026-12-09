@@ -117,20 +117,6 @@ theorem zero_result (direction : Direction) (initial : BitVec 256) (count : BitV
   simp only [result, none]
   decide
 
-/-- Returning through the frame keeps the output bytes and confines the caller's memory to the output. -/
-theorem shiftOut_finish {direction : Direction} {program : CIL.Program} {memory last final : Memory}
-    {frame : Frame} {input output : Reference} {count : BitVec 32} {bytes : List (BitVec 8)}
-    (outputOld : output.allocation < memory.nextIdentity)
-    (kept : MemoryBelow memory.nextIdentity memory last) (grows : memory.nextIdentity ≤ last.nextIdentity)
-    (framed : Confined [(output, 32)] last final) (readback : read final output 32 1 = .ok bytes)
-    (leave : MemoryBelow memory.nextIdentity final (leaveFrame frame final))
-    (value : bytes = numberBytes (result direction (inputValue memory input) count).toNat 32) :
-    Confined [(output, 32)] memory (leaveFrame frame final) ∧
-      (shiftOut direction program).Returns ⟨input, count, output⟩ memory (leaveFrame frame final) [] := by
-  exact ⟨((Confined.ofMemoryBelow kept (Nat.le_refl _) grows).trans framed).then_below leave
-    (Nat.le_of_eq (leaveFrame_nextIdentity frame final).symm), (), rfl,
-    (leave.read output outputOld 32 1).trans (value ▸ readback)⟩
-
 /-- A run whose output denotes another value refutes the out-parameter contract. -/
 theorem shiftOut_refuted {direction : Direction} {program : CIL.Program} {method : Nat} (fuel : Nat)
     (memory : Memory) (input : Reference) (count : BitVec 32) (output : Reference) (actual : BitVec 256)
