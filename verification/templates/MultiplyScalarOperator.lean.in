@@ -1,9 +1,10 @@
 import Extracted
-import UInt256.Safety.MultiplyScalarOperator
+import UInt256.Safety.MultiplyMethodContract
+import UInt256.Safety.ScalarResultContract
 
 namespace UInt256Proof.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
-set_option maxHeartbeats 8000000
+set_option maxHeartbeats 1000000
 
 multiply_proofs product4x4
 
@@ -24,8 +25,7 @@ theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built inv
   cil_contract_steps []
-  refine ⟨(storage.confined_nil built.framed).after_leaveFrame (by simp [storage.fresh]), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [limbBytes]
   congr 3
   apply BitVec.eq_of_toNat_eq
@@ -41,25 +41,17 @@ bind_entry opEntry (memory : Memory) (x : Reference) (w : BitVec @width@) (wellF
 theorem profile_correctness : (readOnlyScalar @first@ @encoding@
     (fun input word => valueEncoding (input * BitVec.ofNat 256 word.toNat)) Extracted.program).Holds Extracted.program 0 := by
   rintro ⟨x, w⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
-  have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
-  dsimp only [readOnlyScalar]
+  have formedX := valid.input_formed ⟨x, 32⟩ (by simp [wordView])
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds, multiply_holds]
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
     rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
     rw [inputValue_of_encoded_read h0Read]
-  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [] with called_1 output_1 call_1
-  have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
-  cil_contract_steps [h1Load]
-  refine ⟨(((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans call_1.framed).forget_fresh
-    (fresh := [(h1, 32)]) (footprint := []) (by simpa using lastCallHomes.writable.home_bound 1 _ _ rfl)).then_below
-    frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
-  show _ = _
-  rw [inputValue_below walkBelow (reference := x) (valid.wellFormed.form_bound formedX), h0Value@commute@]
+  cil_contract_returns
+  rw [h0Value@commute@]
   rfl
 
 end UInt256Proof.@method@

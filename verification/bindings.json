@@ -506,7 +506,6 @@
             "width": "32",
             "first": "false",
             "arguments": "[.reference (.address x), .scalar (CIL.Value.i32 w)]",
-            "inputs": "x, h0",
             "commute": ""
           },
           {
@@ -518,7 +517,6 @@
             "width": "64",
             "first": "false",
             "arguments": "[.reference (.address x), .scalar (CIL.Value.i64 w)]",
-            "inputs": "x, h0",
             "commute": ""
           },
           {
@@ -530,7 +528,6 @@
             "width": "32",
             "first": "true",
             "arguments": "[.scalar (CIL.Value.i32 w), .reference (.address x)]",
-            "inputs": "h0, x",
             "commute": ", BitVec.mul_comm"
           },
           {
@@ -542,7 +539,6 @@
             "width": "64",
             "first": "true",
             "arguments": "[.scalar (CIL.Value.i64 w), .reference (.address x)]",
-            "inputs": "h0, x",
             "commute": ", BitVec.mul_comm"
           }
         ]
