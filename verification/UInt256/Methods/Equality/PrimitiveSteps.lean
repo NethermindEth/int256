@@ -39,7 +39,7 @@ macro "prim_eq_scalar_core" : tactic => `(tactic| (
     apply BitVec.eq_of_toNat_eq
     simp [words_toNat]
     omega
-  rw [homeValue, inputValue_below lastCallBelow (valid.input_bound (input := ⟨this, 32⟩) (by simp [wordView]))]
+  rw [homeValue]
   simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
 
 /-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
