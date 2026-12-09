@@ -24,8 +24,7 @@ theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.
   cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built inv
   cil_contract_steps []
-  refine ⟨(storage.confined_nil built.framed).after_leaveFrame (by simp [storage.fresh]), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   simp only [limbBytes]
   congr 3
   apply BitVec.eq_of_toNat_eq
@@ -46,19 +45,13 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
   have formedX := valid.input_formed ⟨x, 32⟩ (by simp)
   dsimp only [readOnlyScalar]
   apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds, multiply_holds]
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
     rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
     rw [inputValue_of_encoded_read h0Read]
-  cil_contract_call multiply_holds ⟨@inputs@, h1⟩ [] with called_1 output_1 call_1
-  have h1Load := loadLocal_of_read (show read called_1 h1 (localWidth (.aggregate 32)) 1 = _ from call_1.post)
-  cil_contract_steps [h1Load]
-  refine ⟨(((Confined.ofMemoryBelow lastCallBelow (Nat.le_refl _) lastCallGrown).trans call_1.framed).forget_fresh
-    (fresh := [(h1, 32)]) (footprint := []) (by simpa using lastCallHomes.writable.home_bound 1 _ _ rfl)).then_below
-    frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm), _, rfl, ?_⟩
-  show _ = _
+  cil_contract_returns
   rw [h0Value@commute@]
   rfl
 
