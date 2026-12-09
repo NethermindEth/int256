@@ -31,13 +31,8 @@ macro "wide_sse_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨entered, enter⟩ := leafEntry.checked memory input.left input.right valid.wellFormed
   simp only [List.map, wordView] at valid
-  have fl := valid.input_formed ⟨input.left, 32⟩ (by simp)
-  have fr := valid.input_formed ⟨input.right, 32⟩ (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, formValue, checkedAt, Except.mapError, fl, fr, Bind.bind, Except.bind, Pure.pure, Except.pure])
-    enter.setup
-  cil_contract_steps [leafEntry.frame]
-  cil_contract_returns (Confined.frame_round_trip enter.setup (MemoryBelow.refl _ _) (Nat.le_refl _))
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leafEntry.frame]
+  cil_contract_returns (Confined.refl _ _)
   simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
       (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
       (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
