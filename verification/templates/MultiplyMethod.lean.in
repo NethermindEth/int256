@@ -3,7 +3,6 @@ import UInt256.Safety.MultiplyMethodContract
 @imports@
 namespace UInt256Proof.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
-set_option maxHeartbeats 1000000
 
 multiply_proofs product4x4
 
