@@ -104,13 +104,12 @@ set_option hygiene false in
     keeps. -/
 macro "add_enter" : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, h2, h3, entered, enter⟩ := entry.checked memory left right output valid.wellFormed
   have frame := enter.frame [(output, 32)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, prepare_holds]
   have validOut : ValidCall called_1 [] [⟨output, 32⟩] :=
     (⟨frame.wellFormed, fun _ member => by simp at member, fun o member =>
-      (valid.after_enterFrame enter.setup).writable o (by simpa using member)⟩ :
+      (valid.after_enterFrame enter.setup).writable o (by simpa [wordView] using member)⟩ :
       ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)))
 
 set_option hygiene false in
