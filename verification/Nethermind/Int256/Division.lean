@@ -80,7 +80,9 @@ theorem quotient_of_small (x : BitVec 256) (y0 y1 y2 y3 : BitVec 64)
 theorem divisor_zero (y1 y2 y3 : BitVec 64) (fits : (words 0#64 y1 y2 y3).toNat < 2 ^ 64) :
     words 0#64 y1 y2 y3 = 0 := by
   apply BitVec.eq_of_toNat_eq
+  have zero : (0 : BitVec 256).toNat = 0 := rfl
   rw [words_toNat] at fits ⊢
+  rw [zero]
   simp only [BitVec.toNat_ofNat] at fits ⊢
   omega
 

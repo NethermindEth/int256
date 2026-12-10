@@ -339,6 +339,8 @@ jobs:
           lake build
           if ($LASTEXITCODE -ne 0) { throw 'Lean build failed' }
       - name: Check WIP proofs against their extractions
+        # A WIP proof that does not import a failing module still reports its goals.
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./verification/wip.ps1
 

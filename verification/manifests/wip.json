@@ -1,6 +1,17 @@
 {
   "assembly": "../src/artifacts/bin/Nethermind.Int256/release/Nethermind.Int256.dll",
   "entries": [
-    {"name": "DivideScalar", "method": "UInt256::Divide(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)", "proof": "proofs/DivideScalar.lean", "theorem": "Int256Proof.Divide.scalar_correctness"}
+    {
+      "name": "UDivRem2By1Scalar",
+      "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
+      "proof": "proofs/UDivRem2By1Scalar.lean",
+      "theorem": "Int256Proof.UDivRem2By1.scalar_correctness"
+    },
+    {
+      "name": "DivideScalar",
+      "method": "UInt256::Divide(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "proof": "proofs/DivideScalar.lean",
+      "theorem": "Int256Proof.Divide.scalar_correctness"
+    }
   ]
 }
