@@ -13,11 +13,8 @@ set_option hygiene false in
 /-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
 macro "prim_eq_word" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
   cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩))
+  exact ⟨frameConfined, (), rfl, by simpa [wordContract, limbBytes, numberBytes_words, List.append_assoc] using frameReadback⟩))
 
 set_option hygiene false in
 /-- The primitive widens into a private local passed to `leaf_holds`; `coreEntry` binds the body. -/
