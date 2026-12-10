@@ -337,7 +337,7 @@ theorem reciprocalSteps_eq (d v0 : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (hv0 :
     rw [notd, lo] at c'
     simp only [c, ↓reduceIte, BitVec.toNat_sub, BitVec.toNat_add, hi, v3v, one]
     omega
-  · have c' := Nat.le_of_not_lt ((BitVec.lt_def).not.1 c)
+  · have c' := Nat.le_of_not_lt (fun h => c ((BitVec.lt_def).2 h))
     rw [notd, lo] at c'
     simp only [c, ↓reduceIte, BitVec.toNat_sub, BitVec.toNat_add, hi, v3v, zero]
     omega

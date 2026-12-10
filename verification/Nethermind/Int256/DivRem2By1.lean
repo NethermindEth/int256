@@ -164,7 +164,7 @@ theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
         omega
       · rw [hmod, BitVec.toNat_sub, rd]
         omega
-    · have ge := Nat.le_of_not_lt ((BitVec.lt_def).not.1 c1)
+    · have ge := Nat.le_of_not_lt (fun h => c1 ((BitVec.lt_def).2 h))
       have small : R < 2 * d.toNat := by
         by_cases high : 2 ^ 64 - (d.toNat : Int) ≤ low.toNat
         · have := b3 high
@@ -185,7 +185,7 @@ theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
           omega
         · rw [hmod, BitVec.toNat_sub]
           omega
-      · have lt := Nat.lt_of_not_le ((BitVec.le_def).not.1 c2)
+      · have lt := Nat.lt_of_not_le (fun h => c2 ((BitVec.le_def).2 h))
         simp only [c2, ↓reduceIte]
         obtain ⟨hdiv, hmod⟩ := div_mod_of U d.toNat qe r.toNat (by rw [hTd]; omega) lt
         exact ⟨by rw [qv, hdiv], hmod.symm⟩
