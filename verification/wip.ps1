@@ -26,6 +26,8 @@ try {
         $code = $LASTEXITCODE
         '::endgroup::'
         if ($code -eq 0) { "$($entry.name): proved"; continue }
+        $messages = "$output/proof-messages.txt"
+        if (Test-Path $messages) { "::group::$($entry.name) Lean messages"; Get-Content $messages | Select-Object -First 4000; '::endgroup::' }
         $report = "$output/failed.json"
         $kind = if (Test-Path $report) { (Get-Content -Raw $report | ConvertFrom-Json).kind } else { 'unknown' }
         if ($kind -eq 'unsolved-goal') { "::warning::$($entry.name): goals remain open" }

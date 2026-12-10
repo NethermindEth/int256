@@ -45,7 +45,7 @@ set_option hygiene false in
 macro_rules | `(tactic| udiv_tree) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
      split <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
-  | sorry)
+  | (trace_state; sorry))
 
 set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
