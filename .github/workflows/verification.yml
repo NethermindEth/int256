@@ -257,6 +257,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  export:
+    name: Export published contracts
+    needs: [select, prepare]
+    if: needs.select.outputs.contracts == 'true' && needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      LEAN_NUM_THREADS: 2
+      LEANCIL_CERTIFIED_LIBRARY: ${{ github.workspace }}/verification/artifacts/certified-library
+      LEANCIL_CERTIFIED_LIBRARY_SHA256: ${{ needs.prepare.outputs.manifest-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
+        with:
+          lake-package-directory: verification
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: verification/artifacts/certified-library
+      - name: Generate binding sources
+        shell: pwsh
+        run: ./verification/prepare.ps1
+      - name: Certify the exported gates and write the sidecar
+        shell: pwsh
+        run: ./verification/export.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verification/artifacts/Nethermind.Int256.leancil.contracts
+          if-no-files-found: error
+          retention-days: 30
+
   verification:
     name: Verify UInt256
     needs: [select, prepare, verify]
@@ -308,6 +348,12 @@ jobs:
           dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . --module UInt256 `
             --prefix UInt256Model --prefix UInt256Proof --axioms propext,Quot.sound,Classical.choice
           if ($LASTEXITCODE -ne 0) { throw 'Supporting theorem audit failed' }
+          # The published contracts and their EthLib bridge; this also replays the spec vectors and witnesses.
+          dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
+            --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
+            --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed `
+            --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
+          if ($LASTEXITCODE -ne 0) { throw 'Published contract audit failed' }
           'UInt256 contracts and supporting lemmas checked. No compiled-method certificate was produced.'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: always() && steps.sources.outcome == 'success' && needs.select.outputs.count != '0'
