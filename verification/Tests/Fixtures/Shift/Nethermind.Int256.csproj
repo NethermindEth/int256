@@ -8,12 +8,13 @@
     <LeftCase>Lsh</LeftCase><RightCase>Rsh</RightCase>
     <LeftCase Condition="'$(FixtureCase)' == 'LshHelper' or '$(FixtureCase)' == 'LshWrongLane' or '$(FixtureCase)' == 'LshWrongCount' or '$(FixtureCase)' == 'LshEarlyStore'">$(FixtureCase)</LeftCase>
     <RightCase Condition="'$(FixtureCase)' == 'RshWrongDirection'">$(FixtureCase)</RightCase>
+    <DefineConstants Condition="'$(FixtureCase)' == 'SarLogicalTop'">$(DefineConstants);SAR_LOGICAL_TOP</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Support.cs" /><Compile Include="Storage.cs" />
-    <Compile Include="$(LeftCase).cs" /><Compile Include="$(RightCase).cs" />
+    <Compile Include="$(LeftCase).cs" /><Compile Include="$(RightCase).cs" /><Compile Include="Int256Rsh.cs" />
   </ItemGroup>
   <Target Name="ValidateFixtureCase" BeforeTargets="CoreCompile">
-    <Error Condition="'$(FixtureCase)' != 'Baseline' and '$(FixtureCase)' != 'LshHelper' and '$(FixtureCase)' != 'LshWrongLane' and '$(FixtureCase)' != 'LshWrongCount' and '$(FixtureCase)' != 'LshEarlyStore' and '$(FixtureCase)' != 'RshWrongDirection'" Text="Unknown shift fixture case" />
+    <Error Condition="'$(FixtureCase)' != 'Baseline' and '$(FixtureCase)' != 'LshHelper' and '$(FixtureCase)' != 'LshWrongLane' and '$(FixtureCase)' != 'LshWrongCount' and '$(FixtureCase)' != 'LshEarlyStore' and '$(FixtureCase)' != 'RshWrongDirection' and '$(FixtureCase)' != 'SarLogicalTop'" Text="Unknown shift fixture case" />
   </Target>
 </Project>

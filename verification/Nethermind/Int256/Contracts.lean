@@ -126,6 +126,13 @@ def shiftRight (value : BitVec 256) (count : BitVec 32) : BitVec 256 :=
   | none => 0
   | some n => value >>> n
 
+/-- `value` read in two's complement and shifted right by `count`, as `shiftCount` reads it;
+    a count it rejects leaves only the sign. -/
+def arithmeticShiftRight (value : BitVec 256) (count : BitVec 32) : BitVec 256 :=
+  match shiftCount count with
+  | none => value.sshiftRight 256
+  | some n => value.sshiftRight n
+
 /-- `UInt256.Add`: the sum modulo 2^256. -/
 def add : MethodContract Binary Unit := binary (· + ·)
 
@@ -160,6 +167,9 @@ def lsh : MethodContract Shift Unit := shift shiftLeft
 
 /-- `UInt256.Rsh`. -/
 def rsh : MethodContract Shift Unit := shift shiftRight
+
+/-- `Int256.RightShift(in Int256, int, out Int256)`. -/
+def sar : MethodContract Shift Unit := shift arithmeticShiftRight
 
 /-- `UInt256.op_LessThan(in UInt256, in UInt256)`. -/
 def lessThan : MethodContract Pair Bool := predicate fun left right => left.toNat < right.toNat

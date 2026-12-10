@@ -119,4 +119,29 @@ theorem shiftRight_eq (value : U256) (count : BitVec 32) (nonnegative : 0 ≤ co
   simp only [show ¬count.toInt < 0 by omega, ↓reduceIte, exact]
   by_cases below : count.toNat < 256 <;> simp [below]
 
+/-- `Int256.RightShift` is SAR on every count in `[0, 2^31)`. -/
+theorem arithmeticShiftRight_eq (value : U256) (count : BitVec 32) (nonnegative : 0 ≤ count.toInt) :
+    Contracts.arithmeticShiftRight value count = Evm.bitwiseSar (BitVec.ofNat 256 count.toNat) value := by
+  have small : count.toNat < 2 ^ 32 := count.isLt
+  have exact : (BitVec.ofNat 256 count.toNat).toNat = count.toNat := by
+    rw [BitVec.toNat_ofNat]; omega
+  unfold Contracts.arithmeticShiftRight Contracts.shiftCount Evm.bitwiseSar
+  simp only [show ¬count.toInt < 0 by omega, ↓reduceIte, exact, U256.toSigned_eq_toInt]
+  by_cases below : count.toNat < 256
+  · simp only [below, ↓reduceIte, U256.fromSigned, ← BitVec.toInt_sshiftRight, BitVec.ofInt_toInt]
+  · simp only [below, ↓reduceIte]
+    apply BitVec.eq_of_toInt_eq
+    have lower := BitVec.le_toInt value
+    have upper := BitVec.toInt_lt (x := value)
+    rw [BitVec.toInt_sshiftRight]
+    split
+    · rename_i sign
+      rw [show value.toInt >>> 256 = 0 by
+        rw [Int.shiftRight_eq_div_pow]; simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at *; omega]
+      simp
+    · rename_i sign
+      rw [show value.toInt >>> 256 = -1 by
+        rw [Int.shiftRight_eq_div_pow]; simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at *; omega]
+      simp
+
 end Nethermind.Int256.EthLib

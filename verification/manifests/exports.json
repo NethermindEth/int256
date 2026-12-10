@@ -114,6 +114,12 @@
       "method": "Nethermind.Int256.Int256::op_GreaterThan(Nethermind.Int256.Int256&,Nethermind.Int256.Int256&)",
       "contract": "Nethermind.Int256.Contracts.signedGreaterThan",
       "theorem": "Int256Proof.Compare.GtInt256Int256.export_correctness"
+    },
+    {
+      "gate": "SarInt256",
+      "method": "Nethermind.Int256.Int256::RightShift(Nethermind.Int256.Int256&,int,Nethermind.Int256.Int256&)",
+      "contract": "Nethermind.Int256.Contracts.sar",
+      "theorem": "Int256Proof.Sar.export_correctness"
     }
   ]
 }
