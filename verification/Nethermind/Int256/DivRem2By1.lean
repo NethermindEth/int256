@@ -136,7 +136,7 @@ theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
     have c2 : ¬ d ≤ r + d := by rw [BitVec.le_def, rd]; omega
     simp only [c1, c2, ↓reduceIte]
     obtain ⟨hdiv, hmod⟩ := div_mod_of U d.toNat (qe - 1) (r + d).toNat
-      (by rw [Nat.sub_one_mul, hTd, rd]; omega) (by rw [rd]; omega)
+      (by rw [Nat.sub_mul, Nat.one_mul, hTd, rd]; omega) (by rw [rd]; omega)
     refine ⟨?_, hmod.symm⟩
     rw [hdiv, BitVec.toNat_sub, hq, one]
     omega
@@ -176,7 +176,7 @@ theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
       · have le := (BitVec.le_def).1 c2
         simp only [c2, ↓reduceIte]
         obtain ⟨hdiv, hmod⟩ := div_mod_of U d.toNat (qe + 1) (r.toNat - d.toNat)
-          (by rw [Nat.add_one_mul, hTd]; omega) (by omega)
+          (by rw [Nat.add_mul, Nat.one_mul, hTd]; omega) (by omega)
         have bound : qe + 1 < 2 ^ 64 := by
           rw [← hdiv]
           exact Nat.div_lt_of_lt_mul hUD
