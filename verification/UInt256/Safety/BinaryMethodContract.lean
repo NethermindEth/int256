@@ -134,40 +134,6 @@ theorem word_constructs : wordContract.Constructs 32 WordInput.this
     fun input _ => limbBytes input.u0 input.u1 input.u2 input.u3 :=
   ⟨fun _ => rfl, fun _ _ _ _ readback => readback⟩
 
-/-- Four limb writes in order fill the 32 bytes at `this` and change nothing else. -/
-theorem four_limb_writes {m m1 m2 m3 m4 : Memory} {this : Reference} {u0 u1 u2 u3 : BitVec 64}
-    (w0 : write m { this with offset := this.offset + 0 } (numberBytes u0.toNat 8) 1 = .ok m1)
-    (w1 : write m1 { this with offset := this.offset + 8 } (numberBytes u1.toNat 8) 1 = .ok m2)
-    (w2 : write m2 { this with offset := this.offset + 16 } (numberBytes u2.toNat 8) 1 = .ok m3)
-    (w3 : write m3 { this with offset := this.offset + 24 } (numberBytes u3.toNat 8) 1 = .ok m4)
-    (formed : m4.WellFormed) (writable : access m4 this 32 1 true = .ok ()) :
-    Confined [(this, 32)] m m4 ∧ read m4 this 32 1 = .ok (limbBytes u0 u1 u2 u3) := by
-  have length : ∀ v : BitVec 64, (numberBytes v.toNat 8).length = 8 := fun _ => numberBytes_length _ _
-  obtain ⟨allocation, ready⟩ := access_requirements writable
-  have later : ∀ {a b : Memory} {r : Reference} {bytes old : List (BitVec 8)} {start : Nat},
-      write a { this with offset := this.offset + start } bytes 1 = .ok b →
-      read a r 8 1 = .ok old → r.offset + 8 ≤ this.offset + start → read b r 8 1 = .ok old :=
-    fun written readable before => write_preserves_disjoint_read written readable (Or.inr (Or.inl before))
-  have r0 := write_readback _ _ _ _ _ w0
-  have r1 := write_readback _ _ _ _ _ w1
-  have r2 := write_readback _ _ _ _ _ w2
-  have r3 := write_readback _ _ _ _ _ w3
-  rw [length] at r0 r1 r2 r3
-  have two := read_append (left := 8) (right := 8) (ready.slice formed 0 16 (by decide) (by decide)).access
-    (later w3 (later w2 (later w1 r0 (by simp)) (by simp)) (by simp))
-    (by simpa using later w3 (later w2 r1 (by simp)) (by simp))
-  have three := read_append (left := 16) (right := 8) (ready.slice formed 0 24 (by decide) (by decide)).access
-    two (by simpa using later w3 r2 (by simp))
-  have four := read_append (left := 24) (right := 8) (ready.slice formed 0 32 (by decide) (by decide)).access
-    three (by simpa using r3)
-  have covered : ∀ {a b : Memory} {start : Nat} {bytes : List (BitVec 8)},
-      write a { this with offset := this.offset + start } bytes 1 = .ok b → start + bytes.length ≤ 32 →
-      Confined [(this, 32)] a b :=
-    fun written inside => Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp; omega⟩
-  refine ⟨(covered w0 (by simp [length])).trans ((covered w1 (by simp [length])).trans
-    ((covered w2 (by simp [length])).trans (covered w3 (by simp [length])))), ?_⟩
-  simpa [limbBytes, numberBytes_words, List.append_assoc] using four
-
 theorem words_and (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
     words a0 a1 a2 a3 &&& words b0 b1 b2 b3 = words (a0 &&& b0) (a1 &&& b1) (a2 &&& b2) (a3 &&& b3) := by
   simp only [words]; rw [BitVec.and_append, BitVec.and_append, BitVec.and_append]
