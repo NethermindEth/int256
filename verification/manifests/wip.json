@@ -12,6 +12,12 @@
       "method": "UInt256::Reciprocal2By1(ulong)",
       "proof": "proofs/Reciprocal2By1Scalar.lean",
       "theorem": "Int256Proof.Reciprocal2By1.scalar_correctness"
+    },
+    {
+      "name": "DivideBy64BitsScalar",
+      "method": "UInt256::DivideBy64Bits(Nethermind.Int256.UInt256&,ulong,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "proof": "proofs/DivideBy64BitsScalar.lean",
+      "theorem": "Int256Proof.DivideBy64Bits.scalar_correctness"
     }
   ]
 }
