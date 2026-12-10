@@ -59,6 +59,67 @@ proofs. Supporting arithmetic and profile-transport lemmas do not
 replace a certificate for the extracted compiled implementation. Changes to
 shared proofs require recertification against the final source snapshot.
 
+## Published contracts and the EthLib specification
+
+`Nethermind/Int256/` states the gated static `UInt256` methods against the EVM word semantics of
+[ethereum/EthLib](https://github.com/ethereum/EthLib), in a form LeanCIL's `export-contracts` can
+publish, so a caller proof such as the Nethermind EVM can import them instead of extracting
+`Nethermind.Int256`.
+
+| Module | Content |
+| --- | --- |
+| `Contracts.lean` | The published interface: one `MethodContract` per exported method. It imports only the LeanCIL framework. |
+| `Refinement.lean` | Each gate contract implies its published one, for a program with no static fields. |
+| `EthLib.lean` | Each published operation is the EthLib instruction: ADD, SUB, MUL, AND, OR, XOR, NOT, LT, GT, EQ (and their negations), SHL and SHR. |
+| `SpecVectors.lean` | `#guard` checks of the vendored spec on edge vectors. |
+| `Witnesses.lean` | Concrete memories that meet every published precondition. |
+
+`Specs/EthLib/` vendors these EthLib modules verbatim from
+[`c30c67f`](https://github.com/ethereum/EthLib/tree/c30c67f837a0c6f3d042b68d432ff3afec8b9efd)
+(CC0; the licence is next to them): `Base/U256`, its byte-order dependencies, and
+`Execution/Evm/Instructions/{Arithmetic,Bitwise,Comparison}`. They build unchanged on Lean 4.35.0.
+The published contracts are stated on `BitVec 256`, which is EthLib's `U256`, and do not import EthLib.
+A consumer with its own EthLib copy can import them without module collisions.
+
+`SpecVectors.lean` runs the spec on the [EIP-145](https://eips.ethereum.org/EIPS/eip-145#test-cases)
+shift table and on the Yellow Paper edge cases:
+
+- wrap-around;
+- division and remainder by zero;
+- the SDIV overflow of -2^255 / -1;
+- the sign of SMOD;
+- ADDMOD and MULMOD over the exact sum and product;
+- 0^0, SIGNEXTEND and BYTE.
+
+Changing one expected value, such as `div 7 0 = 7`, fails the build.
+
+Every published contract takes readable inputs and a writable output of 32 bytes each, which
+may overlap, plus a valid static registry (`Calling`). It states that:
+
+- the method returns normally;
+- it writes only the output;
+- the output, or the returned `bool`, is the operation applied to the operands' initial values.
+
+A word is read from its 32 bytes least significant first, which is the layout of `UInt256`'s four limbs.
+
+| Contract | Method | EthLib |
+| --- | --- | --- |
+| `add`, `subtract`, `multiply` | `UInt256.Add`, `Subtract`, `Multiply` | `add`, `sub`, `mul` |
+| `addOverflow`, `subtractUnderflow` | `UInt256.AddOverflow`, `SubtractUnderflow` | `add` and whether it wrapped; `sub` and `lessThan` |
+| `and`, `or`, `xor`, `not` | `UInt256.And`, `Or`, `Xor`, `Not` | `bitwiseAnd`, `bitwiseOr`, `bitwiseXor`, `bitwiseNot` |
+| `lsh`, `rsh` | `UInt256.Lsh`, `Rsh` | `bitwiseShl`, `bitwiseShr` for a count in `[0, 2^31)` |
+| `lessThan`, `lessThanOrEqual`, `greaterThan`, `greaterThanOrEqual` | the `in UInt256` ordering operators | `lessThan`, `greaterThan` |
+| `equal`, `notEqual` | `op_Equality`, `op_Inequality` | `equal` |
+
+`lsh` and `rsh` also state the result for a negative count, which is a shift by the count modulo 64.
+The EVM never passes a negative count.
+
+Each exported gate also proves `export_correctness`: the published contract follows from the
+gate's own theorem through `Refinement`, and the gate checks the program's static list is empty.
+`export-contracts` checks each export again with fresh verification and writes the sidecar.
+It needs LeanCIL's projection of struct layouts that implement interfaces
+([LeanCIL#801](https://github.com/NethermindEth/LeanCIL/pull/801)), so CI does not run it yet.
+
 ## Run
 
 Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan.
@@ -73,6 +134,10 @@ Lake selects Lean 4.35.0 using `lean-toolchain`.
 lake build
 dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
   --module UInt256 --prefix UInt256Model --prefix UInt256Proof --axioms propext,Quot.sound,Classical.choice
+dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
+  --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
+  --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses `
+  --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
 
 # Certify scalar Add and run its regression variants.
 dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll gates gates.json --only Add-scalar

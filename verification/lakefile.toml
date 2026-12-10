@@ -1,6 +1,6 @@
 name = "uint256_verification"
 version = "0.1.0"
-defaultTargets = ["UInt256"]
+defaultTargets = ["EthLib", "UInt256", "Nethermind"]
 
 [[require]]
 name = "leancil"
@@ -12,3 +12,16 @@ name = "UInt256"
 
 [[lean_lib]]
 name = "Tests.Fixtures.Equality.Shared"
+
+# ethereum/EthLib modules at c30c67f, vendored verbatim; they keep their own module names, so they build
+# from their own source root.
+[[lean_lib]]
+name = "EthLib"
+srcDir = "Specs/EthLib"
+globs = ["EthLib.+"]
+
+# The published contracts (an export interface, importing only LeanCIL), their refinement from the
+# gate contracts, and their statement against EthLib.
+[[lean_lib]]
+name = "Nethermind"
+globs = ["Nethermind.Int256.+"]

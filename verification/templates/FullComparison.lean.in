@@ -1,5 +1,6 @@
 import Extracted
 import UInt256.Methods.Equality.WideEquality
+import Nethermind.Int256.Refinement
 
 namespace UInt256Proof.Compare.@name@UInt256UInt256
 open CIL.Safety UInt256Model.Safety
@@ -42,5 +43,9 @@ theorem @family@_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl <;>
     first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+
+/-- The published `Nethermind.Int256.Contracts.@export@`. -/
+theorem @family@_export_correctness : Nethermind.Int256.Contracts.@export@.Holds Extracted.program 0 :=
+  Nethermind.Int256.Refinement.predicate (by decide +kernel) @family@_correctness
 
 end UInt256Proof.Compare.@name@UInt256UInt256

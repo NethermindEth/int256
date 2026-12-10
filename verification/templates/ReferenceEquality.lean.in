@@ -1,5 +1,6 @@
 import Extracted
 import UInt256.Methods.Equality.WideEquality
+import Nethermind.Int256.Refinement
 
 namespace UInt256Proof.Equality.@method@
 open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
@@ -28,5 +29,5 @@ theorem @family@_family (profile : CIL.FeatureProfile)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl <;>
     first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
-
+@export@
 end UInt256Proof.Equality.@method@
