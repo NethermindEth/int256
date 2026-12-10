@@ -32,7 +32,7 @@ macro "wide_sse_leaf" : tactic => `(tactic| (
   obtain ⟨entered, enter⟩ := leafEntry.checked memory input.left input.right valid.wellFormed
   simp only [List.map, wordView] at valid
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leafEntry.frame]
-  cil_contract_returns (Confined.refl _ _)
+  cil_contract_returns
   simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
       (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
       (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
