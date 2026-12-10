@@ -42,7 +42,8 @@ set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
   rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
   have valid : ValidCall memory [] [⟨rem, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
-  obtain ⟨home0, entered, enter⟩ := entry.checked memory uh v d ul rem formed
+  have enter := entry.checked memory uh v d ul rem formed
+  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(rem, 8)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, mul64_holds, multiply64]
   sorry
