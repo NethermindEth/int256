@@ -50,6 +50,17 @@ def binary (operation : BitVec 256 → BitVec 256 → BitVec 256) : MethodContra
   post input initial final _ :=
     read final input.output 32 1 = .ok (wordBytes (operation (word initial input.left) (word initial input.right)))
 
+/-- As `binary`, for a nonzero right operand. The EVM gives 0 for a zero divisor or modulus, and
+    the caller handles that case: the method throws `DivideByZeroException` on it. -/
+def nonzeroBinary (operation : BitVec 256 → BitVec 256 → BitVec 256) : MethodContract Binary Unit where
+  args input := [.reference (.address input.left), .reference (.address input.right),
+    .reference (.address input.output)]
+  results _ := []
+  pre input memory := Calling memory [input.left, input.right] [input.output] ∧ word memory input.right ≠ 0
+  footprint input := [(input.output, 32)]
+  post input initial final _ :=
+    read final input.output 32 1 = .ok (wordBytes (operation (word initial input.left) (word initial input.right)))
+
 /-- As `binary`, and the method also returns `flag` of the initial operands as a `bool`. -/
 def reporting (operation : BitVec 256 → BitVec 256 → BitVec 256) (flag : BitVec 256 → BitVec 256 → Bool) :
     MethodContract Binary Bool where
@@ -170,6 +181,9 @@ def rsh : MethodContract Shift Unit := shift shiftRight
 
 /-- `Int256.RightShift(in Int256, int, out Int256)`. -/
 def sar : MethodContract Shift Unit := shift arithmeticShiftRight
+
+/-- `UInt256.Divide`: the quotient rounded down. -/
+def divide : MethodContract Binary Unit := nonzeroBinary (· / ·)
 
 /-- `UInt256.op_LessThan(in UInt256, in UInt256)`. -/
 def lessThan : MethodContract Pair Bool := predicate fun left right => left.toNat < right.toNat

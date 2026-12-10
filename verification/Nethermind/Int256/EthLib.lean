@@ -144,4 +144,15 @@ theorem arithmeticShiftRight_eq (value : U256) (count : BitVec 32) (nonnegative 
         rw [Int.shiftRight_eq_div_pow]; simp only [Nat.reducePow, Nat.reduceSub, Int.reducePow] at *; omega]
       simp
 
+/-- `Divide` is DIV: a BitVec quotient by zero is 0, as DIV's is. -/
+theorem divide_eq : Contracts.divide = Contracts.nonzeroBinary Evm.div := by
+  unfold Contracts.divide
+  congr
+  funext dividend divisor
+  unfold Evm.div
+  split
+  · rename_i zero; subst zero; simp
+  · exact BitVec.eq_of_toNat_eq (by
+      simp [BitVec.toNat_udiv, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) dividend.isLt)])
+
 end Nethermind.Int256.EthLib
