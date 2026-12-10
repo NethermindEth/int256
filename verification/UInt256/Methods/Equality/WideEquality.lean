@@ -10,10 +10,8 @@ open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 /-- A wrapper returning its callee's flag, or the flag's negation, keeps the callee's guarantees. -/
 macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call
-  have swapped := CallingConditions.swap call
-  obtain ⟨valid, world⟩ := call
-  cil_contract_steps [$callee:term, swapped] with middle value called
-  cil_contract_returns called.framed
+  cil_contract_steps [$callee:term, CallingConditions.swap call]
+  cil_contract_returns
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
