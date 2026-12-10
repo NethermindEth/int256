@@ -185,6 +185,37 @@ def sar : MethodContract Shift Unit := shift arithmeticShiftRight
 /-- `UInt256.Divide`: the quotient rounded down. -/
 def divide : MethodContract Binary Unit := nonzeroBinary (· / ·)
 
+/-- `UInt256.Mod`: the remainder. -/
+def modulo : MethodContract Binary Unit := nonzeroBinary (· % ·)
+
+/-- The arguments of `Method(in UInt256 left, in UInt256 right, in UInt256 modulus, out UInt256 output)`. -/
+structure Ternary where
+  left : Reference
+  right : Reference
+  modulus : Reference
+  output : Reference
+
+/-- For a nonzero modulus, the method returns, writes only `output`, and `output` holds `operation`
+    of the initial operands. The method throws `DivideByZeroException` on a zero modulus. -/
+def nonzeroTernary (operation : BitVec 256 → BitVec 256 → BitVec 256 → BitVec 256) :
+    MethodContract Ternary Unit where
+  args input := [.reference (.address input.left), .reference (.address input.right),
+    .reference (.address input.modulus), .reference (.address input.output)]
+  results _ := []
+  pre input memory := Calling memory [input.left, input.right, input.modulus] [input.output] ∧
+    word memory input.modulus ≠ 0
+  footprint input := [(input.output, 32)]
+  post input initial final _ := read final input.output 32 1 = .ok
+    (wordBytes (operation (word initial input.left) (word initial input.right) (word initial input.modulus)))
+
+/-- `UInt256.AddMod`: the sum modulo `m`, without wrapping first. -/
+def addMod : MethodContract Ternary Unit :=
+  nonzeroTernary fun x y m => BitVec.ofNat 256 ((x.toNat + y.toNat) % m.toNat)
+
+/-- `UInt256.MultiplyMod`: the product modulo `m`, without wrapping first. -/
+def mulMod : MethodContract Ternary Unit :=
+  nonzeroTernary fun x y m => BitVec.ofNat 256 ((x.toNat * y.toNat) % m.toNat)
+
 /-- `UInt256.op_LessThan(in UInt256, in UInt256)`. -/
 def lessThan : MethodContract Pair Bool := predicate fun left right => left.toNat < right.toNat
 

@@ -155,4 +155,45 @@ theorem divide_eq : Contracts.divide = Contracts.nonzeroBinary Evm.div := by
   · exact BitVec.eq_of_toNat_eq (by
       simp [BitVec.toNat_udiv, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) dividend.isLt)])
 
+/-- Two operations that agree on every nonzero divisor give interchangeable `nonzeroBinary` contracts. -/
+theorem nonzeroBinary_refines {f g : BitVec 256 → BitVec 256 → BitVec 256}
+    (agree : ∀ x y, y ≠ 0 → f x y = g x y) :
+    (Contracts.nonzeroBinary f).Refines (Contracts.nonzeroBinary g) :=
+  ⟨fun _ => rfl, fun _ => rfl, fun _ _ permitted => permitted,
+    fun _ _ _ entry member => ⟨entry, member, CIL.Safety.Within.refl entry⟩,
+    fun _ _ _ _ ⟨_, nonzero⟩ _ post => by
+      simp only [Contracts.nonzeroBinary] at post ⊢
+      rw [post, agree _ _ nonzero]⟩
+
+/-- Two operations that agree on every nonzero modulus give interchangeable `nonzeroTernary` contracts. -/
+theorem nonzeroTernary_refines {f g : BitVec 256 → BitVec 256 → BitVec 256 → BitVec 256}
+    (agree : ∀ x y m, m ≠ 0 → f x y m = g x y m) :
+    (Contracts.nonzeroTernary f).Refines (Contracts.nonzeroTernary g) :=
+  ⟨fun _ => rfl, fun _ => rfl, fun _ _ permitted => permitted,
+    fun _ _ _ entry member => ⟨entry, member, CIL.Safety.Within.refl entry⟩,
+    fun _ _ _ _ ⟨_, nonzero⟩ _ post => by
+      simp only [Contracts.nonzeroTernary] at post ⊢
+      rw [post, agree _ _ _ nonzero]⟩
+
+/-- `Mod` is MOD wherever the method returns: a BitVec remainder by zero is the dividend, MOD's is 0,
+    and the method throws there. -/
+theorem modulo_refines : Contracts.modulo.Refines (Contracts.nonzeroBinary Evm.mod) :=
+  nonzeroBinary_refines fun x y nonzero => by
+    unfold Evm.mod
+    rw [if_neg nonzero]
+    exact BitVec.eq_of_toNat_eq (by
+      simp [BitVec.toNat_umod, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) x.isLt)])
+
+/-- `AddMod` is ADDMOD on a nonzero modulus. -/
+theorem addMod_refines : Contracts.addMod.Refines (Contracts.nonzeroTernary Evm.addmod) :=
+  nonzeroTernary_refines fun _ _ _ nonzero => by
+    unfold Evm.addmod
+    rw [if_neg nonzero]
+
+/-- `MultiplyMod` is MULMOD on a nonzero modulus. -/
+theorem mulMod_refines : Contracts.mulMod.Refines (Contracts.nonzeroTernary Evm.mulmod) :=
+  nonzeroTernary_refines fun _ _ _ nonzero => by
+    unfold Evm.mulmod
+    rw [if_neg nonzero]
+
 end Nethermind.Int256.EthLib

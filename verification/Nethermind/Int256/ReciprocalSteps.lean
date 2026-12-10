@@ -2,9 +2,6 @@ import Nethermind.Int256.ReciprocalSeed
 
 /-! The error bound of each refinement step of `Reciprocal2By1`, in exact integer arithmetic. -/
 
--- The casts of the wide power-of-two literals below unfold deeper than the default limit.
-set_option maxRecDepth 16384
-
 namespace Nethermind.Int256.Division
 
 theorem square_nonneg (x : Int) : 0 ≤ x * x := by
@@ -101,33 +98,32 @@ theorem step2 (v1 e1 D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64)
   have identity : (2 ^ 47 : Int) * (2 ^ 97 - (2 ^ 13 * v1 + q) * D) =
       2 ^ 24 * (e1 * e1) + v1 * e1 * δ + 2 ^ 60 * (v1 * δ) + m * D := by
     have hD : (D : Int) = 2 ^ 24 * d40 - δ := by omega
-    have herr := congrArg (fun n : Nat => (n : Int)) error
-    have hP := congrArg (fun n : Nat => (n : Int)) split
-    push_cast at herr hP
+    have herr : (v1 : Int) * d40 + e1 = 2 ^ 60 := by rw [← Int.natCast_mul]; omega
+    have hP : (2 ^ 47 : Int) * q + m = v1 * e1 := by rw [← Int.natCast_mul]; omega
     rw [hD]
     grind
   have a1 : (e1 : Int) * e1 ≤ (29 * 2 ^ 38) * (29 * 2 ^ 38) := by
     have := Nat.mul_le_mul e1hi e1hi
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have a2 : (v1 : Int) * e1 * δ ≤ (2097151 * (29 * 2 ^ 38)) * 2 ^ 24 := by
     have := Nat.mul_le_mul Plt (show δ ≤ 2 ^ 24 by omega)
-    exact_mod_cast this
+    rw [← Int.natCast_mul, ← Int.natCast_mul]; omega
   have a3 : (v1 : Int) * δ ≤ 2 ^ 21 * 2 ^ 24 := by
     have := Nat.mul_le_mul (Nat.le_of_lt v1lt) (show δ ≤ 2 ^ 24 by omega)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have a4 : (1 : Int) ≤ v1 * δ := by
     have := Nat.mul_le_mul v1pos (show 1 ≤ δ by omega)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have a5 : (m : Int) * D ≤ 140737488355327 * D := by
     have := Nat.mul_le_mul_right D (show m ≤ 140737488355327 by omega)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have a6 : (0 : Int) ≤ v1 * e1 * δ := by
     have := Nat.zero_le (v1 * e1 * δ)
-    exact_mod_cast this
+    rw [← Int.natCast_mul, ← Int.natCast_mul]; omega
   have a7 : (0 : Int) ≤ e1 * e1 := square_nonneg _
   have a8 : (0 : Int) ≤ m * D := by
     have := Nat.zero_le (m * D)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   generalize hV : (2 ^ 13 * v1 + q) * D = V
   have product : (V : Int) = (2 ^ 13 * (v1 : Int) + q) * D := by rw [← hV]; simp
   rw [← product] at identity
@@ -145,30 +141,29 @@ theorem step3 (v2 e e2 s D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) (h97 : v
   generalize hm : v2 * e % 2 ^ 65 = m at split rest
   have identity : (2 ^ 66 : Int) * (2 ^ 128 - (2 ^ 31 * v2 + q) * D) =
       e2 * e2 + s * (2 ^ 97 - e2) + 2 * (m * D) := by
-    have h97' := congrArg (fun n : Nat => (n : Int)) h97
-    have he' := congrArg (fun n : Nat => (n : Int)) he
-    have split' := congrArg (fun n : Nat => (n : Int)) split
-    push_cast at h97' he' split'
+    have h97' : (v2 : Int) * D + e2 = 2 ^ 97 := by rw [← Int.natCast_mul]; omega
+    have he' : 2 * (e : Int) + s = e2 := by omega
+    have split' : (2 ^ 65 : Int) * q + m = v2 * e := by rw [← Int.natCast_mul]; omega
     grind
   have b1 : (1 : Int) ≤ e2 * e2 := by
     have := Nat.mul_le_mul e2lo e2lo
-    exact_mod_cast this
-  have b2 : (e2 : Int) * e2 ≤ (D + 2 ^ 63) * (D + 2 ^ 63) := by
+    rw [← Int.natCast_mul]; omega
+  have b2 : (e2 : Int) * e2 ≤ D * D + 2 ^ 64 * D + 2 ^ 126 := by
     have := Nat.mul_le_mul (Nat.le_of_lt e2hi) (Nat.le_of_lt e2hi)
-    exact_mod_cast this
-  have b3 : ((D : Int) + 2 ^ 63) * (D + 2 ^ 63) = D * D + 2 ^ 64 * D + 2 ^ 126 := by grind
+    have square : (D + 2 ^ 63) * (D + 2 ^ 63) = D * D + 2 ^ 64 * D + 2 ^ 126 := by grind
+    rw [← Int.natCast_mul, ← Int.natCast_mul]; omega
   have b4 : (D : Int) * D ≤ 2 ^ 64 * D := by
     have := Nat.mul_le_mul_right D (Nat.le_of_lt hi)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have b5 : (0 : Int) ≤ s * (2 ^ 97 - e2) := Int.mul_nonneg (by omega) (by omega)
   have b6 : (s : Int) * (2 ^ 97 - e2) ≤ 2 ^ 97 := by
     rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hs with h | h <;> subst h <;> simp <;> omega
   have b7 : (m : Int) * D ≤ 36893488147419103231 * D := by
     have := Nat.mul_le_mul_right D (show m ≤ 36893488147419103231 by omega)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   have b8 : (0 : Int) ≤ m * D := by
     have := Nat.zero_le (m * D)
-    exact_mod_cast this
+    rw [← Int.natCast_mul]; omega
   generalize hU : (2 ^ 31 * v2 + q) * D = U
   have product : (U : Int) = (2 ^ 31 * (v2 : Int) + q) * D := by rw [← hU]; simp
   rw [← product] at identity

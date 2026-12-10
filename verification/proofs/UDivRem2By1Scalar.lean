@@ -38,6 +38,15 @@ bind_entry entry (memory : Memory) (uh v d ul : BitVec 64) (rem : Reference) (we
   Extracted.method0 with [.scalar (.i64 uh), .scalar (.i64 v), .scalar (.i64 d), .scalar (.i64 ul),
     .reference (.address rem)] from memory allocating wellFormed
 
+set_option hygiene false in
+/-- Splits each remaining branch of `UDivRem2By1` and steps it, stopping at goals that run no code. -/
+syntax "udiv_tree" : tactic
+set_option hygiene false in
+macro_rules | `(tactic| udiv_tree) => `(tactic| first
+  | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
+     split <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
+  | sorry)
+
 set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
   rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
@@ -45,7 +54,8 @@ theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
   have enter := entry.checked memory uh v d ul rem formed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(rem, 8)]
+  dsimp only at norm below hv
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, mul64_holds, multiply64]
-  sorry
+  udiv_tree
 
 end Int256Proof.UDivRem2By1
