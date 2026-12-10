@@ -12,11 +12,8 @@ set_option hygiene false in
 /-- `SetLimbs` stores the four limbs with scalar stores. -/
 macro "limbs_store_scalar" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
   cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩))
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (numberBytes_words _ _ _ _).symm)⟩))
 
 set_option hygiene false in
 /-- The scalar body: limbwise operations (`facts` prove helper calls), the limbs built through `word`
@@ -27,9 +24,7 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
   cil_contract_steps [limbBytes_length _ _ _ _]
-  refine ⟨(((storage.confined_nil built.framed).widen (fun _ h => nomatch h)).trans (Confined.write written
-    (by simp [limbBytes_length]))).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
-    (), rfl, frameReadback.trans ?_⟩
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   simp only [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in
@@ -37,7 +32,7 @@ set_option hygiene false in
 macro "bitwise_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   cil_contract_steps [binaryArguments]
-  refine ⟨Confined.write written (by simp [numberBytes_length]), (), rfl, readback.trans ?_⟩
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   simp only [inputValue_bytes, UInt256Model.Bitwise.applyBinary, wordView]))
 
 set_option hygiene false in
@@ -70,7 +65,7 @@ macro "operator_steps" checked:term:max callee:term:max "[" operands:term:max* "
   intro input memory ⟨valid, world⟩
   obtain ⟨home, entered, enter⟩ := $checked memory $operands* valid.wellFormed
   cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, $callee]
-  exact ⟨frameConfined, _, rfl, rfl⟩))
+  cil_contract_returns))
 
 set_option hygiene false in
 /-- Carries `holds` to every profile whose vector-acceleration flag is `storageProfile`'s; `contract`
