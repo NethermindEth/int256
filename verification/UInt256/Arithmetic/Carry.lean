@@ -7,10 +7,6 @@ namespace UInt256Proof
 @[irreducible] def carry (x y c : W64) : W64 :=
   BitVec.ofNat 64 ((x.toNat + y.toNat + c.toNat) / 2^64)
 
-@[simp] theorem extend_choice (p : Prop) [Decidable p] :
-    (if p then BitVec.ofNat 32 1 else BitVec.ofNat 32 0).signExtend 64 =
-      if p then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
-  split <;> rfl
 theorem carry_nat (x y c : W64) (hc : c.toNat ≤ 1) :
     (x + y + c).toNat + 2^64 *
       ((if x + y < x then 1 else 0) + (if x + y + c < x + y then 1 else 0)) =
