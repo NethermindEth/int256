@@ -310,7 +310,7 @@ jobs:
           retention-days: 30
 
   lean-build:
-    name: Build Lean modules and WIP proofs
+    name: Build Lean modules
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -338,15 +338,46 @@ jobs:
           # A sorry only warns here; the audit and gates reject it wherever a published theorem uses it.
           lake build
           if ($LASTEXITCODE -ne 0) { throw 'Lean build failed' }
+
+  lean-wip:
+    name: Check WIP proofs
+    # Separate from lean-build so a module error is readable before the WIP proofs finish, and run
+    # against the prepared library so each entry does not rebuild it.
+    needs: [select, prepare]
+    if: needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      LEAN_NUM_THREADS: 4
+      LEANCIL_CERTIFIED_LIBRARY: ${{ github.workspace }}/verification/artifacts/certified-library
+      LEANCIL_CERTIFIED_LIBRARY_SHA256: ${{ needs.prepare.outputs.manifest-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
+        with:
+          lake-package-directory: verification
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: verification/artifacts/certified-library
+      - name: Generate binding sources
+        shell: pwsh
+        run: ./verification/prepare.ps1
       - name: Check WIP proofs against their extractions
-        # A WIP proof that does not import a failing module still reports its goals.
-        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./verification/wip.ps1
 
   verification:
     name: Verify UInt256
-    needs: [select, prepare, verify, lean-build]
+    needs: [select, prepare, verify, lean-build, lean-wip]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -432,8 +463,10 @@ jobs:
           VERIFY_RESULT: ${{ needs.verify.result }}
           RESULTS_OUTCOME: ${{ steps.results.outcome }}
           LEAN_BUILD_RESULT: ${{ needs.lean-build.result }}
+          LEAN_WIP_RESULT: ${{ needs.lean-wip.result }}
         run: |
-          if ($env:LEAN_BUILD_RESULT -ne 'success') { throw 'Lean module or WIP proof build failed' }
+          if ($env:LEAN_BUILD_RESULT -ne 'success') { throw 'Lean module build failed' }
+          if ($env:LEAN_WIP_RESULT -notin @('success', 'skipped')) { throw 'WIP proof check failed' }
           if ($env:SELECT_RESULT -ne 'success') { throw 'Gate selection failed' }
           if (([int]$env:GROUP_COUNT -gt 0 -or $env:CONTRACTS_SELECTED -eq 'true') -and $env:PREPARE_RESULT -ne 'success') {
             throw 'Shared library certification did not pass'

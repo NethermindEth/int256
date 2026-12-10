@@ -210,10 +210,11 @@ always runs and requires every selected check to pass.
 A manual dispatch can name gates in its `only` input (ids or id prefixes, space-separated); it
 then verifies just those rows and skips the contract export and audit.
 
-The `lean-build` job runs on every run. It builds every library module with `lake build`, where a
-`sorry` only warns, then runs `wip.ps1`: each proof in `manifests/wip.json`, which has no gate yet,
-is extracted and checked with `leancil verify --goals`. Open goals are listed and pass; a Lean
-error fails. A proof moves from `manifests/wip.json` to `gates.json` once it closes.
+The `lean-build` job runs on every run and builds every library module with `lake build`, where a
+`sorry` only warns. Beside it, the `lean-wip` job runs `wip.ps1` against the run's certified
+library: each proof in `manifests/wip.json`, which has no gate yet, is extracted and checked with
+`leancil verify --goals`. Open goals are listed and pass; a Lean error fails. A proof moves from
+`manifests/wip.json` to `gates.json` once it closes.
 
 CI builds and kernel-checks the shared LeanCIL library once per run; certificate jobs validate the
 producer's manifest digest before reusing it. The plan divides the selected rows into at most
