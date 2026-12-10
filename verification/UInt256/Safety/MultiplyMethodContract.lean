@@ -303,11 +303,7 @@ def addCarry : MethodContract (CIL.W64 × CIL.W64 × Reference × CIL.W64) CIL.W
 set_option hygiene false in
 /-- Steps a schoolbook kernel from its entry to `StoreProduct`, leaving the stored bytes to match. -/
 macro "kernel_walk" : tactic => `(tactic| (
-  have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-  have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-  have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
-  apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, addc_holds, store_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, addc_holds, store_holds]
   refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
@@ -368,7 +364,6 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
-    have valid : ValidCall m [] [⟨low, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
     obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
     cil_contract_steps [stored]
     exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
@@ -378,7 +373,6 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem addc_holds : addCarry.Holds Extracted.program addc := by
     rintro ⟨x, y, carry, c⟩ m ⟨formed, writable, readable⟩
-    have valid : ValidCall m [⟨carry, 8⟩] [⟨carry, 8⟩] := ⟨formed, by simpa using ⟨_, readable⟩, by simpa using writable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
     have formC : form m carry = .ok carry := access_reference_valid _ _ _ _ _ writable
     apply WP.enter (by rfl) (by cil_checked_side [formC]) enter.setup
@@ -398,11 +392,9 @@ macro "multiply_proofs" product:ident : command => `(
         (), rfl, readback⟩
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-        have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
         cil_contract_steps []
-        obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-          (storedCall_3.writable _ (by simp))
-        exact ⟨framed, (), rfl, readback⟩
+        cil_contract_returns
+        simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
       exact ⟨call.framed, (), rfl, call.post⟩
@@ -438,7 +430,6 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem k44_holds : kernel4x4.Holds Extracted.program k44 := by
     rintro ⟨x, y, out⟩ m valid
-    change ValidCall _ _ _ at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ :=
       k44Entry.checked m x y out valid.wellFormed
     kernel_walk
@@ -454,12 +445,8 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mbw_holds : byWordContract.Holds Extracted.program mbw := by
     rintro ⟨x, y, out⟩ m valid
-    change ValidCall m [⟨x, 32⟩] [⟨out, 32⟩] at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, entered, enter⟩ := mbwEntry.checked m x y out valid.wellFormed
-    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-    apply WP.enter (by rfl) (by cil_checked_side [xFormed, outFormed]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, store_holds]
     by_cases big : 1#64 < y
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
@@ -490,11 +477,7 @@ macro "multiply_proofs" product:ident : command => `(
   theorem multiply_holds : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program mul := by
     rintro ⟨x, y, out⟩ m ⟨valid, world⟩
     obtain ⟨_, _, _, _, _, _, _, _, entered, enter⟩ := mulEntry.checked m x y out valid.wellFormed
-    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp [wordView])
-    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp [wordView])
-    have yFormed := valid.input_formed ⟨y, 32⟩ (by simp [wordView])
-    apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds, mbw_holds, k22_holds, k24_holds, k44_holds]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, store_holds, mbw_holds, k22_holds, k24_holds, k44_holds]
     split
     next wide =>
       cil_contract_steps (snapshots := localSnapshots_5) [mbw_holds, k22_holds, k24_holds, k44_holds]

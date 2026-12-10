@@ -11,11 +11,9 @@ multiply_proofs product4x4
 bind_method ctor ctorBody := "System.Void Nethermind.Int256.UInt256::.ctor(System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
 theorem word_holds : wordContract.Holds Extracted.program ctor := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
   cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩
+  cil_contract_returns
+  simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
 
 bind_method implicit implicitBody := @implicit@
 theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.ofNat 256 w.toNat)).Holds
@@ -42,9 +40,7 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
     (fun input word => valueEncoding (input * BitVec.ofNat 256 word.toNat)) Extracted.program).Holds Extracted.program 0 := by
   rintro ⟨x, w⟩ memory ⟨valid, world⟩
   obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
-  have formedX := valid.input_formed ⟨x, 32⟩ (by simp [wordView])
-  apply WP.enter (by rfl) (by cil_checked_side [formedX]) enter.setup
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [implicit_holds, multiply_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, implicit_holds, multiply_holds]
   have h0Read := write_readback _ _ _ _ _ localWrite
   have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
