@@ -6,5 +6,6 @@
     <CompareCase Include="ComparisonSigned" Symbol="COMPARISON_SIGNED" />
     <CompareCase Include="ComparisonWrongLane" Symbol="COMPARISON_WRONG_LANE" />
     <CompareCase Include="ThreeWayAlternative" Symbol="THREE_WAY_ALTERNATIVE" />
+    <CompareCase Include="Int256UnsignedTop" Symbol="INT256_UNSIGNED_TOP" />
   </ItemGroup>
 </Project>

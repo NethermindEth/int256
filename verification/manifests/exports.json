@@ -1,0 +1,119 @@
+{
+  "source": "Exported scalar UInt256 methods: export.ps1 certifies each gate's scalar production row, then export-contracts checks its export_correctness theorem against the published contract.",
+  "exports": [
+    {
+      "gate": "Add-scalar",
+      "method": "Nethermind.Int256.UInt256::Add(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.add",
+      "theorem": "UInt256Proof.Add.export_correctness"
+    },
+    {
+      "gate": "AddOverflow-scalar",
+      "method": "Nethermind.Int256.UInt256::AddOverflow(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.addOverflow",
+      "theorem": "UInt256Proof.Add.export_correctness"
+    },
+    {
+      "gate": "Subtract-scalar",
+      "method": "Nethermind.Int256.UInt256::Subtract(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.subtract",
+      "theorem": "UInt256Proof.Subtract.export_correctness"
+    },
+    {
+      "gate": "SubtractUnderflow-scalar",
+      "method": "Nethermind.Int256.UInt256::SubtractUnderflow(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.subtractUnderflow",
+      "theorem": "UInt256Proof.Subtract.export_correctness"
+    },
+    {
+      "gate": "Multiply",
+      "method": "Nethermind.Int256.UInt256::Multiply(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.multiply",
+      "theorem": "UInt256Proof.Multiply.export_correctness"
+    },
+    {
+      "gate": "And-scalar",
+      "method": "Nethermind.Int256.UInt256::And(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.and",
+      "theorem": "UInt256Proof.And.scalar_export_correctness"
+    },
+    {
+      "gate": "Or-scalar",
+      "method": "Nethermind.Int256.UInt256::Or(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.or",
+      "theorem": "UInt256Proof.Or.scalar_export_correctness"
+    },
+    {
+      "gate": "Xor-scalar",
+      "method": "Nethermind.Int256.UInt256::Xor(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.xor",
+      "theorem": "UInt256Proof.Xor.scalar_export_correctness"
+    },
+    {
+      "gate": "Not-scalar",
+      "method": "Nethermind.Int256.UInt256::Not(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.not",
+      "theorem": "UInt256Proof.Not.scalar_export_correctness"
+    },
+    {
+      "gate": "Lsh-scalar",
+      "method": "Nethermind.Int256.UInt256::Lsh(Nethermind.Int256.UInt256&,int,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.lsh",
+      "theorem": "UInt256Proof.Lsh.scalar_export_correctness"
+    },
+    {
+      "gate": "Rsh-scalar",
+      "method": "Nethermind.Int256.UInt256::Rsh(Nethermind.Int256.UInt256&,int,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.rsh",
+      "theorem": "UInt256Proof.Rsh.scalar_export_correctness"
+    },
+    {
+      "gate": "LtUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_LessThan(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.lessThan",
+      "theorem": "UInt256Proof.Compare.LtUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "LeUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_LessThanOrEqual(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.lessThanOrEqual",
+      "theorem": "UInt256Proof.Compare.LeUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "GtUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_GreaterThan(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.greaterThan",
+      "theorem": "UInt256Proof.Compare.GtUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "GeUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_GreaterThanOrEqual(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.greaterThanOrEqual",
+      "theorem": "UInt256Proof.Compare.GeUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "EqUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_Equality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.equal",
+      "theorem": "UInt256Proof.Equality.EqUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "NeUInt256UInt256-scalar",
+      "method": "Nethermind.Int256.UInt256::op_Inequality(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "contract": "Nethermind.Int256.Contracts.notEqual",
+      "theorem": "UInt256Proof.Equality.NeUInt256UInt256.scalar_export_correctness"
+    },
+    {
+      "gate": "LtInt256Int256",
+      "method": "Nethermind.Int256.Int256::op_LessThan(Nethermind.Int256.Int256&,Nethermind.Int256.Int256&)",
+      "contract": "Nethermind.Int256.Contracts.signedLessThan",
+      "theorem": "Int256Proof.Compare.LtInt256Int256.export_correctness"
+    },
+    {
+      "gate": "GtInt256Int256",
+      "method": "Nethermind.Int256.Int256::op_GreaterThan(Nethermind.Int256.Int256&,Nethermind.Int256.Int256&)",
+      "contract": "Nethermind.Int256.Contracts.signedGreaterThan",
+      "theorem": "Int256Proof.Compare.GtInt256Int256.export_correctness"
+    }
+  ]
+}

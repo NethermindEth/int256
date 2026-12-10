@@ -61,7 +61,7 @@ shared proofs require recertification against the final source snapshot.
 
 ## Published contracts and the EthLib specification
 
-`Nethermind/Int256/` states the gated static `UInt256` methods against the EVM word semantics of
+`Nethermind/Int256/` states the gated static `UInt256` and `Int256` methods against the EVM word semantics of
 [ethereum/EthLib](https://github.com/ethereum/EthLib), in a form LeanCIL's `export-contracts` can
 publish, so a caller proof such as the Nethermind EVM can import them instead of extracting
 `Nethermind.Int256`.
@@ -70,7 +70,8 @@ publish, so a caller proof such as the Nethermind EVM can import them instead of
 | --- | --- |
 | `Contracts.lean` | The published interface: one `MethodContract` per exported method. It imports only the LeanCIL framework. |
 | `Refinement.lean` | Each gate contract implies its published one, for a program with no static fields. |
-| `EthLib.lean` | Each published operation is the EthLib instruction: ADD, SUB, MUL, AND, OR, XOR, NOT, LT, GT, EQ (and their negations), SHL and SHR. |
+| `EthLib.lean` | Each published operation is the EthLib instruction: ADD, SUB, MUL, AND, OR, XOR, NOT, LT, GT, SLT, SGT, EQ (and their negations), SHL and SHR. |
+| `Steps.lean`, `Signed.lean` | Stepping and limb-order lemmas the `Int256` gates share: a field address at offset 0, and two's-complement order decided by a signed top limb. |
 | `SpecVectors.lean` | `#guard` checks of the vendored spec on edge vectors. |
 | `Witnesses.lean` | Concrete memories that meet every published precondition. |
 
@@ -110,6 +111,7 @@ A word is read from its 32 bytes least significant first, which is the layout of
 | `lsh`, `rsh` | `UInt256.Lsh`, `Rsh` | `bitwiseShl`, `bitwiseShr` for a count in `[0, 2^31)` |
 | `lessThan`, `lessThanOrEqual`, `greaterThan`, `greaterThanOrEqual` | the `in UInt256` ordering operators | `lessThan`, `greaterThan` |
 | `equal`, `notEqual` | `op_Equality`, `op_Inequality` | `equal` |
+| `signedLessThan`, `signedGreaterThan` | the `in Int256` operators `<` and `>` | `signedLessThan`, `signedGreaterThan` |
 
 `lsh` and `rsh` also state the result for a negative count, which is a shift by the count modulo 64.
 The EVM never passes a negative count.
@@ -117,8 +119,22 @@ The EVM never passes a negative count.
 Each exported gate also proves `export_correctness`: the published contract follows from the
 gate's own theorem through `Refinement`, and the gate checks the program's static list is empty.
 `export-contracts` checks each export again with fresh verification and writes the sidecar.
-It needs LeanCIL's projection of struct layouts that implement interfaces
-([LeanCIL#801](https://github.com/NethermindEth/LeanCIL/pull/801)), so CI does not run it yet.
+`manifests/exports.json` lists the exports, and `export.ps1` certifies their gates and writes
+`artifacts/Nethermind.Int256.leancil.contracts`.
+
+Exporting needs LeanCIL's projection of struct layouts that implement interfaces
+([LeanCIL#801](https://github.com/NethermindEth/LeanCIL/pull/801)). `lakefile.toml` pins that PR's
+commit until it merges; repin to LeanCIL `main` then.
+
+Not yet exported:
+
+| Operation | Reason |
+| --- | --- |
+| `Divide`, `Mod`, `AddMod`, `MultiplyMod`, `Int256.Divide`, `Int256.Mod` | They throw `DivideByZeroException` on a zero divisor or modulus, where the EVM gives 0, so the contract needs a nonzero precondition or a raise outcome. Their bodies are Knuth division over a reciprocal table (Möller–Granlund), not yet proved. |
+| `Exp` | Reads the static `UInt256.One`, so its extraction carries a static-value assumption, which `export-contracts` refuses. |
+| `Int256.RightShift` (SAR) | Not yet proved. |
+| SIGNEXTEND | The library has no such method. |
+| `ToBigEndian`, `ToLittleEndian` | Instance methods writing a `Span<byte>`; `export-contracts` takes static methods. |
 
 ## Run
 
@@ -137,6 +153,7 @@ dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library
 dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
   --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
   --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses `
+  --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed `
   --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
 
 # Certify scalar Add and run its regression variants.

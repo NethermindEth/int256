@@ -179,4 +179,11 @@ def equal : MethodContract Pair Bool := predicate fun left right => left = right
 /-- `UInt256.op_Inequality(in UInt256, in UInt256)`. -/
 def notEqual : MethodContract Pair Bool := predicate fun left right => left ≠ right
 
+/-- `Int256.op_LessThan(in Int256, in Int256)`: two's-complement order. An `Int256` is its
+    `UInt256` bits, so its operands are words too. -/
+def signedLessThan : MethodContract Pair Bool := predicate fun left right => left.toInt < right.toInt
+
+/-- `Int256.op_GreaterThan(in Int256, in Int256)`. -/
+def signedGreaterThan : MethodContract Pair Bool := predicate fun left right => left.toInt > right.toInt
+
 end Nethermind.Int256.Contracts

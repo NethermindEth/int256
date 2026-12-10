@@ -5,7 +5,8 @@ defaultTargets = ["EthLib", "UInt256", "Nethermind"]
 [[require]]
 name = "leancil"
 git = "https://github.com/NethermindEth/LeanCIL.git"
-rev = "b3e1a935a6339c974c0f3b318547d1da210486dd"
+# LeanCIL#801: exporting methods whose structs implement interfaces. Repin to main once it merges.
+rev = "b331df2c89bcedca1487a3edce6752b2334c12ba"
 
 [[lean_lib]]
 name = "UInt256"

@@ -83,6 +83,18 @@ theorem greaterThanOrEqual_eq :
     Contracts.greaterThanOrEqual = Contracts.predicate fun left right => Evm.lessThan left right = 0 :=
   predicate_congr fun left right => by simp only [Evm.lessThan]; split <;> simp_all <;> omega
 
+/-- `Int256 <` is SLT. -/
+theorem signedLessThan_eq :
+    Contracts.signedLessThan = Contracts.predicate fun left right => Evm.signedLessThan left right = 1 :=
+  predicate_congr fun left right => by
+    simp only [Evm.signedLessThan, U256.toSigned_eq_toInt]; split <;> simp_all
+
+/-- `Int256 >` is SGT. -/
+theorem signedGreaterThan_eq :
+    Contracts.signedGreaterThan = Contracts.predicate fun left right => Evm.signedGreaterThan left right = 1 :=
+  predicate_congr fun left right => by
+    simp only [Evm.signedGreaterThan, U256.toSigned_eq_toInt]; split <;> simp_all
+
 /-- `!=` is the negation of EQ. -/
 theorem notEqual_eq : Contracts.notEqual = Contracts.predicate fun left right => Evm.equal left right = 0 :=
   predicate_congr fun left right => by simp only [Evm.equal]; split <;> simp_all
