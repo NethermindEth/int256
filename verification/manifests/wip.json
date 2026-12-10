@@ -1,0 +1,6 @@
+{
+  "assembly": "../src/artifacts/bin/Nethermind.Int256/release/Nethermind.Int256.dll",
+  "entries": [
+    {"name": "DivideScalar", "method": "UInt256::Divide(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)", "proof": "proofs/DivideScalar.lean", "theorem": "Int256Proof.Divide.scalar_correctness"}
+  ]
+}

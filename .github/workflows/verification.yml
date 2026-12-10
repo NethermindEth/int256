@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Gate ids or id prefixes to verify, space-separated; empty runs the usual selection
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -51,6 +56,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ONLY: ${{ inputs.only }}
         run: |
           $changed = @()
           if ($env:EVENT_NAME -eq 'pull_request') {
@@ -63,6 +69,12 @@ jobs:
           $contracts = $env:EVENT_NAME -ne 'pull_request' -or
             @($changed | Where-Object { $_ -match $trigger -and $_ -notmatch '\.(md|txt)$' }).Count -gt 0
           $selection = @($changed | ForEach-Object { '--changed'; $_ })
+          # A dispatch naming gates checks just those, skipping the contract export and audit.
+          $only = @("$env:ONLY" -split '\s+' | Where-Object { $_ })
+          if ($only) {
+            $selection = @($only | ForEach-Object { '--only'; $_ })
+            $contracts = $false
+          }
           $tool = 'verification/.lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll'
           $plan = dotnet $tool gates verification/gates.json --plan 8 --costs verification/manifests/costs.json @selection --format json
           if ($LASTEXITCODE -ne 0) { throw 'Gate planning failed' }
@@ -297,9 +309,42 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  lean-build:
+    name: Build Lean modules and WIP proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
+        with:
+          lake-package-directory: verification
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Generate binding sources
+        shell: pwsh
+        run: ./verification/prepare.ps1
+      - name: Build every library module
+        shell: pwsh
+        working-directory: verification
+        run: |
+          # A sorry only warns here; the audit and gates reject it wherever a published theorem uses it.
+          lake build
+          if ($LASTEXITCODE -ne 0) { throw 'Lean build failed' }
+      - name: Check WIP proofs against their extractions
+        shell: pwsh
+        run: ./verification/wip.ps1
+
   verification:
     name: Verify UInt256
-    needs: [select, prepare, verify]
+    needs: [select, prepare, verify, lean-build]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -384,7 +429,9 @@ jobs:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
           RESULTS_OUTCOME: ${{ steps.results.outcome }}
+          LEAN_BUILD_RESULT: ${{ needs.lean-build.result }}
         run: |
+          if ($env:LEAN_BUILD_RESULT -ne 'success') { throw 'Lean module or WIP proof build failed' }
           if ($env:SELECT_RESULT -ne 'success') { throw 'Gate selection failed' }
           if (([int]$env:GROUP_COUNT -gt 0 -or $env:CONTRACTS_SELECTED -eq 'true') -and $env:PREPARE_RESULT -ne 'success') {
             throw 'Shared library certification did not pass'
