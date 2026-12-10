@@ -41,7 +41,6 @@ theorem store_holds : (limbStore (storesLastFirst storeBody)).Holds Extracted.pr
 theorem operand_holds : (operandContract (· + ·) addFlag).Holds Extracted.program operandIndex := by
   add_operand
 
-set_option maxHeartbeats 250000 in
 theorem vector_holds (detect : BitVec 32) :
     (binaryHelper (· + ·) addFlag (some detect)).Holds Extracted.program vectorIndex := by
   add_vector128_sse
