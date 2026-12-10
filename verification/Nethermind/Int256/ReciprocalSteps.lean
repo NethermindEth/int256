@@ -2,7 +2,15 @@ import Nethermind.Int256.ReciprocalSeed
 
 /-! The error bound of each refinement step of `Reciprocal2By1`, in exact integer arithmetic. -/
 
+-- The casts of the wide power-of-two literals below unfold deeper than the default limit.
+set_option maxRecDepth 16384
+
 namespace Nethermind.Int256.Division
+
+theorem square_nonneg (x : Int) : 0 ≤ x * x := by
+  rcases Int.le_total 0 x with h | h
+  · exact Int.mul_nonneg h h
+  · exact Int.mul_nonneg_of_nonpos_of_nonpos h h
 
 /-- The seed's error `ρ = 2^50 - v0·d40` is at most `5·2^39`. -/
 theorem rho_bounds (D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) :
@@ -51,7 +59,7 @@ theorem step1 (v0 d40 : Nat) (lo : 2 ^ 39 < d40) (hi : d40 ≤ 2 ^ 40) (small : 
     · have : ((2 ^ 50 : Int) - a) * (2 ^ 50 - a) = (a - 2 ^ 50) * (a - 2 ^ 50) := by grind
       rw [this]
       exact Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
-  have slackLo : (0 : Int) ≤ (2 ^ 50 - a) * (2 ^ 50 - a) := Int.mul_self_nonneg _
+  have slackLo : (0 : Int) ≤ (2 ^ 50 - a) * (2 ^ 50 - a) := square_nonneg _
   have slack : (d40 : Int) * (2 ^ 40 - m) ≤ 2 ^ 40 * 2 ^ 40 :=
     Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
   have slack' : (d40 : Int) * 1 ≤ d40 * (2 ^ 40 - m) := Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
@@ -116,7 +124,7 @@ theorem step2 (v1 e1 D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64)
   have a6 : (0 : Int) ≤ v1 * e1 * δ := by
     have := Nat.zero_le (v1 * e1 * δ)
     exact_mod_cast this
-  have a7 : (0 : Int) ≤ e1 * e1 := Int.mul_self_nonneg _
+  have a7 : (0 : Int) ≤ e1 * e1 := square_nonneg _
   have a8 : (0 : Int) ≤ m * D := by
     have := Nat.zero_le (m * D)
     exact_mod_cast this
