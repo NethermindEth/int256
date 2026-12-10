@@ -60,11 +60,6 @@ def finishContract (program : CIL.Program) : MethodContract FinishInput (BitVec 
     read final i.output 32 1 = .ok (numberBytes (zip256 (· + ·) i.result
       (UInt256Proof.SIMD.cascadeVector (UInt256Proof.SIMD.cascadeIndex (moveMask64 i.mask) (moveMask64 i.full)))).toNat 32)
 
-theorem read_apart {before after : Memory} {r t : Reference} {bytes v : List (BitVec 8)} {alignment : Nat}
-    (h : read before r 32 1 = .ok v) (written : write before t bytes alignment = .ok after)
-    (apart : r.allocation ≠ t.allocation) : read after r 32 1 = .ok v :=
-  write_preserves_disjoint_read written h (Or.inl apart)
-
 /-- `align_carry` with the zero vector as the extraction spells it. -/
 theorem align_carry' (mask : BitVec 256) : alignRight64 mask 0 3 = incomingCarry mask :=
   align_carry mask
@@ -84,27 +79,15 @@ macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(
   rintro ⟨left, right, output, result, mask, incoming, full⟩ memory ⟨valid, distinct⟩
   simp only [List.pairwise_cons, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
     List.Pairwise.nil, and_true] at distinct
-  obtain ⟨⟨oR, oM, oI, oF⟩, ⟨rM, rI, rF⟩, ⟨mI, mF⟩, iF⟩ := distinct
   have enter := prepareEntry.checked memory left right output result mask incoming full valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(result, 32), (mask, 32), (incoming, 32), (full, 32), (output, 32)]
-  have outputOld : output.allocation < memory.nextIdentity := valid.output_bound (output := ⟨output, 32⟩) (by simp)
-  have maskOld : mask.allocation < memory.nextIdentity := valid.output_bound (output := ⟨mask, 32⟩) (by simp)
-  have incomingOld : incoming.allocation < memory.nextIdentity :=
-    valid.output_bound (output := ⟨incoming, 32⟩) (by simp)
-  have fullOld : full.allocation < memory.nextIdentity := valid.output_bound (output := ⟨full, 32⟩) (by simp)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
   have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
   have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
   refine ⟨frameConfined, (), rfl, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp only [lv, rv, propagationMask, $carry,*] at readback readback_1 readback_2 readback_3 readback_4 frameReadback ⊢
-  · exact (frameLeaveBelow.read output outputOld 32 1).trans (read_apart readback_3 written_4 oF)
-  · exact frameReadback
-  · exact (frameLeaveBelow.read mask maskOld 32 1).trans (read_apart (read_apart (read_apart readback_1
-      written_2 mI) written_3 (Ne.symm oM)) written_4 mF)
-  · exact (frameLeaveBelow.read incoming incomingOld 32 1).trans (read_apart (read_apart readback_2
-      written_3 (Ne.symm oI)) written_4 iF)
-  · exact (frameLeaveBelow.read full fullOld 32 1).trans readback_4))
+    simp only [lv, rv, propagationMask, $carry,*] at frameReadback frameReadback_1 frameReadback_2 frameReadback_3 frameReadback_4 ⊢ <;>
+    assumption))
 
 set_option hygiene false in
 /-- `FinishAdd` against `finishContract`: the masks select a row of the `BroadcastLookup` table. -/
@@ -124,21 +107,16 @@ macro "add_enter" : tactic => `(tactic| (
   simp only [List.map, wordView] at valid
   obtain ⟨h0, h1, h2, h3, entered, enter⟩ := entry.checked memory left right output valid.wellFormed
   have frame := enter.frame [(output, 32)]
-  have worldE := enter.staticWorld _ valid.wellFormed world
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments, prepare_holds]
   have validOut : ValidCall called_1 [] [⟨output, 32⟩] :=
     (⟨frame.wellFormed, fun _ member => by simp at member, fun o member =>
       (valid.after_enterFrame enter.setup).writable o (by simpa using member)⟩ :
-      ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)
-  have preFin : (finishContract Extracted.program).pre
-      ⟨zip256 (· + ·) (inputValue memory left) (inputValue memory right), generatedCarry (inputValue memory left) (inputValue memory right), propagationMask (zip256 (· + ·) (inputValue memory left) (inputValue memory right)), output⟩
-      called_1 :=
-    ⟨validOut, ‹StaticWorldValid _ called_1›⟩))
+      ValidCall entered [] [⟨output, 32⟩]).after_confined call_1.framed ‹called_1.WellFormed› (by simp)))
 
 set_option hygiene false in
 /-- The cascade path: `FinishAdd`'s output and returned flag, with its inputs restated in lane-vector form. -/
 macro "add_finished" : tactic => `(tactic| (
-  cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds, preFin]
+  cil_contract_steps (snapshots := ‹LocalSnapshots called_1 _ _›) [finish_holds]
   rw [cascade_sum_value] at frameReadback))
 
 set_option hygiene false in

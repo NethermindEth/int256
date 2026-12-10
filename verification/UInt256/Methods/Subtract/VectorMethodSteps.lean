@@ -288,11 +288,9 @@ set_option hygiene false in
 macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming:Lean.Parser.Tactic.rwRule,* "]"
     " [" borrow:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
     rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
-    simp only [List.map, wordView] at valid
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ :=
       entry.checked memory left right output valid.wellFormed
     have frame := enter.frame [(output, 32)]
-    have worldE := enter.staticWorld _ valid.wellFormed world
     cil_contract_steps (snapshots := frame.snapshots) [enter.setup, binaryArguments]
     have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
     have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
@@ -315,21 +313,14 @@ set_option hygiene false in
 /-- `Subtract` discards the reported borrow of `SubtractImpl`. -/
 macro "subtract_discard" : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory call
-  have pre := call
-  obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [impl_holds, pre, binaryArguments] with middle value called
+  cil_contract_steps [impl_holds, call, binaryArguments] with middle value called
   exact ⟨called.framed, (), rfl, called.post.2⟩))
 
 set_option hygiene false in
 /-- `SubtractUnderflow` returns the reported borrow of `SubtractImpl` through its bool storage. -/
 macro "subtract_report" : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory call
-  have pre := call
-  obtain ⟨valid, world⟩ := call
-  simp only [List.map, wordView] at valid
-  cil_contract_steps [impl_holds, pre, binaryArguments] with middle value called
-  obtain ⟨chosen, readback⟩ := called.post
-  exact ⟨called.framed, _, rfl, by rw [chosen, extend_bit], readback⟩))
+  cil_contract_steps [impl_holds, call, binaryArguments] with middle value called
+  exact ⟨called.framed, _, rfl, by rw [called.post.1, extend_bit], called.post.2⟩))
 
 end UInt256Proof.SubtractVector
