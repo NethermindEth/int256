@@ -45,11 +45,11 @@ theorem v2_toNat (v1 w : BitVec 64) (v1lt : v1.toNat < 2 ^ 21) (P : v1.toNat * w
     Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
   omega
 
-theorem d0_toNat (d : BitVec 64) : (d &&& 1).toNat = d.toNat % 2 := by
+theorem d0_toNat (d : BitVec 64) : (d &&& (1 : BitVec 64)).toNat = d.toNat % 2 := by
   have one : (1 : BitVec 64).toNat = 1 := rfl
   rw [BitVec.toNat_and, one, Nat.and_one_is_mod]
 
-theorem d63_toNat (d : BitVec 64) : ((d >>> 1) + (d &&& 1)).toNat = d.toNat / 2 + d.toNat % 2 := by
+theorem d63_toNat (d : BitVec 64) : ((d >>> 1) + (d &&& (1 : BitVec 64))).toNat = d.toNat / 2 + d.toNat % 2 := by
   have := d.isLt
   rw [BitVec.toNat_add, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, d0_toNat]
   omega
@@ -57,22 +57,22 @@ theorem d63_toNat (d : BitVec 64) : ((d >>> 1) + (d &&& 1)).toNat = d.toNat / 2 
 /-- `e = (v2 >> 1 & -d0) - v2·d63` halves the error `2^97 - v2·d`, less its odd part. -/
 theorem e_toNat (v2 d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (lo : v2.toNat * d.toNat + 1 ≤ 2 ^ 97)
     (hi : 2 ^ 97 < v2.toNat * d.toNat + d.toNat + 2 ^ 63) :
-    2 * (((v2 >>> 1) &&& (0 - (d &&& 1))) - v2 * ((d >>> 1) + (d &&& 1))).toNat +
+    2 * (((v2 >>> 1) &&& ((0 : BitVec 64) - (d &&& (1 : BitVec 64)))) - v2 * ((d >>> 1) + (d &&& (1 : BitVec 64)))).toNat +
       v2.toNat % 2 * (d.toNat % 2) = 2 ^ 97 - v2.toNat * d.toNat := by
   have dlt := d.isLt
   have zero : (0 : BitVec 64).toNat = 0 := rfl
   have halves := mul_halves v2.toNat d.toNat
-  rw [BitVec.toNat_sub ((v2 >>> 1) &&& (0 - (d &&& 1))) (v2 * ((d >>> 1) + (d &&& 1))),
-    BitVec.toNat_and (v2 >>> 1) (0 - (d &&& 1)), BitVec.toNat_mul v2 ((d >>> 1) + (d &&& 1)),
+  rw [BitVec.toNat_sub ((v2 >>> 1) &&& ((0 : BitVec 64) - (d &&& (1 : BitVec 64)))) (v2 * ((d >>> 1) + (d &&& (1 : BitVec 64)))),
+    BitVec.toNat_and (v2 >>> 1) ((0 : BitVec 64) - (d &&& (1 : BitVec 64))), BitVec.toNat_mul v2 ((d >>> 1) + (d &&& (1 : BitVec 64))),
     BitVec.toNat_ushiftRight, d63_toNat, Nat.shiftRight_eq_div_pow]
   rcases Nat.mod_two_eq_zero_or_one d.toNat with h | h
-  · have mask : (0 - (d &&& 1)).toNat = 0 := by
+  · have mask : ((0 : BitVec 64) - (d &&& (1 : BitVec 64))).toNat = 0 := by
       rw [BitVec.toNat_sub, d0_toNat, zero, h]
     rw [mask, Nat.and_zero, h]
     rw [h] at halves
     simp only [Nat.add_zero, Nat.mul_zero] at halves ⊢
     omega
-  · have mask : (0 - (d &&& 1)).toNat = 2 ^ 64 - 1 := by
+  · have mask : ((0 : BitVec 64) - (d &&& (1 : BitVec 64))).toNat = 2 ^ 64 - 1 := by
       rw [BitVec.toNat_sub, d0_toNat, zero, h]
     rw [mask, Nat.and_two_pow_sub_one_eq_mod, h, Nat.mul_add v2.toNat (d.toNat / 2) 1]
     rw [h] at halves

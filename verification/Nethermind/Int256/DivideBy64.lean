@@ -26,7 +26,7 @@ theorem digitStep_spec (rem u dn : BitVec 64) (norm : 2 ^ 63 ≤ dn.toNat) (belo
   · next zero =>
     obtain ⟨r0, u0⟩ := BitVec.or_eq_zero_iff.1 zero
     subst r0 u0
-    exact ⟨rfl, below⟩
+    exact ⟨by simp, below⟩
   · obtain ⟨hq, hr⟩ := divRem2By1_spec rem dn u norm below
     rw [hq, hr]
     exact ⟨(Nat.div_add_mod' _ _).symm, Nat.mod_lt _ (by omega)⟩

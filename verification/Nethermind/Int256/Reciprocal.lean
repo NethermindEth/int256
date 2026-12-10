@@ -57,7 +57,7 @@ theorem reciprocalSteps_eq (d v0 : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (hv0 :
   generalize (v1 <<< 13) + ((v1 * w) >>> 47) = v2 at v2v ⊢
   rw [← v2v] at v2lo v2hi
   have ev := e_toNat v2 d norm v2lo v2hi
-  generalize ((v2 >>> 1) &&& (0 - (d &&& 1))) - v2 * ((d >>> 1) + (d &&& 1)) = e at ev ⊢
+  generalize ((v2 >>> 1) &&& ((0 : BitVec 64) - (d &&& (1 : BitVec 64)))) - v2 * ((d >>> 1) + (d &&& (1 : BitVec 64))) = e at ev ⊢
   obtain ⟨ulo, uhi⟩ := step3 v2.toNat e.toNat (2 ^ 97 - v2.toNat * d.toNat) (v2.toNat % 2 * (d.toNat % 2)) d.toNat
     norm dlt (by omega) (by omega) (by omega) ev (by
       rcases Nat.mod_two_eq_zero_or_one d.toNat with h | h <;> rw [h] <;> omega)
