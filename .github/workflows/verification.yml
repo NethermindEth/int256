@@ -10,10 +10,6 @@ permissions:
   contents: read
   actions: read
 
-env:
-  # Prebuilt LeanCIL artifacts are taken only from runs of this repository on these branches.
-  TRUSTED_BRANCHES: '["main", "verification/uint256-leancil"]'
-
 concurrency:
   group: uint256-verification-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -143,40 +139,7 @@ jobs:
         with:
           path: verification/artifacts/library-cache
           key: ${{ steps.key.outputs.key }}
-      - name: Find a prebuilt library
-        id: prebuilt
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: ${{ steps.key.outputs.key }}
-          REPOSITORY_ID: ${{ github.repository_id }}
-        run: &find-prebuilt |
-          # The newest unexpired artifact of that name from a run of this repository on a trusted branch.
-          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" | jq -r \
-            --argjson repository "$REPOSITORY_ID" --argjson branches "$TRUSTED_BRANCHES" '
-              [.artifacts[] | select((.expired | not) and .workflow_run.repository_id == $repository and
-                .workflow_run.head_repository_id == $repository and
-                (.workflow_run.head_branch as $branch | $branches | index($branch)))]
-              | sort_by(.created_at) | last | if . == null then "" else "\(.id) \(.workflow_run.id)" end') || found=""
-          if [[ -n $found ]]; then
-            read -r artifact run <<< "$found"
-            echo "Prebuilt artifact $artifact from run $run"
-            { echo "artifact-id=$artifact"; echo "run-id=$run"; } >> "$GITHUB_OUTPUT"
-          else
-            echo "No prebuilt artifact named $NAME"
-          fi
-      - name: Download the prebuilt library
-        if: steps.prebuilt.outputs.artifact-id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.prebuilt.outputs.artifact-id }}
-          run-id: ${{ steps.prebuilt.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: verification/artifacts/library-cache
-          merge-multiple: true
-      # Reuse binds the restored library's sources to this pin, checks every file against its manifest and
+      # Reuse binds the cached library's sources to this pin, checks every file against its manifest and
       # kernel-replays the whole library (no `--producer-replayed`); if any of that fails, it is built fresh.
       - name: Reuse or build and kernel-check shared library
         id: certify
@@ -191,10 +154,11 @@ jobs:
           $reused = $false
           if ((Test-Path $archive) -and (Test-Path $digest)) {
             tar --zstd -xf $archive -C artifacts
-            if ($LASTEXITCODE -ne 0) { throw 'Unpacking the restored library failed' }
-            dotnet run --file $prepare -- artifacts/certified-library --reuse (Get-Content -Raw $digest).Trim()
+            if ($LASTEXITCODE -eq 0) {
+              dotnet run --file $prepare -- artifacts/certified-library --reuse (Get-Content -Raw $digest).Trim()
+            }
             if ($LASTEXITCODE -eq 0) { $reused = $true }
-            else { '::warning::The restored LeanCIL library did not check; building it fresh' }
+            else { '::warning::The cached LeanCIL library did not check; building it fresh' }
           }
           if (-not $reused) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue artifacts/certified-library, artifacts/library-cache
@@ -206,7 +170,6 @@ jobs:
             tar --zstd -cf $archive -C artifacts certified-library
             if ($LASTEXITCODE -ne 0) { throw 'Packing the library failed' }
           }
-          "built=$("$(-not $reused)".ToLowerInvariant())" | Out-File -Append $env:GITHUB_OUTPUT
           "- Certified LeanCIL library: $(if ($reused) { 'reused' } else { 'built' })" | Out-File -Append $env:GITHUB_STEP_SUMMARY
       - name: Save the library to the cache
         if: steps.cache.outputs.cache-hit != 'true'
@@ -214,14 +177,6 @@ jobs:
         with:
           path: verification/artifacts/library-cache
           key: ${{ steps.key.outputs.key }}
-      - name: Publish the library for later runs
-        if: steps.certify.outputs.built == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.key.outputs.key }}
-          path: verification/artifacts/library-cache
-          compression-level: 0
-          retention-days: 90
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: library
         with:
@@ -396,32 +351,6 @@ jobs:
         with:
           path: verification/.lake/packages/leancil/.lake
           key: ${{ steps.lake-key.outputs.key }}
-      - name: Find a prebuilt LeanCIL build
-        id: lake-prebuilt
-        if: steps.lake-key.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: ${{ steps.lake-key.outputs.key }}
-          REPOSITORY_ID: ${{ github.repository_id }}
-        run: *find-prebuilt
-      - name: Download the prebuilt LeanCIL build
-        id: lake-download
-        if: steps.lake-prebuilt.outputs.artifact-id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.lake-prebuilt.outputs.artifact-id }}
-          run-id: ${{ steps.lake-prebuilt.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/prebuilt
-          merge-multiple: true
-      - name: Unpack the prebuilt LeanCIL build
-        id: lake-unpack
-        if: steps.lake-download.outcome == 'success'
-        continue-on-error: true
-        shell: bash
-        run: tar --zstd -xf "$RUNNER_TEMP/prebuilt/leancil-lake.tar.zst" -C verification/.lake/packages/leancil
       - name: Build contracts and audit supporting theorems
         id: contracts
         if: always() && steps.sources.outcome == 'success' && needs.select.outputs.contracts == 'true' && needs.prepare.result == 'success'
@@ -442,21 +371,6 @@ jobs:
         with:
           path: verification/.lake/packages/leancil/.lake
           key: ${{ steps.lake-key.outputs.key }}
-      - name: Pack the LeanCIL build
-        id: lake-pack
-        if: steps.contracts.outcome == 'success' && steps.lake-cache.outputs.cache-hit != 'true' && steps.lake-unpack.outcome != 'success'
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/publish"
-          tar --zstd -cf "$RUNNER_TEMP/publish/leancil-lake.tar.zst" -C verification/.lake/packages/leancil .lake
-      - name: Publish the LeanCIL build for later runs
-        if: steps.lake-pack.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.lake-key.outputs.key }}
-          path: ${{ runner.temp }}/publish/leancil-lake.tar.zst
-          compression-level: 0
-          retention-days: 90
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: always() && steps.sources.outcome == 'success' && needs.select.outputs.count != '0'
         with:
