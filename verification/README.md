@@ -154,6 +154,7 @@ dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library
   --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
   --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses `
   --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed --module Nethermind.Int256.Sar `
+  --module Nethermind.Int256.Division --module Nethermind.Int256.DivideByPowerOfTwo `
   --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
 
 # Certify scalar Add and run its regression variants.

@@ -46,9 +46,8 @@ macro "udiv_leaf" : tactic => `(tactic| (
   simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
   repeat' split at spec
   all_goals first
-    | (simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at *; omega)
-    | (dsimp only
-       refine ⟨frameConfined, _, rfl, frameReadback.trans ?_, ?_⟩
+    | (simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le] at *; omega)
+    | (refine ⟨frameConfined, _, rfl, frameReadback.trans ?_, ?_⟩
        · rw [← spec.2] <;> rfl
        · exact spec.1)))
 
@@ -61,6 +60,7 @@ macro_rules | `(tactic| udiv_tree) => `(tactic| first
      split <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
   | udiv_leaf)
 
+set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
   rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩

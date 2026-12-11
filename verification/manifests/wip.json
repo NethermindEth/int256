@@ -18,12 +18,6 @@
       "method": "UInt256::DivideBy64Bits(Nethermind.Int256.UInt256&,ulong,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
       "proof": "proofs/DivideBy64BitsScalar.lean",
       "theorem": "Int256Proof.DivideBy64Bits.scalar_correctness"
-    },
-    {
-      "name": "DivideByPowerOfTwo64Scalar",
-      "method": "UInt256::DivideByPowerOfTwo64(Nethermind.Int256.UInt256&,int,Nethermind.Int256.UInt256&)",
-      "proof": "proofs/DivideByPowerOfTwo64Scalar.lean",
-      "theorem": "Int256Proof.DivideByPowerOfTwo.scalar_correctness"
     }
   ]
 }

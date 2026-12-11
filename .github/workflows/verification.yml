@@ -436,7 +436,7 @@ jobs:
           # The published contracts and their EthLib bridge; this also replays the spec vectors and witnesses.
           dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
             --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
-            --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed --module Nethermind.Int256.Sar `
+            --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed --module Nethermind.Int256.Sar --module Nethermind.Int256.Division --module Nethermind.Int256.DivideByPowerOfTwo `
             --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
           if ($LASTEXITCODE -ne 0) { throw 'Published contract audit failed' }
           'UInt256 contracts and supporting lemmas checked. No compiled-method certificate was produced.'

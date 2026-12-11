@@ -71,10 +71,54 @@ theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
   cil_contract_steps [stored]
   exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
 
+/-- `MulHigh(a, b)` returns the high word of the 128-bit product. -/
+def mulHigh : MethodContract (CIL.W64 × CIL.W64) CIL.W64 where
+  args i := [.scalar (.i64 i.1), .scalar (.i64 i.2)]
+  results h := [.scalar (.i64 h)]
+  pre _ m := m.WellFormed
+  footprint _ := []
+  post i _ _ h := h = CIL.WideMultiply.high64 i.1 i.2
+
+bind_method mulHighIndex mulHighBody := "System.UInt64 Nethermind.Int256.UInt256::MulHigh(System.UInt64,System.UInt64)"
+
+bind_entry mulHighEntry (memory : Memory) (a b : CIL.W64) (formed : memory.WellFormed) := mulHighBody
+  with [.scalar (.i64 a), .scalar (.i64 b)] from memory allocating formed
+
+set_option maxHeartbeats 4000000 in
+theorem mulHigh_holds : mulHigh.Holds Extracted.program mulHighIndex := by
+  rintro ⟨a, b⟩ memory formed
+  have valid : ValidCall memory [] [] := ⟨formed, by simp, by simp⟩
+  have enter := mulHighEntry.checked memory a b formed
+  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
+  have frame := enter.frame []
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
+  trace_state
+  sorry
+
+bind_entry entry (memory : Memory) (d : BitVec 64) (wellFormed : memory.WellFormed) :=
+  Extracted.method0 with [.scalar (.i64 d)] from memory allocating wellFormed
+
+set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.program 0 := by
   rintro d memory ⟨formed, world, norm⟩
-  cil_contract_steps [table_holds, seedTable, mul64_holds, multiply64]
+  have valid : ValidCall memory [] [] := ⟨formed, by simp, by simp⟩
+  have enter := entry.checked memory d formed
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ := enter
+  have frameLength : (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals.length = 10 := rfl
+  have slot9 : (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals[9]? = some (.span 4 false none) := rfl
+  have frame := enter.frame []
+  have worldE := enter.staticWorld _ formed world
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, table_holds, seedTable, worldE]
+  have seedRead : read called output 1024 1 = .ok seedBytes := lastCall.post.2.2
+  have seedValid : SpanView.validate ⟨.address output, 256, 4, false⟩ called = .ok () :=
+    SpanView.validate_of_access (alignment := 1) (writing := false) lastCall.post.1 (read_access seedRead)
+      (by decide) (by decide)
+  have seedStored : storeLocal called (.span 4 false none) (.span (.address output) 256) =
+      .ok (.span 4 false (some ⟨.address output, 256, 4, false⟩), called) := by
+    simp [storeLocal, seedValid, Value.hasUnspecified, checkedAt, Except.mapError, Bind.bind, Except.bind,
+      Pure.pure, Except.pure]
+  trace_state
   sorry
 
 end Int256Proof.Reciprocal2By1
