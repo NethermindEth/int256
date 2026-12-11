@@ -384,7 +384,6 @@ macro "multiply_proofs" product:ident : command => `(
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
         cil_contract_steps []
         cil_contract_returns
-        simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
       exact ⟨call.framed, (), rfl, call.post⟩
@@ -422,6 +421,7 @@ macro "multiply_proofs" product:ident : command => `(
       k44Entry.checked m x y out valid.wellFormed
     kernel_walk
     try rw [loaded_words m x, loaded_words m y]
+    try rw [show (OfNat.ofNat (27 : Nat) : BitVec 8) = 27#8 from rfl]
     try rw [top_avx512]
     try rw [top_avx2]
     rw [← $product]

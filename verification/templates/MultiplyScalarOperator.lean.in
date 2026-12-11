@@ -12,7 +12,6 @@ theorem word_holds : wordContract.Holds Extracted.program ctor := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
   cil_contract_returns
-  simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
 
 bind_method implicit implicitBody := @implicit@
 theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.ofNat 256 w.toNat)).Holds
