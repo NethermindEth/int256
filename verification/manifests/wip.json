@@ -8,10 +8,10 @@
       "theorem": "Int256Proof.UDivRem2By1.scalar_correctness"
     },
     {
-      "name": "UDivRem2By1ProbeWalk",
+      "name": "UDivRem2By1ProbeEnter",
       "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
       "proof": "proofs/UDivRem2By1Scalar.lean",
-      "theorem": "Int256Proof.UDivRem2By1.probe_walk"
+      "theorem": "Int256Proof.UDivRem2By1.probe_enter"
     },
     {
       "name": "UDivRem2By1ProbePrefix",
@@ -20,28 +20,22 @@
       "theorem": "Int256Proof.UDivRem2By1.probe_prefix"
     },
     {
-      "name": "UDivRem2By1ProbeSpec",
-      "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
-      "proof": "proofs/UDivRem2By1Scalar.lean",
-      "theorem": "Int256Proof.UDivRem2By1.probe_spec"
-    },
-    {
       "name": "Reciprocal2By1Scalar",
       "method": "UInt256::Reciprocal2By1(ulong)",
       "proof": "proofs/Reciprocal2By1Scalar.lean",
       "theorem": "Int256Proof.Reciprocal2By1.scalar_correctness"
     },
     {
-      "name": "Reciprocal2By1ProbePlain",
-      "method": "UInt256::Reciprocal2By1(ulong)",
-      "proof": "proofs/Reciprocal2By1Scalar.lean",
-      "theorem": "Int256Proof.Reciprocal2By1.probe_plain"
-    },
-    {
       "name": "DivideBy64BitsScalar",
       "method": "UInt256::DivideBy64Bits(Nethermind.Int256.UInt256&,ulong,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
       "proof": "proofs/DivideBy64BitsScalar.lean",
       "theorem": "Int256Proof.DivideBy64Bits.scalar_correctness"
+    },
+    {
+      "name": "DivideBy64BitsProbeEmpty",
+      "method": "UInt256::DivideBy64Bits(Nethermind.Int256.UInt256&,ulong,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)",
+      "proof": "proofs/DivideBy64BitsScalar.lean",
+      "theorem": "Int256Proof.DivideBy64Bits.probe_empty"
     }
   ]
 }

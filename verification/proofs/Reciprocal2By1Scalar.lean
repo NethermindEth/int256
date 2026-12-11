@@ -141,6 +141,22 @@ theorem seed_index (d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega
 
+/-- The table entry for `⌊d / 2^55⌋` fits the 32-bit word it is stored in. -/
+theorem seed_small (d : BitVec 64) : seed (d.toNat / 2 ^ 55) < 256 ^ 4 :=
+  Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
+
+/-- The table entry, widened to a word, keeps its value. -/
+theorem seed_widened (d : BitVec 64) :
+    (BitVec.setWidth 64 (BitVec.ofNat 32 (seed (d.toNat / 2 ^ 55)))).toNat = seed (d.toNat / 2 ^ 55) := by
+  have small : seed (d.toNat / 2 ^ 55) < 2 ^ 32 := seed_small d
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt small, Nat.mod_eq_of_lt (by omega)]
+
+/-- The carry the code adds, a sign-extended 32-bit flag, is the spec's word flag. -/
+theorem carry_word (c : Prop) [Decidable c] :
+    BitVec.signExtend 64 (if c then 1#32 else 0#32) = if c then 1#64 else 0#64 := by
+  split <;> rfl
+
 /-- The entry `Reciprocal2By1` loads, widened to a word, is `seed ⌊d / 2^55⌋`. -/
 theorem seed_word (d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) :
     (BitVec.setWidth 64 (BitVec.ofNat 32
@@ -206,24 +222,24 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
   have old : LocalSnapshots called (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals
       (knownLocals [none, none, none, none, none, none, none, none, none, none]) := by assumption
   have snapshotsSet := old.set_slot (index := 9) (.span 4 false (some ⟨.address output, 256, 4, false⟩)) rfl
-  have homesSet := frame.homes.set_slot 9 (slot := .span 4 false (some ⟨.address output, 256, 4, false⟩))
+  have homesCalled : WritableHomes called memory.nextIdentity
+      [.word64, .word64, .word64, .word64, .word64, .word64, .word64, .word64, .word64, .span 4 false]
+      [.bytes .word64 h0, .bytes .word64 h1, .bytes .word64 h2, .bytes .word64 h3, .bytes .word64 h4,
+        .bytes .word64 h5, .bytes .word64 h6, .bytes .word64 h7, .bytes .word64 h8, .span 4 false none] := by
+    assumption
+  have homesSet := homesCalled.set_slot 9 (slot := .span 4 false (some ⟨.address output, 256, 4, false⟩))
     (fun _ _ h => nomatch h)
   cil_contract_steps (snapshots := snapshotsSet) [homesSet, slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
     seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
-  trace_state
-  sorry
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 4000000 in
-/-- Probe: how far one contract walk gets through the seed-table read without the manual span-local steps. -/
-theorem probe_plain : (reciprocal2By1 Extracted.program).Holds Extracted.program 0 := by
-  rintro d memory ⟨formed, world, norm⟩
-  have valid : ValidCall memory [] [] := ⟨formed, by simp, by simp⟩
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ := entry.checked memory d formed
-  have frame := enter.frame []
-  have worldE := enter.staticWorld _ formed world
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, table_holds, seedTable, worldE, mulHigh_holds,
-    mulHigh, mul64_holds, multiply64]
-  sorry
+  first
+  | refine ⟨frameConfined, _, rfl, ?_, ?_, ?_⟩
+    · first | assumption | (trace_state; sorry)
+    · first | assumption | (trace_state; sorry)
+    · first
+      | (rw [seed_index d norm, byteNumber_numberBytes, Nat.mod_eq_of_lt (seed_small d), carry_word,
+          ← reciprocalSteps_eq d _ norm (seed_widened d)]
+         rfl)
+      | (trace_state; sorry)
+  | (trace_state; sorry)
 
 end Int256Proof.Reciprocal2By1
