@@ -140,7 +140,9 @@ Not yet exported:
 
 ## Run
 
-Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan.
+Install .NET SDK 11.0.101 exactly (`global.json` pins it with `rollForward: disable`, and CI checks
+`dotnet --version` against `VERIFICATION_DOTNET_SDK`, because the published implementation hash depends on the
+compiler), PowerShell 7, Git, and elan.
 Lake selects Lean 4.35.0 using `lean-toolchain`.
 
 ```powershell
