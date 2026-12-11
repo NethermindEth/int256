@@ -17,8 +17,8 @@ theorem ternary_carry_lanes (left right : BitVec 256) :
   rw [ternary_carry_packed]
 
 theorem align_carry (mask : BitVec 256) :
-    alignRight64 mask (BitVec.ofNat 256 0) 3 = incomingCarry mask := by
-  rw [UInt256Proof.Subtract.Vector256.align_incoming, ← pack256_lanes mask, incomingCarry_packed,
+    alignRight64 mask 0 3 = incomingCarry mask := by
+  erw [UInt256Proof.Subtract.Vector256.align_incoming, ← pack256_lanes mask, incomingCarry_packed,
     UInt256Proof.Subtract.Vector256.incoming_packed]
 
 /-- A zero full guard also clears the two middle propagation bits the Add entry tests. -/

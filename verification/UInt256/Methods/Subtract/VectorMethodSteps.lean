@@ -248,13 +248,6 @@ theorem align_incoming (a b : V256) :
     lane64_zip256 _ _ _ (show 2 < 4 by decide), lane64_zip256 _ _ _ (show 3 < 4 by decide)]
   exact avx512_incoming _ _ _ _
 
-/-- `align_incoming` with the zero vector as the stored result spells it. -/
-theorem align_incoming' (a b : V256) :
-    alignRight64 (zip256 (fun x y => mask64 (BitVec.ult x y)) a b) 0 3 =
-      pack256 0 (mask64 ((lane64 a 0).ult (lane64 b 0))) (mask64 ((lane64 a 1).ult (lane64 b 1)))
-        (mask64 ((lane64 a 2).ult (lane64 b 2))) :=
-  align_incoming a b
-
 /-- The blended AVX2 incoming mask: a zero blend of the permuted comparisons, lane 0 cleared. -/
 theorem blend_incoming (a b : V256) :
     blend32 (permute4x64 (zip256 (fun x y => mask64 (BitVec.ult x y)) a b) 144#8) 0#256 3#8 =
@@ -264,13 +257,6 @@ theorem blend_incoming (a b : V256) :
   simp only [lane64_zip256 _ _ _ (show 0 < 4 by decide), lane64_zip256 _ _ _ (show 1 < 4 by decide),
     lane64_zip256 _ _ _ (show 2 < 4 by decide), lane64_zip256 _ _ _ (show 3 < 4 by decide)]
   exact (congrArg (blend32 · 0 3) (avx2_permute_incoming _ _ _ _)).trans (avx2_blend_incoming _ _ _ _)
-
-/-- `blend_incoming` with the zero vector as the stored result spells it. -/
-theorem blend_incoming' (a b : V256) :
-    blend32 (permute4x64 (zip256 (fun x y => mask64 (BitVec.ult x y)) a b) 144#8) 0 3#8 =
-      pack256 0 (mask64 ((lane64 a 0).ult (lane64 b 0))) (mask64 ((lane64 a 1).ult (lane64 b 1)))
-        (mask64 ((lane64 a 2).ult (lane64 b 2))) :=
-  blend_incoming a b
 
 end Lanes
 
