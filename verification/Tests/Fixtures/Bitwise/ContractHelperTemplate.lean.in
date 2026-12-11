@@ -22,7 +22,7 @@ theorem word_operation : wordOperation.Holds Extracted.program 2 := by
   cases a[i] <;> cases b[i] <;> rfl
 
 theorem word_holds : wordContract.Holds Extracted.program 1 := by
-  limbs_store_scalar
+  limbs_store
 
 -- A compiled word helper still meets the production contract, stated as production states it.
 theorem correct : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERATION@) Extracted.program).Holds

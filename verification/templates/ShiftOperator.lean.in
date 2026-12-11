@@ -5,7 +5,7 @@ namespace UInt256Proof.Operator@short@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
 
 theorem word_holds : wordContract.Holds Extracted.program 3 := by
-  limbs_store_@family@
+  limbs_store
 
 bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
     (wellFormed : memory.WellFormed) := Extracted.method2
@@ -13,7 +13,7 @@ bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32
   allocating wellFormed
 
 theorem shift_holds : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 2 := by
-  shift_out_steps .@direction@
+  shift_out_steps .@direction@ []
 
 theorem wrapper_holds : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 1 := by
   shift_forward .@direction@ shift_holds

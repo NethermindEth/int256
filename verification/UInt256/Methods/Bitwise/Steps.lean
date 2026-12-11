@@ -9,11 +9,11 @@ namespace UInt256Model.Safety
 open CIL.Safety
 
 set_option hygiene false in
-/-- `SetLimbs` stores the four limbs with scalar stores. -/
-macro "limbs_store_scalar" : tactic => `(tactic| (
+/-- `SetLimbs` stores the four limbs, with scalar stores or one `Vector256.Create` write. -/
+macro "limbs_store" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
-  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (numberBytes_words _ _ _ _).symm)⟩))
+  cil_contract_returns using [limbBytes, pack256_words]))
 
 set_option hygiene false in
 /-- The scalar body: limbwise operations (`facts` prove helper calls), the limbs built through `word`
@@ -24,16 +24,14 @@ macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(ta
   cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
   intro temporary updated final _ storage built _
   cil_contract_steps [limbBytes_length _ _ _ _]
-  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-  simp only [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
+  cil_contract_returns using [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
 
 set_option hygiene false in
 /-- The accelerated leaf: one vector operation over the operands' 32-byte loads, stored to the output. -/
 macro "bitwise_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   cil_contract_steps [binaryArguments]
-  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-  simp only [inputValue_bytes, UInt256Model.Bitwise.applyBinary, wordView]))
+  cil_contract_returns using [inputValue_bytes, UInt256Model.Bitwise.applyBinary, wordView]))
 
 set_option hygiene false in
 /-- A body that forwards its arguments to `callee` and returns. -/
@@ -46,7 +44,7 @@ set_option hygiene false in
 /-- The scalar wrapping method `name` at `index`, building its result through `SetLimbs` at `word`. -/
 macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num : command => `(
   theorem word_holds : wordContract.Holds Extracted.program $word := by
-    limbs_store_scalar
+    limbs_store
   theorem $name : ($contract Extracted.program).Holds Extracted.program $index := by
     bitwise_scalar_steps word_holds [])
 
