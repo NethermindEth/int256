@@ -1,0 +1,49 @@
+import Extracted
+import UInt256.Safety.MultiplyMethodContract
+import UInt256.Safety.ScalarResultContract
+
+namespace UInt256Proof.@method@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
+
+multiply_proofs product4x4
+
+bind_method ctor ctorBody := "System.Void Nethermind.Int256.UInt256::.ctor(System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
+theorem word_holds : wordContract.Holds Extracted.program ctor := by
+  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+  cil_contract_steps []
+  cil_contract_returns
+
+bind_method implicit implicitBody := @implicit@
+theorem implicit_holds : (widening @encoding@ (fun w : BitVec @width@ => BitVec.ofNat 256 w.toNat)).Holds
+    Extracted.program implicit := by
+  intro w memory formed
+  cil_contract_steps []
+  cil_contract_construct word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
+  intro temporary updated final _ storage built inv
+  cil_contract_steps []
+  cil_contract_returns
+  simp only [limbBytes]
+  congr 3
+  apply BitVec.eq_of_toNat_eq
+  rw [words_value]
+  have := w.isLt
+  simp
+  omega
+
+bind_method op opBody := @operator@
+bind_entry opEntry (memory : Memory) (x : Reference) (w : BitVec @width@) (wellFormed : memory.WellFormed) := opBody
+  with @arguments@ from memory allocating wellFormed
+
+theorem profile_correctness : (readOnlyScalar @first@ @encoding@
+    (fun input word => valueEncoding (input * BitVec.ofNat 256 word.toNat)) Extracted.program).Holds Extracted.program 0 := by
+  rintro ⟨x, w⟩ memory ⟨valid, world⟩
+  obtain ⟨h0, h1, entered, enter⟩ := opEntry.checked memory x w valid.wellFormed
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, implicit_holds, multiply_holds]
+  have h0Read := write_readback _ _ _ _ _ localWrite
+  have h0Value : inputValue storedLocal h0 = BitVec.ofNat 256 w.toNat := by
+    simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
+    rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
+    rw [inputValue_of_encoded_read h0Read]
+  cil_contract_returns using [h0Value@commute@]
+
+end UInt256Proof.@method@

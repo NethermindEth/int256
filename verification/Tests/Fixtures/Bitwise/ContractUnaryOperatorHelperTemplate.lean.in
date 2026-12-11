@@ -1,0 +1,32 @@
+import Extracted
+import UInt256.Methods.Bitwise.Steps
+
+namespace HelperFixture
+open CIL.Safety UInt256Model.Safety
+
+def wordOperation : MethodContract (BitVec 64) (BitVec 64) where
+  args input := [.scalar (.i64 input)]
+  results word := [.scalar (.i64 word)]
+  pre _ _ := True
+  footprint _ := []
+  post input initial final word := final = initial ∧ word = ~~~input
+
+theorem word_operation : wordOperation.Holds Extracted.program 3 := by
+  rintro a m -
+  cil_contract_steps []
+  exact ⟨Confined.refl _ m, _, rfl, rfl, by rw [show (0xFFFFFFFFFFFFFFFF#64 : BitVec 64) = BitVec.allOnes 64 by decide, BitVec.xor_allOnes]⟩
+
+theorem word_holds : wordContract.Holds Extracted.program 2 := by
+  limbs_store
+
+theorem inner_holds : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.program 1 := by
+  bitwise_scalar_steps word_holds [word_operation, wordOperation]
+
+bind_entry entry (memory : Memory) (input : Reference) (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address input)] from memory allocating wellFormed
+
+-- An operator over a compiled word helper still meets the production contract, stated as production states it.
+theorem correct : (returningUnary (~~~·) Extracted.program).Holds Extracted.program 0 := by
+  operator_steps entry.checked inner_holds [input]
+
+end HelperFixture

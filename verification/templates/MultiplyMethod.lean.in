@@ -1,0 +1,10 @@
+import Extracted
+import UInt256.Safety.MultiplyMethodContract
+@imports@
+namespace UInt256Proof.@method@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply
+
+multiply_proofs product4x4
+
+@final@
+end UInt256Proof.@method@

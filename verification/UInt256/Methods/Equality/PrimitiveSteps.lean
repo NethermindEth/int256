@@ -1,0 +1,140 @@
+import CIL
+import UInt256.Methods.Equality.WideEquality
+
+/-! Tactics and bindings for the primitive equality methods against `readOnlyScalar`. -/
+
+namespace UInt256Model.Safety
+open CIL.Safety
+
+theorem prim_eq_narrow (x : BitVec 256) : x.toNat % 256 ^ 32 = x.toNat :=
+  Nat.mod_eq_of_lt (Nat.lt_of_lt_of_eq x.isLt (by decide))
+
+set_option hygiene false in
+/-- The primitive widens into a private local passed to `leaf_holds`; `coreEntry` binds the body. -/
+macro "prim_eq_scalar_core" : tactic => `(tactic| (
+  intro ⟨this, w⟩ memory ⟨valid, world⟩
+  obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
+  have frame := enter.frame []
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
+  cil_contract_construct (snapshots := frame.snapshots) word_holds word_constructs (fun this => ⟨this, _, _, _, _⟩) []
+  cil_contract_steps (snapshots := localSnapshots) [enter.setup, leaf_holds]
+  cil_contract_returns
+  have readback := write_readback _ _ _ _ _ lastLocalWrite
+  simp only [numberBytes_length, limbBytes, byteNumber_numberBytes, localWidth_aggregate_ofNat, prim_eq_narrow]
+    at readback
+  have homeValue : inputValue lastLocalMemory h0 = BitVec.ofNat 256 w.toNat := by
+    rw [inputValue_of_encoded_read readback]
+    apply BitVec.eq_of_toNat_eq
+    simp [words_toNat]
+    omega
+  rw [homeValue]
+  simp only [extend_flag, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]))
+
+/-- `EqualsVector` xors the zero-extended primitive into the operand and tests for zero. -/
+macro "prim_eq_vector_leaf" : tactic => `(tactic| (
+  intro ⟨this, w⟩ memory ⟨valid, world⟩
+  cil_contract_steps []
+  cil_contract_returns (Confined.refl _ _)
+  rw [UInt256Proof.WideComparison.inputValue_byteNumber memory this]
+  simp only [show ∀ a b : BitVec 256, (a ^^^ b = 0) ↔ a = b from fun _ _ => BitVec.xor_eq_zero_iff,
+    BitVec.zeroExtend_eq_setWidth, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not]
+  exact congrArg CIL.Value.i32 (ite_congr (propext ⟨Eq.symm, Eq.symm⟩) (fun _ => rfl) (fun _ => rfl))))
+
+set_option hygiene false in
+/-- The accelerated body forwards to `leaf_holds` and retires its unused local; `coreEntry` binds it. -/
+macro "prim_eq_vector_core" : tactic => `(tactic| (
+  intro ⟨this, w⟩ memory ⟨valid, world⟩
+  obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leaf_holds]
+  cil_contract_returns
+  simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
+
+/-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
+macro "prim_eq_forward" holds:term : tactic => `(tactic| (
+  intro ⟨this, w⟩ memory ⟨valid, world⟩
+  cil_contract_steps [$holds] <;> cil_contract_returns <;> simp [Decidable.imp_iff_not_or, Int.not_le]))
+
+/-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/
+macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
+  intro ⟨this, w⟩ memory ⟨valid, world⟩
+  cil_contract_steps []
+  by_cases negative : w.toInt < 0 <;> simp only [negative, ↓reduceIte] <;> cil_contract_steps [$holds] <;>
+    cil_contract_returns <;> simp [negative]))
+
+set_option hygiene false in
+/-- The certificate carries to every profile that answers the vector-acceleration test as the extraction does. -/
+macro "prim_eq_family" holds:term : tactic => `(tactic| (
+  have reads : ∀ feature ∈ Extracted.program.profileReads, feature ∈ [CIL.Feature.vector256Accelerated] := by
+    decide +kernel
+  refine readOnlyScalar_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) $holds
+  obtain rfl := List.mem_singleton.mp (reads feature listed)
+  simpa [CIL.FeatureProfile.evaluate] using vector))
+
+set_option hygiene false in
+/-- Binds the scalar `route` (widen into a local, then `leaf`) and proves it as `core_holds`. -/
+macro "prim_eq_scalar_route" route:str leafName:str enc:ident width:num : command => `(
+  bind_method unsignedEquals unsignedBody := $route
+  bind_method leaf leafBody := $leafName
+  bind_method ctor ctorBody :=
+    "System.Void Nethermind.Int256.UInt256::.ctor(System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
+  theorem leaf_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+      Extracted.program leaf := by
+    wide_scalar_leaf
+  /-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
+  theorem word_holds : wordContract.Holds Extracted.program ctor := by
+    rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+    cil_contract_steps []
+    cil_contract_returns
+  bind_entry coreEntry (memory : Memory) (this : Reference) (word : BitVec $width) (formed : memory.WellFormed) :=
+    unsignedBody with [.reference (.address this), .scalar ($enc word)] from memory allocating formed
+  theorem core_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if decide (input = BitVec.ofNat 256 word.toNat) != false then 1 else 0))
+      Extracted.program).Holds Extracted.program unsignedEquals := by
+    prim_eq_scalar_core)
+
+set_option hygiene false in
+/-- Binds the accelerated `route` (forward to the vector `leaf`) and proves it as `core_holds`. -/
+macro "prim_eq_vector_route" route:str leafName:str enc:ident width:num : command => `(
+  bind_method unsignedEquals unsignedBody := $route
+  bind_method leaf leafBody := $leafName
+  theorem leaf_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if decide (input = BitVec.ofNat 256 word.toNat) != false then 1 else 0))
+      Extracted.program).Holds Extracted.program leaf := by
+    prim_eq_vector_leaf
+  bind_entry coreEntry (memory : Memory) (this : Reference) (word : BitVec $width) (formed : memory.WellFormed) :=
+    unsignedBody with [.reference (.address this), .scalar ($enc word)] from memory allocating formed
+  theorem core_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if decide (input = BitVec.ofNat 256 word.toNat) != false then 1 else 0))
+      Extracted.program).Holds Extracted.program unsignedEquals := by
+    prim_eq_vector_core)
+
+set_option hygiene false in
+/-- `Equals(uint|ulong)` at `name` is the route that `holds` proves; `equals_holds` restates it. -/
+macro "prim_eq_unsigned" name:str enc:ident holds:ident : command => `(
+  bind_method primitiveEquals primitiveBody := $name
+  theorem equals_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if decide (input = BitVec.ofNat 256 word.toNat) != false then 1 else 0))
+      Extracted.program).Holds Extracted.program primitiveEquals :=
+    $holds)
+
+set_option hygiene false in
+/-- `Equals(int|long)` at `name` rejects negative inputs and otherwise calls the method `holds` proves. -/
+macro "prim_eq_signed" name:str enc:ident holds:ident : command => `(
+  bind_method primitiveEquals primitiveBody := $name
+  theorem equals_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if (!decide (word.toInt < 0) && decide (input = BitVec.ofNat 256 word.toNat)) != false
+        then 1 else 0))
+      Extracted.program).Holds Extracted.program primitiveEquals := by
+    prim_eq_signed_steps $holds)
+
+set_option hygiene false in
+/-- `Equals(uint|ulong)` at `name` forwards to the route that `holds` proves; proved as `forward_holds`. -/
+macro "prim_eq_forwarded" name:str enc:ident holds:ident : command => `(
+  bind_method forward forwardBody := $name
+  theorem forward_holds : (readOnlyScalar false $enc
+      (fun input word => .i32 (if decide (input = BitVec.ofNat 256 word.toNat) != false then 1 else 0))
+      Extracted.program).Holds Extracted.program forward := by
+    prim_eq_forward $holds)
+
+end UInt256Model.Safety

@@ -1,0 +1,22 @@
+import Extracted
+import UInt256.Methods.Equality.WideEquality
+
+namespace EqualityFixture
+open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
+
+bind_entry leafEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method@LEAF@ with [.reference (.address left), .reference (.address right)] from memory allocating formed
+@VALUE_ENTRY@
+theorem method@LEAF@_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program @LEAF@ := by
+  wide_@KIND@_leaf
+
+@for CHAIN@
+theorem method@N@_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
+    Extracted.program @N@ := by wide_forward method@NEXT@_holds
+@end for@
+/-- A renamed or reduced wide equality meets the production contract: the operation's flag, finite return, caller memory unchanged. -/
+theorem correct : (@CONTRACT@ Extracted.program).Holds Extracted.program 0 := by
+  @FINAL@ method1_holds
+
+end EqualityFixture

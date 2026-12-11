@@ -1,0 +1,14 @@
+name = "uint256_verification"
+version = "0.1.0"
+defaultTargets = ["UInt256"]
+
+[[require]]
+name = "leancil"
+git = "https://github.com/NethermindEth/LeanCIL.git"
+rev = "d6e47339ccd4195a15922f7c65d5db99a4b5702d"
+
+[[lean_lib]]
+name = "UInt256"
+
+[[lean_lib]]
+name = "Tests.Fixtures.Equality.Shared"

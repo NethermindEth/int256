@@ -1,0 +1,80 @@
+import CIL
+import CIL.Safety.LoopScaffold
+import UInt256.Safety.BitwiseContract
+import UInt256.Methods.Bitwise.Contract
+
+/-! Tactics that step an extraction's bitwise and operator methods against their contracts. -/
+
+namespace UInt256Model.Safety
+open CIL.Safety
+
+set_option hygiene false in
+/-- `SetLimbs` stores the four limbs, with scalar stores or one `Vector256.Create` write. -/
+macro "limbs_store" : tactic => `(tactic| (
+  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+  cil_contract_steps []
+  cil_contract_returns using [limbBytes, pack256_words]))
+
+set_option hygiene false in
+/-- The scalar body: limbwise operations (`facts` prove helper calls), the limbs built through `word`
+    (`SetLimbs`), and their 32 bytes copied to the output. -/
+macro "bitwise_scalar_steps" word:term:max "[" facts:term,* "]" : tactic => `(tactic| (
+  intro input memory ⟨valid, world⟩
+  cil_contract_steps [binaryArguments, $facts,*]
+  cil_contract_construct $word word_constructs (fun this => ⟨this, _, _, _, _⟩) []
+  intro temporary updated final _ storage built _
+  cil_contract_steps [limbBytes_length _ _ _ _]
+  cil_contract_returns using [limbBytes, inputValue_words, UInt256Model.Bitwise.applyBinary, words_and, words_or, words_xor, words_not]))
+
+set_option hygiene false in
+/-- The accelerated leaf: one vector operation over the operands' 32-byte loads, stored to the output. -/
+macro "bitwise_vector_leaf" : tactic => `(tactic| (
+  intro input memory ⟨valid, world⟩
+  cil_contract_steps [binaryArguments]
+  cil_contract_returns using [inputValue_bytes, UInt256Model.Bitwise.applyBinary, wordView]))
+
+set_option hygiene false in
+/-- A body that forwards its arguments to `callee` and returns. -/
+macro "bitwise_forward" callee:term : tactic => `(tactic| (
+  intro input memory ⟨valid, world⟩
+  cil_contract_steps [binaryArguments, $callee]
+  exact MethodContract.Holds.returns lastCall.framed lastCall.post))
+
+set_option hygiene false in
+/-- The scalar wrapping method `name` at `index`, building its result through `SetLimbs` at `word`. -/
+macro "bitwise_wrapping_scalar" name:ident contract:term:max index:num word:num : command => `(
+  theorem word_holds : wordContract.Holds Extracted.program $word := by
+    limbs_store
+  theorem $name : ($contract Extracted.program).Holds Extracted.program $index := by
+    bitwise_scalar_steps word_holds [])
+
+set_option hygiene false in
+/-- The accelerated wrapping method `name` at `index`, forwarding to its vector leaf at `leaf`. -/
+macro "bitwise_wrapping_vector" name:ident contract:term:max index:num leaf:num : command => `(
+  theorem leaf_holds : ($contract Extracted.program).Holds Extracted.program $leaf := by
+    bitwise_vector_leaf
+  theorem $name : ($contract Extracted.program).Holds Extracted.program $index := by
+    bitwise_forward leaf_holds)
+
+set_option hygiene false in
+/-- An operator over one aggregate local: `checked` (a `bind_entry`'s) enters it with `operands`, `callee`
+    fills the local, and the local's bytes are returned. -/
+macro "operator_steps" checked:term:max callee:term:max "[" operands:term:max* "]" : tactic => `(tactic| (
+  intro input memory ⟨valid, world⟩
+  obtain ⟨home, entered, enter⟩ := $checked memory $operands* valid.wellFormed
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, $callee]
+  cil_contract_returns))
+
+set_option hygiene false in
+/-- Carries `holds` to every profile whose vector-acceleration flag is `storageProfile`'s; `contract`
+    (unfolded by `name`) reads the program only through its static descriptors. -/
+macro "vector_family" contract:term:max name:ident holds:term:max : tactic => `(tactic| (
+  rw [show $contract (CIL.reprofile Extracted.program profile) = $contract Extracted.program by
+    simp only [$name:ident, CallingConditions, programStaticDescriptors_reprofile]]
+  refine ($holds).reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => ?_)
+  rw [show Extracted.program.profileReads = [.vector256Accelerated] by decide +kernel, List.mem_singleton] at read
+  subst read
+  simp [CIL.FeatureProfile.evaluate, Extracted.profile, storageProfile]))
+
+end UInt256Model.Safety

@@ -81,10 +81,10 @@
   <Target Name="_AddInt256Variants" DependsOnTargets="_GetZkEvmVariantPath">
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(_ZkEvmDll)">
-        <PackagePath>impl/zkevm/net10.0/$(TargetFileName)</PackagePath>
+        <PackagePath>impl/zkevm/net11.0/$(TargetFileName)</PackagePath>
       </TfmSpecificPackageFile>
       <TfmSpecificPackageFile Include="$(_ZkEvmCompactDll)">
-        <PackagePath>impl/zkevm-compact/net10.0/$(TargetFileName)</PackagePath>
+        <PackagePath>impl/zkevm-compact/net11.0/$(TargetFileName)</PackagePath>
       </TfmSpecificPackageFile>
     </ItemGroup>
   </Target>
@@ -92,11 +92,11 @@
   <Target Name="_AddInt256Symbols" DependsOnTargets="_GetZkEvmVariantPath">
     <ItemGroup>
       <TfmSpecificDebugSymbolsFile Include="$(_ZkEvmPdb)" Condition="Exists('$(_ZkEvmPdb)')">
-        <TargetPath>/impl/zkevm/net10.0/$(TargetName).pdb</TargetPath>
+        <TargetPath>/impl/zkevm/net11.0/$(TargetName).pdb</TargetPath>
         <TargetFramework>$(TargetFramework)</TargetFramework>
       </TfmSpecificDebugSymbolsFile>
       <TfmSpecificDebugSymbolsFile Include="$(_ZkEvmCompactPdb)" Condition="Exists('$(_ZkEvmCompactPdb)')">
-        <TargetPath>/impl/zkevm-compact/net10.0/$(TargetName).pdb</TargetPath>
+        <TargetPath>/impl/zkevm-compact/net11.0/$(TargetName).pdb</TargetPath>
         <TargetFramework>$(TargetFramework)</TargetFramework>
       </TfmSpecificDebugSymbolsFile>
     </ItemGroup>

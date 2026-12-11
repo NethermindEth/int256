@@ -1,0 +1,33 @@
+import Extracted
+import UInt256.Methods.Equality.WideEquality
+
+namespace UInt256Proof.Compare.LeUInt64UInt256
+open CIL.Safety UInt256Model.Safety
+
+/-- The leaf's view of its 64-bit operand: signed for the int64 overload. -/
+abbrev leafOperand (word : BitVec 64) : Int := (word.toNat : Int)
+
+/-- The int64 or uint64 leaf compares exactly and leaves caller memory unchanged. -/
+theorem leaf_correctness : (readOnlyScalar false CIL.Value.i64
+    (fun input word => .i32 (if (input.toNat : Int) < leafOperand word then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  scalar_ladder leafOperand
+
+bind_entry valueEntry (memory : Memory) (w : BitVec 64) (v : BitVec 256) (formed : memory.WellFormed) :=
+  Extracted.method0 with [.scalar (.i64 w), .scalar (valueEncoding v)] from memory allocating formed
+
+/-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
+theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
+    Extracted.program).Holds Extracted.program 0 := by
+  wide_value leaf_correctness
+  simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
+  all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
+
+theorem scalar_family (profile : CIL.FeatureProfile) :
+    (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
+      (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : Extracted.program.profileReads = [] := by decide +kernel
+  exact scalarValue_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature read => by simp [reads] at read) scalar_correctness
+
+end UInt256Proof.Compare.LeUInt64UInt256

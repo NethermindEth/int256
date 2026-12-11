@@ -25,8 +25,8 @@ public enum UInt256CompareToCase
 /// capture is available.
 /// </summary>
 [HideColumns("Job", "RatioSD", "Error")]
-[SimpleJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
-[NoIntrinsicsJob(RuntimeMoniker.Net10_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[SimpleJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
+[NoIntrinsicsJob(RuntimeMoniker.Net11_0, launchCount: 3, warmupCount: 3, iterationCount: 10)]
 public class UInt256CompareToBenchmark
 {
     private const int BatchSize = 1024;

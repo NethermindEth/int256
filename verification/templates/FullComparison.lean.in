@@ -1,0 +1,44 @@
+import Extracted
+import UInt256.Methods.Equality.WideEquality
+
+namespace UInt256Proof.Compare.@name@UInt256UInt256
+open CIL.Safety UInt256Model.Safety
+
+/-- The limb-wise scalar compare is unsigned 256-bit less-than. -/
+theorem method3_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 3 := by
+  wide_ladder
+
+theorem method2_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat < b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 2 := by
+  wide_forward method3_correctness
+
+bind_entry helperEntry (memory : Memory) (left right : Reference) (formed : memory.WellFormed) :=
+  Extracted.method1 with [.reference (.address left), .reference (.address right)] from memory allocating formed
+
+/-- The helper's vector locals are allocated and retired, so caller memory is unchanged. -/
+theorem method1_correctness : (readOnlyPair (fun a b => .i32 (if @helper@ then 1 else 0)) Extracted.program).Holds
+    Extracted.program 1 := by
+  wide_helper method2_correctness
+
+/-- Unsigned ordering of the initial UInt256 values, with finite return and caller memory unchanged. -/
+theorem @family@_correctness : (readOnlyPair (fun a b => .i32 (if a.toNat @operation@ b.toNat then 1 else 0)) Extracted.program).Holds
+    Extracted.program 0 := by
+  wide_forward method1_correctness
+
+/-- The certificate carries to every profile that answers the program's feature reads as the extraction does. -/
+theorem @family@_family (profile : CIL.FeatureProfile) (valid : profile.Valid)
+    (native : Extracted.profile.avx512FVL = profile.avx512FVL)
+    (avx2 : Extracted.profile.avx512FVL = false → Extracted.profile.avx2 = profile.avx2)
+    (vector : Extracted.profile.avx512FVL = false → Extracted.profile.avx2 = false →
+      Extracted.profile.vector256Accelerated = profile.vector256Accelerated) :
+    (readOnlyPair (fun a b => .i32 (if a.toNat @operation@ b.toNat then 1 else 0))
+      (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  have reads : ∀ feature ∈ Extracted.program.profileReads,
+      feature = .avx512FVL ∨ feature = .avx2 ∨ feature = .vector256Accelerated := by decide +kernel
+  refine readOnlyPair_reprofile Extracted.profile (by decide +kernel)
+    (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) @family@_correctness
+  rcases reads feature listed with rfl | rfl | rfl <;>
+    first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
+
+end UInt256Proof.Compare.@name@UInt256UInt256

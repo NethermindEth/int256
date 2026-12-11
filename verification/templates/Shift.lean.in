@@ -1,0 +1,23 @@
+import Extracted
+import UInt256.Methods.Shift.MethodSteps
+
+namespace UInt256Proof.@short@
+open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
+
+theorem word_holds : wordContract.Holds Extracted.program 1 := by
+  limbs_store
+
+bind_entry entry (memory : Memory) (input output : Reference) (count : BitVec 32)
+    (wellFormed : memory.WellFormed) := Extracted.method0
+  with [.reference (.address input), .scalar (.i32 count), .reference (.address output)] from memory
+  allocating wellFormed
+
+theorem @family@_correctness : (shiftOut .@direction@ Extracted.program).Holds Extracted.program 0 := by
+  shift_out_steps .@direction@ []
+
+theorem @family@_family_correctness (profile : CIL.FeatureProfile)
+    (storageProfile : profile.vector256Accelerated = @accelerated@) :
+    (shiftOut .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
+  vector_family (shiftOut .@direction@) shiftOut @family@_correctness
+
+end UInt256Proof.@short@

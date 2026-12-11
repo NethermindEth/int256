@@ -1,0 +1,11 @@
+import Extracted
+import CIL.Safety.FixtureMemory
+@IMPORTS@
+namespace @NAMESPACE@
+open CIL.Safety UInt256Model.Safety
+
+-- The fixture's run on this caller memory violates the production contract.
+theorem refuted : (@CONTRACT@ Extracted.program).Refuted Extracted.program 0 :=
+  @REFUTATION@ @FUEL@ (fixtureMemory @SIZE@ [sparseBytes @SIZE@ @BYTES@]) @ARGUMENTS@
+    ⟨fixtureMemory_validCall @SIZE@ _ _ _, staticWorld_of_empty _ _⟩ (by @OBSERVED@) (by @DIFFERENT@)
+end @NAMESPACE@
