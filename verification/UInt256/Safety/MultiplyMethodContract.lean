@@ -370,8 +370,7 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, carry, c⟩ m ⟨formed, writable, readable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
     cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup]
-    refine ⟨frameConfined, x + y, rfl, rfl, frameReadback.trans ?_⟩
-    simp only [carryOf]; split <;> rfl
+    cil_contract_returns using [signExtend_flag]
 
   theorem store_holds : wordContract.Holds Extracted.program store := by
     first
@@ -445,15 +444,11 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
-        refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-        dsimp only
-        rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
-        cil_contract_rfl
+        cil_contract_returns using [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
       · simp only [zero, not_false_eq_true, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
         have one : y = 1#64 := by bv_omega
-        refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-        rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
+        cil_contract_returns using [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
 
   bind_entry mulEntry (memory : Memory) (x y out : Reference) (formed : memory.WellFormed) := mulBody
     with [.reference (.address x), .reference (.address y), .reference (.address out)] from memory allocating formed
