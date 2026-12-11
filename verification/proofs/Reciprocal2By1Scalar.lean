@@ -221,6 +221,7 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
   cil_contract_steps (snapshots := snapshotsSet) [homesSet, slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
     seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
   refine ⟨frameConfined, _, rfl, ?_⟩
+  show _ = reciprocal d
   rw [seed_index d norm, byteNumber_numberBytes, Nat.mod_eq_of_lt (seed_small d), carry_word,
     ← reciprocalSteps_eq d _ norm (seed_widened d)]
   rfl

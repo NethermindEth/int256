@@ -8,7 +8,7 @@ namespace Int256Proof.Sar
 open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety UInt256Proof.Shift Nethermind.Int256.Sar
 
 theorem limbs_holds : wordContract.Holds Extracted.program 3 := by
-  limbs_store_scalar
+  limbs_store
 
 theorem word_holds : wordContract.Holds Extracted.program 2 := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
