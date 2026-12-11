@@ -55,7 +55,18 @@ theorem scalar_correctness : (powerOfTwo 0).Holds Extracted.program 0 := by
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(q, 32)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, store_holds, wordContract]
-  trace_state
-  sorry
+  have masks : ∀ k : Fin 64, (BitVec.ofNat 32 k.val &&& 63#32).toNat % 64 = k.val ∧
+      (1 ≤ k.val → ((64 : BitVec 32) - BitVec.ofNat 32 k.val &&& 63#32).toNat % 64 = 64 - k.val) := by
+    decide +kernel
+  have same : BitVec.ofNat 32 shift.toNat = shift := BitVec.eq_of_toNat_eq (by simp)
+  obtain ⟨low, high⟩ := masks ⟨shift.toNat, small⟩
+  dsimp only at low high positive
+  rw [same] at low high
+  refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
+  dsimp only
+  rw [low, high (positive rfl), limbBytes, inputValue_words, Nat.mul_zero, Nat.zero_add]
+  have packed : ∀ a0 a1 a2 a3 : BitVec 64, UInt256Proof.Shift.pack a0 a1 a2 a3 = words a0 a1 a2 a3 :=
+    fun _ _ _ _ => rfl
+  rw [← packed, ← packed, UInt256Proof.Shift.right_words_zero _ _ _ _ _ small]
 
 end Int256Proof.DivideByPowerOfTwo

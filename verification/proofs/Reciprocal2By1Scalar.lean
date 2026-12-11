@@ -46,6 +46,7 @@ theorem createSpan_static {memory : Memory} {descriptor : CIL.StaticDescriptor}
 bind_method tableIndex tableBody :=
   "System.ReadOnlySpan`1<System.UInt32> Nethermind.Int256.UInt256::get_ReciprocalSeedTable()"
 
+set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
 theorem table_holds : (seedTable Extracted.program).Holds Extracted.program tableIndex := by
   rintro ⟨⟩ memory ⟨formed, world⟩

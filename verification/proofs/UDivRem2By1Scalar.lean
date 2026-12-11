@@ -39,22 +39,37 @@ bind_entry entry (memory : Memory) (uh v d ul : BitVec 64) (rem : Reference) (we
     .reference (.address rem)] from memory allocating wellFormed
 
 set_option hygiene false in
+/-- Closes one route of `UDivRem2By1`: of the cases of `divRem2By1`, the one whose conditions match the
+    route's gives its quotient and remainder, and every other contradicts a route condition. -/
+macro "udiv_leaf" : tactic => `(tactic| (
+  have spec := divRem2By1_spec uh d ul norm below
+  simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
+  repeat' split at spec
+  all_goals first
+    | (simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at *; omega)
+    | (dsimp only
+       refine ⟨frameConfined, _, rfl, frameReadback.trans ?_, ?_⟩
+       · rw [← spec.2] <;> rfl
+       · exact spec.1)))
+
+set_option hygiene false in
 /-- Splits each remaining branch of `UDivRem2By1` and steps it, stopping at goals that run no code. -/
 syntax "udiv_tree" : tactic
 set_option hygiene false in
 macro_rules | `(tactic| udiv_tree) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
      split <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
-  | (trace_state; sorry))
+  | udiv_leaf)
 
 set_option maxHeartbeats 4000000 in
 theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
   rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
+  dsimp only at norm below hv
+  subst hv
   have valid : ValidCall memory [] [⟨rem, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
-  have enter := entry.checked memory uh v d ul rem formed
+  have enter := entry.checked memory uh (reciprocal d) d ul rem formed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(rem, 8)]
-  dsimp only at norm below hv
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, mul64_holds, multiply64]
   udiv_tree
 
