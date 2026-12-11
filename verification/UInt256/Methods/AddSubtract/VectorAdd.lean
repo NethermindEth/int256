@@ -71,13 +71,17 @@ theorem masked_carry (mask : BitVec 256) :
 set_option hygiene false in
 /-- `PrepareAdd` against `prepareContract`; `carry` rewrites the profile's mask and incoming forms to
     `generatedCarry` and `incomingCarry`. -/
-macro "add_prepare" " [" carry:term,* "]" : tactic => `(tactic| (
+macro "add_prepare" " [" carry:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   rintro ⟨left, right, output, result, mask, incoming, full⟩ memory ⟨valid, distinct⟩
   have enter := prepareEntry.checked memory left right output result mask incoming full valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(result, 32), (mask, 32), (incoming, 32), (full, 32), (output, 32)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
-  cil_contract_returns using [propagationMask, $carry,*]))
+  have lv : inputValue memory left = BitVec.ofNat 256 (byteNumber ((⟨left, 32⟩ : ArgumentView).bytes memory)) := rfl
+  have rv : inputValue memory right = BitVec.ofNat 256 (byteNumber ((⟨right, 32⟩ : ArgumentView).bytes memory)) := rfl
+  refine ⟨frameConfined, (), rfl, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [lv, rv, propagationMask, $carry,*] at frameReadback frameReadback_1 frameReadback_2 frameReadback_3 frameReadback_4 ⊢ <;>
+    assumption))
 
 set_option hygiene false in
 /-- `FinishAdd` against `finishContract`: the masks select a row of the `BroadcastLookup` table. -/
