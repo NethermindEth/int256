@@ -64,13 +64,12 @@ theorem normalised_pos (y : BitVec 64) (nz : y ≠ 0) :
     0 < (y <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat :=
   Nat.lt_of_lt_of_le (by decide) (normalised y nz)
 
-/-- A remainder read back from its slot is below the divisor. -/
+/-- A remainder a `UDivRem2By1` call leaves in its slot is below the divisor. -/
 theorem remainder_lt (n : Nat) (d : BitVec 64) (pos : 0 < d.toNat) :
-    (BitVec.ofNat 64 (byteNumber (numberBytes (n % d.toNat) 8))).toNat < d.toNat := by
+    (BitVec.ofNat 64 (n % d.toNat)).toNat < d.toNat := by
   have lt := Nat.mod_lt n pos
   have dlt := d.isLt
-  rw [byteNumber_numberBytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n % d.toNat < 256 ^ 8 by omega),
-    Nat.mod_eq_of_lt (show n % d.toNat < 2 ^ 64 by omega)]
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n % d.toNat < 2 ^ 64 by omega)]
   exact lt
 
 /-- The bits shifted out of the top limb are below the shifted divisor. -/
@@ -108,7 +107,7 @@ set_option hygiene false in
 /-- Steps the body with the kernels' contracts. -/
 macro "div64_step" : tactic => `(tactic| cil_contract_steps (snapshots := frame.snapshots)
   [recipHolds, reciprocal2By1, udivHolds, udivRem2By1, create_holds, createContract, normalised divisor nonzero,
-    normalised_pos divisor nonzero, remainder_lt, BitVec.toNat_ofNat, Nat.zero_mod])
+    normalised_pos divisor nonzero, remainder_lt, limbBytes_length _ _ _ _, BitVec.toNat_ofNat, Nat.zero_mod])
 
 set_option hygiene false in
 /-- Splits every remaining branch of the body, stopping at goals that run no code. -/
@@ -117,9 +116,8 @@ set_option hygiene false in
 macro_rules | `(tactic| div64_tree) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
      split <;> div64_step <;> div64_tree)
-  | sorry)
+  | (trace_state; sorry))
 
-set_option trace.CIL.snapshots true in
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 8000000 in
 theorem scalar_correctness
