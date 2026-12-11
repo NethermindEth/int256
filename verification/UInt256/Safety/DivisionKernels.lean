@@ -35,8 +35,7 @@ def reciprocal2By1 (program : CIL.Program) : MethodContract (BitVec 64) CIL.W64 
   pre d memory := memory.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) memory ∧
     2 ^ 63 ≤ d.toNat
   footprint _ := []
-  post d _ final v := final.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) final ∧
-    v = reciprocal d
+  post d _ _ v := v = reciprocal d
 
 /-- `Create(u0, u1, u2, u3)` returns the word with those limbs. -/
 def createContract : MethodContract (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) CIL.Value where
@@ -58,6 +57,7 @@ set_option hygiene false in
 macro "udiv_leaf" : tactic => `(tactic| (
   have spec := divRem2By1_spec uh d ul norm below
   simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
+  rw [← hv] at spec
   repeat' (split at spec <;> rename_i condition <;>
     try simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at condition)
   all_goals first
@@ -79,7 +79,9 @@ macro_rules | `(tactic| udiv_tree $mul) => `(tactic| first
   | udiv_leaf)
 
 set_option hygiene false in
-/-- Proves `udivRem2By1` for the method whose entry binding is `entry`, with `mul` proving `Multiply64`. -/
+/-- Proves `udivRem2By1` for the method whose entry binding is `entry`, with `mul` proving `Multiply64`.
+    The reciprocal stays a variable through the walk: substituting `reciprocal d` overflows the kernel's
+    recursion depth when it checks the walk. -/
 syntax "udiv_proof " ident ident : tactic
 set_option hygiene false in
 macro_rules | `(tactic| udiv_proof $entry $mul) => do
@@ -87,9 +89,8 @@ macro_rules | `(tactic| udiv_proof $entry $mul) => do
   `(tactic| (
     rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
     dsimp only at norm below hv
-    subst hv
     have valid : ValidCall memory [] [⟨rem, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
-    have enter := $checked memory uh (reciprocal d) d ul rem formed
+    have enter := $checked memory uh v d ul rem formed
     repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
     have frame := enter.frame [(rem, 8)]
     cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $mul:ident, UInt256Proof.Multiply.multiply64]

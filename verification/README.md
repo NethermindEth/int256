@@ -72,6 +72,8 @@ publish, so a caller proof such as the Nethermind EVM can import them instead of
 | `Refinement.lean` | Each gate contract implies its published one, for a program with no static fields. |
 | `EthLib.lean` | Each published operation is the EthLib instruction: ADD, SUB, MUL, AND, OR, XOR, NOT, LT, GT, SLT, SGT, EQ (and their negations), SHL, SHR and SAR. |
 | `Steps.lean`, `Signed.lean`, `Sar.lean` | Lemmas the `Int256` gates share: a field address at offset 0, two's-complement order decided by a signed top limb, and the arithmetic shift as the stored limbs. |
+| `Division.lean`, `DivideByPowerOfTwo.lean`, `DivRem2By1.lean`, `Reciprocal*.lean`, `KnuthStep.lean`, `LongDivision.lean`, `DivideBy64.lean`, `ZeroCounts.lean` | Lemmas the division gates share: the power-of-two shifts, Möller–Granlund 2-by-1 division with a reciprocal, the table-and-Newton reciprocal, Knuth's digit step, and normalising a dividend by its divisor's leading zeros. |
+| `DivisionVectors.lean` | `#guard` checks of the reciprocal and the 2-by-1 step against `Nat` division, with a negative control. |
 | `SpecVectors.lean` | `#guard` checks of the vendored spec on edge vectors. |
 | `Witnesses.lean` | Concrete memories that meet every published precondition. |
 
@@ -154,7 +156,7 @@ dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library
   --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
   --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses `
   --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed --module Nethermind.Int256.Sar `
-  --module Nethermind.Int256.Division --module Nethermind.Int256.DivideByPowerOfTwo --module Nethermind.Int256.DivisionVectors `
+  --module Nethermind.Int256.Division --module Nethermind.Int256.DivideByPowerOfTwo --module Nethermind.Int256.DivisionVectors --module Nethermind.Int256.DivRem2By1 --module Nethermind.Int256.Reciprocal --module Nethermind.Int256.ZeroCounts --module Nethermind.Int256.DivideBy64 --module Nethermind.Int256.KnuthStep `
   --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
 
 # Certify scalar Add and run its regression variants.

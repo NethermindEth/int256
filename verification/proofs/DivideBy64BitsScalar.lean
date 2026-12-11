@@ -75,7 +75,7 @@ theorem remainder_lt (n : Nat) (d : BitVec 64) (pos : 0 < d.toNat) :
 
 /-- The bits shifted out of the top limb are below the shifted divisor. -/
 theorem carry_lt (w y : BitVec 64) (nz : y ≠ 0) (shifted : ¬ (BitVec.ofNat 32 (CIL.leadingZeros y)).toInt ≤ 0) :
-    (w >>> ((64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat <
+    (w >>> ((64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat <
       (y <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat := by
   obtain ⟨lt, lo, hi⟩ := leadingZeros_norm y nz
   have pos : 0 < CIL.leadingZeros y := by
@@ -83,9 +83,9 @@ theorem carry_lt (w y : BitVec 64) (nz : y ≠ 0) (shifted : ¬ (BitVec.ofNat 32
     · rw [h] at shifted
       exact absurd (show (BitVec.ofNat 32 0).toInt ≤ 0 by decide) shifted
     · exact h
-  have rs : (64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64 = 64 - CIL.leadingZeros y := by
+  have rs : (64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64 = 64 - CIL.leadingZeros y := by
     rw [BitVec.toNat_and, show (63#32).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-      BitVec.toNat_sub, BitVec.toNat_ofNat, show (64 : BitVec 32).toNat = 64 from rfl]
+      BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   rw [rs, shift_count y lt, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_shiftLeft,
     Nat.shiftLeft_eq, Nat.mod_eq_of_lt hi]
@@ -119,6 +119,7 @@ macro_rules | `(tactic| div64_tree) => `(tactic| first
      split <;> div64_step <;> div64_tree)
   | sorry)
 
+set_option trace.CIL.snapshots true in
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 8000000 in
 theorem scalar_correctness
@@ -138,32 +139,5 @@ theorem scalar_correctness
   · div64_step <;> div64_tree
   · have carry := carry_lt (({ reference := x, width := 32 } : ArgumentView).word memory 24) divisor nonzero shifted
     div64_step <;> div64_tree
-
-set_option hygiene false in
-/-- Probe: the body stepped with no local snapshots, as `MultiplyByUInt64` is. -/
-macro "div64_step_empty" : tactic => `(tactic| cil_contract_steps (snapshots := LocalSnapshots.empty _ _)
-  [recipHolds, reciprocal2By1, udivHolds, udivRem2By1, create_holds, createContract])
-
-set_option hygiene false in
-syntax "div64_tree_empty" : tactic
-set_option hygiene false in
-macro_rules | `(tactic| div64_tree_empty) => `(tactic| first
-  | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
-     split <;> div64_step_empty <;> div64_tree_empty)
-  | sorry)
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 8000000 in
-theorem probe_empty
-    (recipHolds : (reciprocal2By1 Extracted.program).Holds Extracted.program recip)
-    (udivHolds : udivRem2By1.Holds Extracted.program udiv) :
-    (divideBy64 Extracted.program).Holds Extracted.program 0 := by
-  rintro ⟨x, divisor, q, remainder⟩ memory ⟨⟨valid, world⟩, nonzero⟩
-  try simp only [List.map, wordView] at valid
-  have enter := entry.checked memory x divisor q remainder valid.wellFormed
-  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
-  have worldE := enter.staticWorld _ valid.wellFormed world
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, worldE]
-  div64_tree_empty
 
 end Int256Proof.DivideBy64Bits

@@ -1,10 +1,10 @@
 import Extracted
-import UInt256.Safety.MultiplyMethodContract
+import UInt256.Safety.DivisionKernels
 import Nethermind.Int256.Reciprocal
 import CIL.Safety.FixtureMemory
 
 namespace Int256Proof.Reciprocal2By1
-open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply Nethermind.Int256.Division
+open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply UInt256Proof.Division Nethermind.Int256.Division
 
 /-- `ReciprocalSeedTable`'s 256 entries, `seed (256 + i)`, each as its 4 little-endian bytes. -/
 def seedBytes : List (BitVec 8) :=
@@ -19,16 +19,6 @@ def seedTable (program : CIL.Program) : MethodContract Unit Reference where
   footprint _ := []
   post _ _ final reference := final.WellFormed ∧
     StaticWorldValid (programStaticDescriptors program) final ∧ read final reference 1024 1 = .ok seedBytes
-
-/-- `Reciprocal2By1(d)` for a normalised `d` returns `⌊(2^128 - 1) / d⌋ - 2^64`. -/
-def reciprocal2By1 (program : CIL.Program) : MethodContract (BitVec 64) CIL.W64 where
-  args d := [.scalar (.i64 d)]
-  results v := [.scalar (.i64 v)]
-  pre d memory := memory.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) memory ∧
-    2 ^ 63 ≤ d.toNat
-  footprint _ := []
-  post d _ final v := final.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) final ∧
-    v = reciprocal d
 
 /-- `reciprocal2By1`'s precondition is met by a normalised divisor in a memory with no statics yet. -/
 example : (reciprocal2By1 Extracted.program).pre 0x8000000000000001#64 (fixtureMemory 8 []) :=
@@ -130,9 +120,7 @@ theorem mulHigh_holds : mulHigh.Holds Extracted.program mulHighIndex := by
   have ready : access entered home 8 1 true = .ok () := frame.homes.writable_at (index := 0) rfl
   obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) ready
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
-  first
-  | exact ⟨frameConfined, _, rfl, rfl⟩
-  | (trace_state; sorry)
+  exact ⟨frameConfined, _, rfl, rfl⟩
 
 /-- The byte-cast index of a normalised `d` picks the table entry for `⌊d / 2^55⌋`. -/
 theorem seed_index (d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) :
@@ -231,15 +219,9 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
     (fun _ _ h => nomatch h)
   cil_contract_steps (snapshots := snapshotsSet) [homesSet, slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
     seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
-  first
-  | refine ⟨frameConfined, _, rfl, ?_, ?_, ?_⟩
-    · first | assumption | (trace_state; sorry)
-    · first | assumption | (trace_state; sorry)
-    · first
-      | (rw [seed_index d norm, byteNumber_numberBytes, Nat.mod_eq_of_lt (seed_small d), carry_word,
-          ← reciprocalSteps_eq d _ norm (seed_widened d)]
-         rfl)
-      | (trace_state; sorry)
-  | (trace_state; sorry)
+  refine ⟨frameConfined, _, rfl, ?_⟩
+  rw [seed_index d norm, byteNumber_numberBytes, Nat.mod_eq_of_lt (seed_small d), carry_word,
+    ← reciprocalSteps_eq d _ norm (seed_widened d)]
+  rfl
 
 end Int256Proof.Reciprocal2By1
