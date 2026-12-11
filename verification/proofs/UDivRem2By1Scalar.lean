@@ -44,9 +44,10 @@ set_option hygiene false in
 macro "udiv_leaf" : tactic => `(tactic| (
   have spec := divRem2By1_spec uh d ul norm below
   simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
-  repeat' split at spec
+  repeat' (split at spec <;> rename_i condition <;>
+    try simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at condition)
   all_goals first
-    | (simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le] at *; omega)
+    | omega
     | (refine ⟨frameConfined, _, rfl, frameReadback.trans ?_, ?_⟩
        · rw [← spec.2] <;> rfl
        · exact spec.1)))
@@ -57,7 +58,8 @@ syntax "udiv_tree" : tactic
 set_option hygiene false in
 macro_rules | `(tactic| udiv_tree) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
-     split <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
+     split <;> (rename_i route; try simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at route)
+       <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree)
   | udiv_leaf)
 
 set_option maxRecDepth 65536 in

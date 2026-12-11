@@ -71,6 +71,38 @@ theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
   cil_contract_steps [stored]
   exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
 
+/-- The table's entries as 4-byte elements. -/
+def seedWords : List (BitVec (8 * 4)) := (List.range 256).map fun i => BitVec.ofNat 32 (seed (256 + i))
+
+theorem seedContents {m : Memory} {output : Reference} (formed : m.WellFormed)
+    (loaded : read m output 1024 1 = .ok seedBytes) : Contents m output 4 seedWords :=
+  Contents.of_read formed (by decide)
+    (by simpa [show 4 * seedWords.length = 1024 by decide,
+      show elementBytes 4 seedWords = seedBytes by decide +kernel] using loaded)
+
+theorem seed_read {m : Memory} {output : Reference} (contents : Contents m output 4 seedWords) (i : Nat)
+    (bound : i < 256) : read m (output.element 4 i) 4 1 = .ok (numberBytes (seed (256 + i)) 4) := by
+  have found : seedWords[i]? = some (BitVec.ofNat 32 (seed (256 + i))) := by simp [seedWords, bound]
+  have small : seed (256 + i) < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
+  have loaded := contents i _ found
+  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt small] at loaded
+
+theorem seed_element {m : Memory} {output : Reference} (contents : Contents m output 4 seedWords)
+    (valid : SpanView.validate ⟨.address output, 256, 4, false⟩ m = .ok ()) (i : Nat) (bound : i < 256) :
+    SpanView.element ⟨.address output, 256, 4, false⟩ m i = .ok { output with offset := output.offset + i * 4 } := by
+  have formed : form m { output with offset := output.offset + i * 4 } =
+      .ok { output with offset := output.offset + i * 4 } := by
+    rw [Nat.mul_comm i 4]
+    exact read_reference_valid _ _ _ _ _ (seed_read contents i bound)
+  simp only [SpanView.element, valid, bound, formed]
+  rfl
+
+theorem seed_load {m : Memory} {output : Reference} (contents : Contents m output 4 seedWords) (i : Nat)
+    (bound : i < 256) :
+    read m { output with offset := output.offset + i * 4 } 4 1 = .ok (numberBytes (seed (256 + i)) 4) := by
+  rw [Nat.mul_comm i 4]
+  exact seed_read contents i bound
+
 /-- `MulHigh(a, b)` returns the high word of the 128-bit product. -/
 def mulHigh : MethodContract (CIL.W64 × CIL.W64) CIL.W64 where
   args i := [.scalar (.i64 i.1), .scalar (.i64 i.2)]
@@ -88,12 +120,14 @@ set_option maxHeartbeats 4000000 in
 theorem mulHigh_holds : mulHigh.Holds Extracted.program mulHighIndex := by
   rintro ⟨a, b⟩ memory formed
   have valid : ValidCall memory [] [] := ⟨formed, by simp, by simp⟩
-  have enter := mulHighEntry.checked memory a b formed
-  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
+  obtain ⟨home, entered, enter⟩ := mulHighEntry.checked memory a b formed
   have frame := enter.frame []
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup]
-  trace_state
-  sorry
+  have ready : access entered home 8 1 true = .ok () := frame.homes.writable_at (index := 0) rfl
+  obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) ready
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, stored]
+  first
+  | exact ⟨frameConfined, _, rfl, rfl⟩
+  | (trace_state; sorry)
 
 bind_entry entry (memory : Memory) (d : BitVec 64) (wellFormed : memory.WellFormed) :=
   Extracted.method0 with [.scalar (.i64 d)] from memory allocating wellFormed
@@ -118,6 +152,13 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
       .ok (.span 4 false (some ⟨.address output, 256, 4, false⟩), called) := by
     simp [storeLocal, seedValid, Value.hasUnspecified, checkedAt, Except.mapError, Bind.bind, Except.bind,
       Pure.pure, Except.pure]
+  have contents := seedContents lastCall.post.1 seedRead
+  have seedLoaded : loadLocal called (.span 4 false (some ⟨.address output, 256, 4, false⟩)) =
+      .ok (.bufferSpan ⟨.address output, 256, 4, false⟩) :=
+    loadLocal_span called _ 4 false seedValid rfl rfl
+  cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) [seedStored, slot9, frameLength,
+    List.getElem?_set, List.length_set, spanView, seedLoaded, seed_element contents seedValid,
+    seed_load contents, mulHigh_holds, mulHigh, mul64_holds, multiply64]
   trace_state
   sorry
 
