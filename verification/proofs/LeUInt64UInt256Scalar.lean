@@ -19,12 +19,7 @@ bind_entry valueEntry (memory : Memory) (w : BitVec 64) (v : BitVec 256) (formed
 /-- Exact comparison of the uint64 operand with the by-value UInt256, with finite return and caller memory unchanged. -/
 theorem scalar_correctness : (scalarValue CIL.Value.i64 (fun word value => .i32 (if word.toNat ≤ value.toNat then 1 else 0))
     Extracted.program).Holds Extracted.program 0 := by
-  intro ⟨w, v⟩ memory ⟨valid, world⟩
-  obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory w v valid.wellFormed
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, valueEntry.frame, leaf_correctness]
-  cil_contract_returns
-  have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded
-  rw [inputValue_of_encoded_read loaded]
+  wide_value leaf_correctness
   simp only [leafOperand, extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, Nat.not_lt, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; omega))
 
