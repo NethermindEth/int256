@@ -203,15 +203,11 @@ set_option hygiene false in
 /-- `AddWithCarry` against `stepContract`; its two homes are private, so only the carry and sum homes change. -/
 macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   rintro ⟨x, y, carry, sum, c⟩ memory ⟨formed, carryWritable, carryRead, sumWritable, apart⟩
-  have valid : ValidCall memory [⟨carry, 8⟩] [⟨carry, 8⟩, ⟨sum, 8⟩] :=
-    ⟨formed, by simpa using ⟨_, carryRead⟩, by simpa using ⟨carryWritable, sumWritable⟩⟩
   have enter := carryEntry.checked memory x y carry sum formed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(carry, 8), (sum, 8)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $facts,*]
-  have sumOld := formed.access_bound sumWritable
-  simp only [Nat.add_zero] at written written_1 readback readback_1
-  refine ⟨frameConfined, (), rfl, (frameLeaveBelow.read sum sumOld 8 1).trans readback_1, frameReadback.trans ?_⟩
+  refine ⟨frameConfined, (), rfl, frameReadback_1, frameReadback.trans ?_⟩
   rw [carryOut]
   dsimp only
   split <;> split <;> rfl))
@@ -220,15 +216,8 @@ set_option hygiene false in
 /-- `SubtractWithBorrow` against `stepContract`: it writes the difference, rereads the borrow, then writes it. -/
 macro "sub_borrow" " [" facts:term,* "]" : tactic => `(tactic| (
   rintro ⟨x, y, carry, sum, c⟩ memory ⟨formed, carryWritable, carryRead, sumWritable, apart⟩
-  have valid : ValidCall memory [⟨carry, 8⟩] [⟨carry, 8⟩, ⟨sum, 8⟩] :=
-    ⟨formed, by simpa using ⟨_, carryRead⟩, by simpa using ⟨carryWritable, sumWritable⟩⟩
-  cil_contract_steps [carryRead, valid, $facts,*]
-  simp only [Nat.add_zero] at written written_1 readback readback_1
-  have framed := (Confined.write_within (footprint := [(carry, 8), (sum, 8)]) written
-    ⟨(sum, 8), by simp, rfl, Nat.le_refl _, by simp [numberBytes_length]⟩).trans
-    (Confined.write_within (footprint := [(carry, 8), (sum, 8)]) written_1
-      ⟨(carry, 8), by simp, rfl, Nat.le_refl _, by simp [numberBytes_length]⟩)
-  refine ⟨framed, (), rfl, write_preserves_disjoint_read written_1 readback (Or.inl (Ne.symm apart)), readback_1.trans ?_⟩
+  cil_contract_steps [carryRead, $facts,*]
+  refine ⟨frameConfined, (), rfl, frameReadback_1, frameReadback.trans ?_⟩
   rw [borrowOut]
   dsimp only
   split <;> split <;> rfl))
@@ -237,11 +226,8 @@ set_option hygiene false in
 /-- `StoreLimbs` writes each limb through `AsRef` of its field address. -/
 macro "limb_store" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-  cil_contract_steps [valid]
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩))
+  cil_contract_steps []
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (by rw [← numberBytes_words]; rfl)⟩))
 
 set_option hygiene false in
 /-- Fixes the `StoreLimbs` argument order to a literal so walks never reduce `storesLastFirst`. -/
@@ -387,20 +373,15 @@ set_option hygiene false in
 macro "scalar_impl" : tactic => `(tactic| (
   scalar_frame (implEntry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, scalar_holds]
-  first
-    | exact ⟨call_1.framed, _, rfl, by simp only [flagWord_extend], call_1.post.2⟩
-    | exact ⟨frameConfined, _, rfl, by simp only [flagWord_extend], frameReadback⟩))
+  exact ⟨frameConfined, _, rfl, by simp only [flagWord_extend], frameReadback⟩))
 
 set_option hygiene false in
 /-- An entry that enters its frame, calls the limb helper and returns its flag (`report`) or nothing. -/
 macro "scalar_entry " helper:term : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   binary_frame (entry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $helper]
   first
-    | exact ⟨call_1.framed, (), rfl, call_1.post.2⟩
-    | exact ⟨call_1.framed, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], call_1.post.2⟩
     | exact ⟨frameConfined, (), rfl, frameReadback⟩
     | exact ⟨frameConfined, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], frameReadback⟩))
 

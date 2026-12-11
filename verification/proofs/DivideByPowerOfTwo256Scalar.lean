@@ -24,11 +24,8 @@ bind_method store storeBody := "System.Void Nethermind.Int256.UInt256::StoreLimb
 
 theorem store_holds : wordContract.Holds Extracted.program store := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
   cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (numberBytes_words _ _ _ _).symm)⟩
 
 /-- `StoreLowLimb(out res, r0)` stores `r0` and three zero limbs. -/
 def lowLimbContract : MethodContract (Reference × BitVec 64) Unit where

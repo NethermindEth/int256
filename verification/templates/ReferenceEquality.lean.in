@@ -22,12 +22,10 @@ theorem @family@_family (profile : CIL.FeatureProfile)
     (sse : Extracted.profile.vector256Accelerated = false → Extracted.profile.sse41 = profile.sse41) :
     (@contract@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
   have reads : ∀ feature ∈ Extracted.program.profileReads,
-      feature ∈ [CIL.Feature.vector256Accelerated, .sse41] := by decide +kernel
+      feature = .vector256Accelerated ∨ feature = .sse41 := by decide +kernel
   refine @reprofile@ Extracted.profile (by decide +kernel)
     (CIL.Program.ProfileAgreement.of_flags _ _ _ fun feature listed => ?_) @family@_correctness
-  have member := reads feature listed
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl <;>
+  rcases reads feature listed with rfl | rfl <;>
     first | exact absurd listed (by decide +kernel) | simp_all [CIL.FeatureProfile.evaluate, Extracted.profile]
 @export@
 end UInt256Proof.Equality.@method@
