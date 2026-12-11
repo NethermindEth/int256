@@ -207,27 +207,21 @@ macro "add_carry" " [" facts:term,* "]" : tactic => `(tactic| (
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(carry, 8), (sum, 8)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $facts,*]
-  refine ⟨frameConfined, (), rfl, frameReadback_1, frameReadback.trans ?_⟩
-  rw [carryOut]
-  dsimp only
-  split <;> split <;> rfl))
+  cil_contract_returns using [carryOut, apply_ite (BitVec.signExtend 64)]))
 
 set_option hygiene false in
 /-- `SubtractWithBorrow` against `stepContract`: it writes the difference, rereads the borrow, then writes it. -/
 macro "sub_borrow" " [" facts:term,* "]" : tactic => `(tactic| (
   rintro ⟨x, y, carry, sum, c⟩ memory ⟨formed, carryWritable, carryRead, sumWritable, apart⟩
   cil_contract_steps [carryRead, $facts,*]
-  refine ⟨frameConfined, (), rfl, frameReadback_1, frameReadback.trans ?_⟩
-  rw [borrowOut]
-  dsimp only
-  split <;> split <;> rfl))
+  cil_contract_returns using [borrowOut, apply_ite (BitVec.signExtend 64)]))
 
 set_option hygiene false in
 /-- `StoreLimbs` writes each limb through `AsRef` of its field address. -/
 macro "limb_store" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
-  exact ⟨frameConfined, (), rfl, frameReadback.trans (by rw [← numberBytes_words]; rfl)⟩))
+  cil_contract_returns using [limbBytes]))
 
 set_option hygiene false in
 /-- Fixes the `StoreLimbs` argument order to a literal so walks never reduce `storesLastFirst`. -/
@@ -381,8 +375,6 @@ macro "scalar_entry " helper:term : tactic => `(tactic| (
   rintro ⟨left, right, output⟩ memory ⟨valid, world⟩
   binary_frame (entry.checked memory left right output)
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, $helper]
-  first
-    | exact ⟨frameConfined, (), rfl, frameReadback⟩
-    | exact ⟨frameConfined, _, rfl, by rw [flagWord_extend, flagWord_eq]; first | rw [addFlag] | rw [subFlag], frameReadback⟩))
+  cil_contract_returns using [fun b => (flagWord_extend b).trans (flagWord_eq b), addFlag, subFlag]))
 
 end UInt256Proof.AddSubtractScalar
