@@ -18,12 +18,6 @@ theorem words_not (a0 a1 a2 a3 : BitVec 64) :
     ~~~words a0 a1 a2 a3 = words (~~~a0) (~~~a1) (~~~a2) (~~~a3) := by
   simp only [words]; rw [BitVec.not_append, BitVec.not_append, BitVec.not_append]
 
-/-- `Vector256.Create(u0, u1, u2, u3)` holds the limbs in `words` order. -/
-theorem pack256_words (u0 u1 u2 u3 : BitVec 64) : CIL.Vector.pack256 u0 u1 u2 u3 = words u0 u1 u2 u3 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [CIL.Vector.pack256, words, append_toNat]
-  omega
-
 /-- The operand and output references of a unary UInt256 method. -/
 structure UnaryInput where
   input : Reference

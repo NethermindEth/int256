@@ -10,11 +10,6 @@ theorem words_value (w0 w1 w2 w3 : BitVec 64) :
     (words w0 w1 w2 w3).toNat = w0.toNat + 2 ^ 64 * (w1.toNat + 2 ^ 64 * (w2.toNat + 2 ^ 64 * w3.toNat)) := by
   simp only [words, append_toNat]; omega
 
-theorem pack256_eq_words (u0 u1 u2 u3 : BitVec 64) : CIL.Vector.pack256 u0 u1 u2 u3 = words u0 u1 u2 u3 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [CIL.Vector.pack256, words, append_toNat]
-  omega
-
 def carryOf (x y : BitVec 64) : BitVec 64 := if x + y < x then 1 else 0
 
 theorem carry_nat (x y : BitVec 64) : (x + y).toNat + 2 ^ 64 * (carryOf x y).toNat = x.toNat + y.toNat := by
@@ -201,7 +196,7 @@ theorem top_avx512 (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
         CIL.Vector.lane64 (CIL.Vector.multiplyLow64 (words a0 a1 a2 a3) (CIL.Vector.permute4x64 (words b0 b1 b2 b3) 27#8)) 2 +
         CIL.Vector.lane64 (CIL.Vector.multiplyLow64 (words a0 a1 a2 a3) (CIL.Vector.permute4x64 (words b0 b1 b2 b3) 27#8)) 3 =
       a0 * b3 + a1 * b2 + a2 * b1 + a3 * b0 := by
-  simp only [← pack256_eq_words,
+  simp only [← pack256_words,
     CIL.Vector.permute4x64_reverse, CIL.Vector.multiplyLow64_pack256, CIL.Vector.lane256_0, CIL.Vector.lane256_1,
     CIL.Vector.lane256_2, CIL.Vector.lane256_3]
 
@@ -223,7 +218,7 @@ theorem top_avx2 (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
           (CIL.Vector.multiplyEven32 (words a0 a1 a2 a3) (CIL.Vector.map256 (fun x => x >>> 32) (CIL.Vector.permute4x64 (words b0 b1 b2 b3) 27#8)))
           (CIL.Vector.multiplyEven32 (CIL.Vector.map256 (fun x => x >>> 32) (words a0 a1 a2 a3)) (CIL.Vector.permute4x64 (words b0 b1 b2 b3) 27#8))))) 3 =
       a0 * b3 + a1 * b2 + a2 * b1 + a3 * b0 := by
-  simp only [← pack256_eq_words, CIL.Vector.permute4x64_reverse, CIL.Vector.map256_pack256, CIL.Vector.multiplyEven32_pack256,
+  simp only [← pack256_words, CIL.Vector.permute4x64_reverse, CIL.Vector.map256_pack256, CIL.Vector.multiplyEven32_pack256,
     CIL.Vector.zip256_pack256, CIL.Vector.lane256_0, CIL.Vector.lane256_1, CIL.Vector.lane256_2,
     CIL.Vector.lane256_3, narrow_low]
 
@@ -376,7 +371,7 @@ macro "multiply_proofs" product:ident : command => `(
     first
     | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps []
-      cil_contract_returns using [limbBytes, pack256_eq_words]
+      cil_contract_returns using [limbBytes, pack256_words]
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
         cil_contract_steps []
