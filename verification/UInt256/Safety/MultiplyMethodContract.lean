@@ -360,9 +360,8 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
-    obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
-    cil_contract_steps [stored]
-    exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
+    cil_contract_steps []
+    cil_contract_returns
 
   bind_entry addcEntry (memory : Memory) (x y : CIL.W64) (carry : Reference) (formed : memory.WellFormed) := addcBody
     with [.scalar (.i64 x), .scalar (.i64 y), .reference (.address carry)] from memory allocating formed
@@ -371,20 +370,17 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨x, y, carry, c⟩ m ⟨formed, writable, readable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
     cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup]
-    refine ⟨frameConfined, x + y, rfl, rfl, frameReadback.trans ?_⟩
-    simp only [carryOf]; split <;> rfl
+    cil_contract_returns using [signExtend_flag]
 
   theorem store_holds : wordContract.Holds Extracted.program store := by
     first
     | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps []
-      cil_contract_returns
-      simpa [limbBytes, pack256_eq_words] using frameReadback
+      cil_contract_returns using [limbBytes, pack256_eq_words]
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
         cil_contract_steps []
         cil_contract_returns
-        simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
       exact ⟨call.framed, (), rfl, call.post⟩
@@ -415,13 +411,14 @@ macro "multiply_proofs" product:ident : command => `(
     rw [x2, x3, ← product2x4]
     cil_contract_rfl
 
-  set_option maxHeartbeats 250000 in
+  set_option maxHeartbeats 235000 in
   theorem k44_holds : kernel4x4.Holds Extracted.program k44 := by
     rintro ⟨x, y, out⟩ m valid
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ :=
       k44Entry.checked m x y out valid.wellFormed
     kernel_walk
     try rw [loaded_words m x, loaded_words m y]
+    try rw [show (OfNat.ofNat (27 : Nat) : BitVec 8) = 27#8 from rfl]
     try rw [top_avx512]
     try rw [top_avx2]
     rw [← $product]
@@ -447,15 +444,11 @@ macro "multiply_proofs" product:ident : command => `(
       by_cases zero : y = 0#64
       · simp only [zero, not_true_eq_false, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
-        refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-        dsimp only
-        rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
-        cil_contract_rfl
+        cil_contract_returns using [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
       · simp only [zero, not_false_eq_true, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
         have one : y = 1#64 := by bv_omega
-        refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
-        rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
+        cil_contract_returns using [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
 
   bind_entry mulEntry (memory : Memory) (x y out : Reference) (formed : memory.WellFormed) := mulBody
     with [.reference (.address x), .reference (.address y), .reference (.address out)] from memory allocating formed
