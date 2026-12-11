@@ -40,7 +40,7 @@ bind_entry entry (memory : Memory) (uh v d ul : BitVec 64) (rem : Reference) (we
 
 set_option hygiene false in
 /-- Cases `divRem2By1` to the route's spec case; `close` closes each case. -/
-macro "udiv_cases " close:tactic : tactic => `(tactic| (
+macro "udiv_cases " close:tacticSeq : tactic => `(tactic| (
   have spec := divRem2By1_spec uh d ul norm below
   simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
   repeat' (split at spec <;> rename_i condition <;>
@@ -56,17 +56,17 @@ macro "udiv_match" : tactic => `(tactic| (
 
 set_option hygiene false in
 /-- Splits each remaining branch of `UDivRem2By1` and steps it, closing each route with `leaf`. -/
-syntax "udiv_tree " "(" tactic ")" : tactic
+syntax "udiv_tree " "(" tacticSeq ")" : tactic
 set_option hygiene false in
 macro_rules | `(tactic| udiv_tree ($leaf)) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
      split <;> (rename_i route; try simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at route)
        <;> cil_contract_steps (snapshots := frame.snapshots) [mul64_holds, multiply64] <;> udiv_tree ($leaf))
-  | $leaf)
+  | ($leaf))
 
 set_option hygiene false in
 /-- Enters `UDivRem2By1` and walks every route, closing each with `leaf`. -/
-macro "udiv_walk " "(" leaf:tactic ")" : tactic => `(tactic| (
+macro "udiv_walk " "(" leaf:tacticSeq ")" : tactic => `(tactic| (
   rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
   dsimp only at norm below hv
   subst hv

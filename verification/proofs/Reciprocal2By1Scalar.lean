@@ -166,10 +166,24 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
   have idxLt : (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat < 256 := by
     simp only [BitVec.toNat_setWidth]
     omega
+  have item (rest : List Value) :
+      memoryInstruction (.spanItem 4) (.scalar (.i32 (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55)))) ::
+        .bufferSpan ⟨.address output, 256, 4, false⟩ :: rest) called =
+        .ok (called, .readOnlyReference (.address { output with offset := output.offset +
+          (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat * 4 }) :: rest) := by
+    simp only [memoryInstruction, otherMemoryInstruction]
+    simp [idxLt, seed_element contents seedValid _ idxLt, checkedAt, Except.mapError, Bind.bind, Except.bind,
+      Pure.pure, Except.pure, unspecifiedOperands, CIL.MemoryOp.argumentCount, Value.hasUnspecified,
+      CIL.Value.hasUnspecified]
+  have itemHome : spanView { (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8) with
+      locals := (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals.set 9
+        (.span 4 false (some ⟨.address output, 256, 4, false⟩)) } called (.spanHome 9) =
+      .ok (.bufferSpan ⟨.address output, 256, 4, false⟩) := by
+    simp [spanView, slot9', seedLoaded]
   have old : LocalSnapshots called (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals
       (knownLocals [none, none, none, none, none, none, none, none, none, none]) := by assumption
   have snapshotsSet := old.set_slot (index := 9) (.span 4 false (some ⟨.address output, 256, 4, false⟩)) rfl
-  cil_contract_steps (snapshots := snapshotsSet) [slot9', spanView, seedLoaded, seed_element contents seedValid _ idxLt,
+  cil_contract_steps (snapshots := snapshotsSet) [slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
     seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
   trace_state
   sorry

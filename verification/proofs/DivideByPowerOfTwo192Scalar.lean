@@ -73,6 +73,7 @@ theorem scalar_correctness : (powerOfTwo 2).Holds Extracted.program 0 := by
     dsimp only
     rw [low, high nonzero, limbBytes, inputValue_words, show 64 * 2 + shift.toNat = 128 + shift.toNat by omega]
     rw [← packed, ← packed, UInt256Proof.Shift.right_words_two _ _ _ _ _ small]
+    rfl
   · have zero : shift = 0#32 := Classical.not_not.mp route
     subst zero
     refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩

@@ -23,25 +23,12 @@ def powerOfTwo (whole : Nat) : MethodContract Input Unit where
 bind_method store storeBody := "System.Void Nethermind.Int256.UInt256::StoreLimbs(Nethermind.Int256.UInt256&,System.UInt64,System.UInt64,System.UInt64,System.UInt64)"
 
 theorem store_holds : wordContract.Holds Extracted.program store := by
-  first
-  | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-    obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
-      (bytes := numberBytes (CIL.Vector.pack256 u0 u1 u2 u3).toNat 32) (by simpa [numberBytes_length] using writable)
-    cil_contract_steps [written, access_reference_valid _ _ _ _ _ writable]
-    have readback := write_readback _ _ _ _ _ written
-    rw [numberBytes_length, pack256_eq_words] at readback
-    exact ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
-      (), rfl, readback⟩
-  | have limbs : wordContract.Holds Extracted.program (store + 1) := by
-      rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-      have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
-      cil_contract_steps []
-      obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-        (storedCall_3.writable _ (by simp))
-      exact ⟨framed, (), rfl, readback⟩
-    rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-    cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
-    exact ⟨call.framed, (), rfl, call.post⟩
+  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
+  cil_contract_steps []
+  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
+    (storedCall_3.writable _ (by simp))
+  exact ⟨framed, (), rfl, readback⟩
 
 /-- `StoreLowLimb(out res, r0)` stores `r0` and three zero limbs. -/
 def lowLimbContract : MethodContract (Reference × BitVec 64) Unit where
@@ -84,5 +71,6 @@ theorem scalar_correctness : (powerOfTwo 3).Holds Extracted.program 0 := by
   dsimp only
   rw [low, limbBytes, inputValue_words, show 64 * 3 + shift.toNat = 192 + shift.toNat by omega]
   rw [← packed, ← packed, UInt256Proof.Shift.right_words_three _ _ _ _ _ small]
+  all_goals rfl
 
 end Int256Proof.DivideByPowerOfTwo
