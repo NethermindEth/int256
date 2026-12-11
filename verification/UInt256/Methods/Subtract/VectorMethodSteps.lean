@@ -299,13 +299,13 @@ macro "subtract_impl" " [" guarded:Lean.Parser.Tactic.rwRule,* "]" " [" incoming
       cil_contract_steps (snapshots := localSnapshots_5) []
       rw [$guarded,*] at guard
       refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩
-      · rw [$borrow,*]
+      · erw [$borrow,*]
         rw [fast_reported, fast_flag _ _ guard, lv, rv]
-      · rw [$incoming,*]
+      · erw [$incoming,*]
         rw [fast_value _ _ guard, lv, rv]
     next guard =>
       cil_contract_steps (snapshots := localSnapshots_5) [lookup_holds, table_row, bextr_bit]
-      refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;> rw [$borrow,*]
+      refine ⟨frameConfined, _, rfl, ?_, frameReadback.trans ?_⟩ <;> erw [$borrow,*]
       · rw [slow_flag, extend_flag, lv, rv]
       · rw [slow_value, lv, rv]))
 

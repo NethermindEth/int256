@@ -9,12 +9,12 @@ namespace UInt256Proof.Add.Vector256
 /-- The AVX512VL ternary-logic sign mask is the AVX2 carry comparison mask. -/
 theorem ternary_carry_lanes (left right : BitVec 256) :
     map256 (fun x => x.sshiftRight 63)
-      (ternaryLogic left right (zip256 (· + ·) left right) (BitVec.ofNat 8 212)) =
+      (ternaryLogic left right (zip256 (· + ·) left right) 0xD4) =
       generatedCarry left right := by
   rw [← UInt256Proof.value_decode left, ← UInt256Proof.value_decode right]
   simp only [UInt256Proof.Equality.value_pack, zip256, lane256_0, lane256_1, lane256_2, lane256_3,
     generatedCarry]
-  rw [ternary_carry_packed_normal]
+  rw [ternary_carry_packed]
 
 theorem align_carry (mask : BitVec 256) :
     alignRight64 mask (BitVec.ofNat 256 0) 3 = incomingCarry mask := by

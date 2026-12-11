@@ -66,10 +66,10 @@ theorem align_carry' (mask : BitVec 256) : alignRight64 mask 0 3 = incomingCarry
 
 /-- The incoming carries as a permute masked by a constant lane vector instead of a zero blend. -/
 theorem masked_carry (mask : BitVec 256) :
-    permute4x64 mask (BitVec.ofNat 8 144) &&&
+    permute4x64 mask 144 &&&
       pack256 (BitVec.ofNat 64 0) (BitVec.ofNat 64 18446744073709551615)
         (BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 18446744073709551615) = incomingCarry mask := by
-  rw [UInt256Proof.Subtract.Vector256.permute_incoming, ← pack256_lanes mask, incomingCarry_packed,
+  erw [UInt256Proof.Subtract.Vector256.permute_incoming, ← pack256_lanes mask, incomingCarry_packed,
     UInt256Proof.Subtract.Vector256.incoming_packed]
 
 set_option hygiene false in
