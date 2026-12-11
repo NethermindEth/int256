@@ -1,4 +1,5 @@
 import CIL.ScalarIntrinsics
+import Nethermind.Int256.DivRem2By1
 
 /-!
 # Leading and trailing zero counts
@@ -113,8 +114,9 @@ theorem trailingZeros_pow (y : BitVec 64) (nz : y ≠ 0) (single : y &&& (y - 1)
 
 /-- Shifting a nonzero word left by its leading zero count sets its top bit without overflow. -/
 theorem leadingZeros_norm (y : BitVec 64) (nz : y ≠ 0) :
-    CIL.leadingZeros y < 64 ∧ 2 ^ 63 ≤ y.toNat * 2 ^ CIL.leadingZeros y ∧
+    CIL.leadingZeros y < 64 ∧ topBit ≤ y.toNat * 2 ^ CIL.leadingZeros y ∧
       y.toNat * 2 ^ CIL.leadingZeros y < 2 ^ 64 := by
+  rw [topBit_eq]
   obtain ⟨_, below, stop⟩ : CIL.leadingZeros y ≤ 64 ∧
       (∀ i, i < CIL.leadingZeros y → (!y.getLsbD (64 - 1 - i)) = true) ∧
       (CIL.leadingZeros y < 64 → (!y.getLsbD (64 - 1 - CIL.leadingZeros y)) = false) :=

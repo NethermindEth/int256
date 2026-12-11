@@ -18,9 +18,10 @@ open UInt256Model.Safety
 def digitStep (rem u dn : BitVec 64) : BitVec 64 × BitVec 64 :=
   if (rem ||| u) = 0 then (0, rem) else divRem2By1 rem (reciprocal dn) dn u
 
-theorem digitStep_spec (rem u dn : BitVec 64) (norm : 2 ^ 63 ≤ dn.toNat) (below : rem.toNat < dn.toNat) :
+theorem digitStep_spec (rem u dn : BitVec 64) (norm : topBit ≤ dn.toNat) (below : rem.toNat < dn.toNat) :
     rem.toNat * 2 ^ 64 + u.toNat = (digitStep rem u dn).1.toNat * dn.toNat + (digitStep rem u dn).2.toNat ∧
       (digitStep rem u dn).2.toNat < dn.toNat := by
+  rw [topBit_eq] at norm
   unfold digitStep
   split
   · next zero =>
@@ -32,13 +33,14 @@ theorem digitStep_spec (rem u dn : BitVec 64) (norm : 2 ^ 63 ≤ dn.toNat) (belo
     exact ⟨(Nat.div_add_mod' _ _).symm, Nat.mod_lt _ (by omega)⟩
 
 /-- Four digit steps divide the five normalised limbs `r, u3, u2, u1, u0` by `D`. -/
-theorem digits_chain (D r u3 u2 u1 u0 : BitVec 64) (norm : 2 ^ 63 ≤ D.toNat) (below : r.toNat < D.toNat) :
+theorem digits_chain (D r u3 u2 u1 u0 : BitVec 64) (norm : topBit ≤ D.toNat) (below : r.toNat < D.toNat) :
     (r.toNat * 2 ^ 256 + u3.toNat * 2 ^ 192 + u2.toNat * 2 ^ 128 + u1.toNat * 2 ^ 64 + u0.toNat) / D.toNat =
         (digitStep r u3 D).1.toNat * 2 ^ 192 + (digitStep (digitStep r u3 D).2 u2 D).1.toNat * 2 ^ 128 +
           (digitStep (digitStep (digitStep r u3 D).2 u2 D).2 u1 D).1.toNat * 2 ^ 64 +
           (digitStep (digitStep (digitStep (digitStep r u3 D).2 u2 D).2 u1 D).2 u0 D).1.toNat ∧
       (r.toNat * 2 ^ 256 + u3.toNat * 2 ^ 192 + u2.toNat * 2 ^ 128 + u1.toNat * 2 ^ 64 + u0.toNat) % D.toNat =
         (digitStep (digitStep (digitStep (digitStep r u3 D).2 u2 D).2 u1 D).2 u0 D).2.toNat := by
+  rw [topBit_eq] at norm
   obtain ⟨e3, b3⟩ := digitStep_spec r u3 D norm below
   obtain ⟨e2, b2⟩ := digitStep_spec _ u2 D norm b3
   obtain ⟨e1, b1⟩ := digitStep_spec _ u1 D norm b2

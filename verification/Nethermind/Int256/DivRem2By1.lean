@@ -15,6 +15,16 @@ The proof follows the paper's Theorem 2. With `q̃` the first quotient estimate 
 
 namespace Nethermind.Int256.Division
 
+/-- A word divisor is normalised when it is at least its top bit, `2^63`. -/
+abbrev topBit : Nat := 2 ^ 63
+
+theorem topBit_eq : topBit = 2 ^ 63 := rfl
+
+/-- The index of the seed table entry for `D`: its top nine bits, `⌊D / 2^55⌋`. -/
+abbrev seedIndex (D : Nat) : Nat := D / 2 ^ 55
+
+theorem seedIndex_eq (D : Nat) : seedIndex D = D / 2 ^ 55 := rfl
+
 /-- The Möller–Granlund reciprocal of a normalised divisor, `⌊(2^128 - 1) / d⌋ - 2^64`. -/
 def reciprocal (d : BitVec 64) : BitVec 64 := BitVec.ofNat 64 ((2 ^ 128 - 1) / d.toNat - 2 ^ 64)
 
@@ -33,9 +43,10 @@ def divRem2By1 (uh v d ul : BitVec 64) : BitVec 64 × BitVec 64 :=
   correct low (if low < ul then q₁ + 1 else q₁) d ul
 
 /-- The scaled reciprocal `W = ⌊(2^128 - 1) / D⌋` lies in `[2^64, 2^65)` and brackets `2^128` by `D`. -/
-theorem scaled_bounds (D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) :
+theorem scaled_bounds (D : Nat) (lo : topBit ≤ D) (hi : D < 2 ^ 64) :
     2 ^ 64 ≤ (2 ^ 128 - 1) / D ∧ (2 ^ 128 - 1) / D < 2 ^ 65 ∧
       (2 ^ 128 - 1) / D * D ≤ 2 ^ 128 - 1 ∧ 2 ^ 128 - 1 < (2 ^ 128 - 1) / D * D + D := by
+  rw [topBit_eq] at lo
   have pos : 0 < D := by omega
   have split := Nat.div_add_mod (2 ^ 128 - 1) D
   have rest := Nat.mod_lt (2 ^ 128 - 1) pos
@@ -44,8 +55,9 @@ theorem scaled_bounds (D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) :
   rw [Nat.mul_comm]
   omega
 
-theorem reciprocal_toNat (d : BitVec 64) (lo : 2 ^ 63 ≤ d.toNat) :
+theorem reciprocal_toNat (d : BitVec 64) (lo : topBit ≤ d.toNat) :
     (reciprocal d).toNat = (2 ^ 128 - 1) / d.toNat - 2 ^ 64 := by
+  rw [topBit_eq] at lo
   obtain ⟨_, below, _, _⟩ := scaled_bounds d.toNat lo d.isLt
   simp only [reciprocal, BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (by omega)
@@ -104,13 +116,14 @@ theorem remainder_bounds (B W D H L q0 R : Int) (base : B = 2 ^ 64) (lo : 2 ^ 63
 /-- The corrections land on the exact quotient and remainder of `U` when the estimate `qe` has a
     remainder `R` within Theorem 2's bounds. -/
 theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
-    (norm : 2 ^ 63 ≤ d.toNat) (hU : U % 2 ^ 64 = ul.toNat) (hUD : U < d.toNat * 2 ^ 64)
+    (norm : topBit ≤ d.toNat) (hU : U % 2 ^ 64 = ul.toNat) (hUD : U < d.toNat * 2 ^ 64)
     (hq : q.toNat = qe % 2 ^ 64) (hqe : 1 ≤ qe) (hqe' : qe ≤ 2 ^ 64)
     (hR : R = (U : Int) - ((qe * d.toNat : Nat) : Int))
     (b1 : (low.toNat : Int) - 2 ^ 64 < R) (b2 : -(d.toNat : Int) ≤ R)
     (b3 : 2 ^ 64 - (d.toNat : Int) ≤ low.toNat → R < low.toNat)
     (b4 : (low.toNat : Int) < 2 ^ 64 - d.toNat → R < 2 ^ 64 - d.toNat) :
     (correct low q d ul).1.toNat = U / d.toNat ∧ (correct low q d ul).2.toNat = U % d.toNat := by
+  rw [topBit_eq] at norm
   have hD := d.isLt
   have hL := ul.isLt
   have h0 := low.isLt
@@ -192,9 +205,10 @@ theorem correct_spec (low q d ul : BitVec 64) (U qe : Nat) (R : Int)
 
 /-- `UDivRem2By1` with the reciprocal of a normalised divisor returns the exact quotient and
     remainder of `uh·2^64 + ul`, for `uh < d`. -/
-theorem divRem2By1_spec (uh d ul : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (below : uh.toNat < d.toNat) :
+theorem divRem2By1_spec (uh d ul : BitVec 64) (norm : topBit ≤ d.toNat) (below : uh.toNat < d.toNat) :
     (divRem2By1 uh (reciprocal d) d ul).1.toNat = (uh.toNat * 2 ^ 64 + ul.toNat) / d.toNat ∧
       (divRem2By1 uh (reciprocal d) d ul).2.toNat = (uh.toNat * 2 ^ 64 + ul.toNat) % d.toNat := by
+  rw [topBit_eq] at norm
   obtain ⟨W1, W2, W3, W4⟩ := scaled_bounds d.toNat norm d.isLt
   have hv := reciprocal_toNat d norm
   generalize (2 ^ 128 - 1) / d.toNat = W at W1 W2 W3 W4 hv

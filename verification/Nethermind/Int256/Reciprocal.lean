@@ -33,8 +33,9 @@ def reciprocalSteps (d v0 : BitVec 64) : BitVec 64 :=
   v3 - prodHi - d
 
 /-- `Reciprocal2By1`'s word arithmetic, fed the table entry for `d`, returns `reciprocal d`. -/
-theorem reciprocalSteps_eq (d v0 : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (hv0 : v0.toNat = seed (d.toNat / 2 ^ 55)) :
+theorem reciprocalSteps_eq (d v0 : BitVec 64) (norm : topBit ≤ d.toNat) (hv0 : v0.toNat = seed (seedIndex d.toNat)) :
     reciprocalSteps d v0 = reciprocal d := by
+  rw [topBit_eq] at norm
   apply BitVec.eq_of_toNat_eq
   rw [reciprocal_toNat d norm]
   have dlt := d.isLt

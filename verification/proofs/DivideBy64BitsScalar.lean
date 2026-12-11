@@ -54,7 +54,7 @@ theorem shift_count (y : BitVec 64) (lt : CIL.leadingZeros y < 64) :
 
 /-- The shifted divisor has its top bit set. -/
 theorem normalised (y : BitVec 64) (nz : y ≠ 0) :
-    2 ^ 63 ≤ (y <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat := by
+    topBit ≤ (y <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat := by
   obtain ⟨lt, lo, hi⟩ := leadingZeros_norm y nz
   rw [shift_count y lt, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hi]
   exact lo

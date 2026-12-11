@@ -55,10 +55,11 @@ theorem d63_toNat (d : BitVec 64) : ((d >>> 1) + (d &&& (1 : BitVec 64))).toNat 
   omega
 
 /-- `e = (v2 >> 1 & -d0) - v2·d63` halves the error `2^97 - v2·d`, less its odd part. -/
-theorem e_toNat (v2 d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) (lo : v2.toNat * d.toNat + 1 ≤ 2 ^ 97)
+theorem e_toNat (v2 d : BitVec 64) (norm : topBit ≤ d.toNat) (lo : v2.toNat * d.toNat + 1 ≤ 2 ^ 97)
     (hi : 2 ^ 97 < v2.toNat * d.toNat + d.toNat + 2 ^ 63) :
     2 * (((v2 >>> 1) &&& ((0 : BitVec 64) - (d &&& (1 : BitVec 64)))) - v2 * ((d >>> 1) + (d &&& (1 : BitVec 64)))).toNat +
       v2.toNat % 2 * (d.toNat % 2) = 2 ^ 97 - v2.toNat * d.toNat := by
+  rw [topBit_eq] at norm
   have dlt := d.isLt
   have zero : (0 : BitVec 64).toNat = 0 := rfl
   have halves := mul_halves v2.toNat d.toNat
@@ -89,12 +90,13 @@ theorem v3_toNat (v2 e : BitVec 64) (u : Nat) (hu : 2 ^ 31 * v2.toNat + v2.toNat
   omega
 
 /-- The last step adds one exactly when the remainder `ε3` exceeds `d`. -/
-theorem v4_toNat (v3 d : BitVec 64) (u : Nat) (norm : 2 ^ 63 ≤ d.toNat) (v3v : v3.toNat = u - 2 ^ 64)
+theorem v4_toNat (v3 d : BitVec 64) (u : Nat) (norm : topBit ≤ d.toNat) (v3v : v3.toNat = u - 2 ^ 64)
     (u64 : 2 ^ 64 ≤ u) (u65 : u < 2 ^ 65)
     (final : (u - 2 ^ 64 + 2 ^ 64 * 2 ^ 64 - ((u - 2 ^ 64) * d.toNat + d.toNat) / 2 ^ 64 - d.toNat) % 2 ^ 64 =
       (2 ^ 128 - 1) / d.toNat - 2 ^ 64) :
     (v3 - (CIL.WideMultiply.high64 v3 d + (if ~~~d < v3 * d then 1 else 0)) - d).toNat =
       (2 ^ 128 - 1) / d.toNat - 2 ^ 64 := by
+  rw [topBit_eq] at norm
   have dlt := d.isLt
   have one : (1 : BitVec 64).toNat = 1 := rfl
   have zero : (0 : BitVec 64).toNat = 0 := rfl

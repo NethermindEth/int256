@@ -8,6 +8,26 @@ them once and proves them against its own bodies. -/
 namespace UInt256Proof.Division
 open CIL.Safety UInt256Model.Safety Nethermind.Int256.Division
 
+/-- The bits in a limb: `DivideByPowerOfTwo*` shifts by fewer than this within a limb. -/
+abbrev wordBits : Nat := 64
+
+theorem wordBits_eq : wordBits = 64 := rfl
+
+/-- The arguments of `DivideByPowerOfTwo*(in x, int bitShift, out q)`. -/
+structure PowerOfTwoInput where
+  x : Reference
+  shift : BitVec 32
+  q : Reference
+
+/-- `DivideByPowerOfTwo{wordBits·(whole+1)}`: `q` is `x` shifted right by `wordBits·whole + bitShift`. -/
+def powerOfTwo (whole : Nat) : MethodContract PowerOfTwoInput Unit where
+  args i := [.reference (.address i.x), .scalar (.i32 i.shift), .reference (.address i.q)]
+  results _ := []
+  pre i m := ValidCall m [⟨i.x, 32⟩] [⟨i.q, 32⟩] ∧ i.shift.toNat < wordBits ∧ (whole = 0 → 1 ≤ i.shift.toNat)
+  footprint i := [(i.q, 32)]
+  post i initial final _ :=
+    read final i.q 32 1 = .ok (numberBytes (inputValue initial i.x >>> (wordBits * whole + i.shift.toNat)).toNat 32)
+
 /-- The numerator, divisor and remainder slot of `UDivRem2By1(uh, reciprocal, d, ul, out rem)`. -/
 structure UDivInput where
   uh : BitVec 64
@@ -22,7 +42,7 @@ def udivRem2By1 : MethodContract UDivInput CIL.W64 where
   args i := [.scalar (.i64 i.uh), .scalar (.i64 i.reciprocal), .scalar (.i64 i.d), .scalar (.i64 i.ul),
     .reference (.address i.rem)]
   results q := [.scalar (.i64 q)]
-  pre i m := m.WellFormed ∧ access m i.rem 8 1 true = .ok () ∧ 2 ^ 63 ≤ i.d.toNat ∧ i.uh.toNat < i.d.toNat ∧
+  pre i m := m.WellFormed ∧ access m i.rem 8 1 true = .ok () ∧ topBit ≤ i.d.toNat ∧ i.uh.toNat < i.d.toNat ∧
     i.reciprocal = reciprocal i.d
   footprint i := [(i.rem, 8)]
   post i _ final q := read final i.rem 8 1 = .ok (numberBytes ((i.uh.toNat * 2 ^ 64 + i.ul.toNat) % i.d.toNat) 8) ∧
@@ -33,7 +53,7 @@ def reciprocal2By1 (program : CIL.Program) : MethodContract (BitVec 64) CIL.W64 
   args d := [.scalar (.i64 d)]
   results v := [.scalar (.i64 v)]
   pre d memory := memory.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) memory ∧
-    2 ^ 63 ≤ d.toNat
+    topBit ≤ d.toNat
   footprint _ := []
   post d _ _ v := v = reciprocal d
 

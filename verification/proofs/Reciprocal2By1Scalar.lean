@@ -123,20 +123,22 @@ theorem mulHigh_holds : mulHigh.Holds Extracted.program mulHighIndex := by
   exact ⟨frameConfined, _, rfl, rfl⟩
 
 /-- The byte-cast index of a normalised `d` picks the table entry for `⌊d / 2^55⌋`. -/
-theorem seed_index (d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) :
-    256 + (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat = d.toNat / 2 ^ 55 := by
+theorem seed_index (d : BitVec 64) (norm : topBit ≤ d.toNat) :
+    256 + (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat = seedIndex d.toNat := by
+  rw [topBit_eq] at norm
+  rw [seedIndex_eq]
   have := d.isLt
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega
 
 /-- The table entry for `⌊d / 2^55⌋` fits the 32-bit word it is stored in. -/
-theorem seed_small (d : BitVec 64) : seed (d.toNat / 2 ^ 55) < 256 ^ 4 :=
+theorem seed_small (d : BitVec 64) : seed (seedIndex d.toNat) < 256 ^ 4 :=
   Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
 
 /-- The table entry, widened to a word, keeps its value. -/
 theorem seed_widened (d : BitVec 64) :
-    (BitVec.setWidth 64 (BitVec.ofNat 32 (seed (d.toNat / 2 ^ 55)))).toNat = seed (d.toNat / 2 ^ 55) := by
-  have small : seed (d.toNat / 2 ^ 55) < 2 ^ 32 := seed_small d
+    (BitVec.setWidth 64 (BitVec.ofNat 32 (seed (seedIndex d.toNat)))).toNat = seed (seedIndex d.toNat) := by
+  have small : seed (seedIndex d.toNat) < 2 ^ 32 := seed_small d
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   rw [Nat.mod_eq_of_lt small, Nat.mod_eq_of_lt (by omega)]
 
@@ -146,12 +148,13 @@ theorem carry_word (c : Prop) [Decidable c] :
   split <;> rfl
 
 /-- The entry `Reciprocal2By1` loads, widened to a word, is `seed ⌊d / 2^55⌋`. -/
-theorem seed_word (d : BitVec 64) (norm : 2 ^ 63 ≤ d.toNat) :
+theorem seed_word (d : BitVec 64) (norm : topBit ≤ d.toNat) :
     (BitVec.setWidth 64 (BitVec.ofNat 32
       (seed (256 + (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat)))).toNat =
-      seed (d.toNat / 2 ^ 55) := by
+      seed (seedIndex d.toNat) := by
+  rw [topBit_eq] at norm
   rw [seed_index d norm]
-  have small : seed (d.toNat / 2 ^ 55) < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
+  have small : seed (seedIndex d.toNat) < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   rw [Nat.mod_eq_of_lt small, Nat.mod_eq_of_lt (by omega)]
 

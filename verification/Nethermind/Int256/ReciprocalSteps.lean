@@ -10,10 +10,12 @@ theorem square_nonneg (x : Int) : 0 ≤ x * x := by
   · exact Int.mul_nonneg_of_nonpos_of_nonpos h h
 
 /-- The seed's error `ρ = 2^50 - v0·d40` is at most `5·2^39`. -/
-theorem rho_bounds (D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) :
-    2 ^ 50 - 5 * 2 ^ 39 ≤ seed (D / 2 ^ 55) * (D / 2 ^ 24 + 1) ∧
-      seed (D / 2 ^ 55) * (D / 2 ^ 24 + 1) ≤ 2 ^ 50 + 5 * 2 ^ 39 ∧
-      1024 ≤ seed (D / 2 ^ 55) ∧ seed (D / 2 ^ 55) ≤ 2045 := by
+theorem rho_bounds (D : Nat) (lo : topBit ≤ D) (hi : D < 2 ^ 64) :
+    2 ^ 50 - 5 * 2 ^ 39 ≤ seed (seedIndex D) * (D / 2 ^ 24 + 1) ∧
+      seed (seedIndex D) * (D / 2 ^ 24 + 1) ≤ 2 ^ 50 + 5 * 2 ^ 39 ∧
+      1024 ≤ seed (seedIndex D) ∧ seed (seedIndex D) ≤ 2045 := by
+  rw [seedIndex_eq]
+  rw [topBit_eq] at lo
   have index : D / 2 ^ 55 - 256 < 256 := by omega
   obtain ⟨below, above⟩ := seed_bounds _ index
   obtain ⟨small, large⟩ := seed_range _ index
@@ -68,10 +70,11 @@ theorem step1 (v0 d40 : Nat) (lo : 2 ^ 39 < d40) (hi : d40 ≤ 2 ^ 40) (small : 
   constructor <;> omega
 
 /-- The second Newton step: `e2 = 2^97 - v2·d` lies in `[1, d + 2^63)`, with no word overflow on the way. -/
-theorem step2 (v1 e1 D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64)
+theorem step2 (v1 e1 D : Nat) (lo : topBit ≤ D) (hi : D < 2 ^ 64)
     (error : v1 * (D / 2 ^ 24 + 1) + e1 = 2 ^ 60) (e1lo : 1 ≤ e1) (e1hi : e1 ≤ 29 * 2 ^ 38) :
     v1 < 2 ^ 21 ∧ v1 * e1 < 2 ^ 64 ∧ (2 ^ 13 * v1 + v1 * e1 / 2 ^ 47) * D + 1 ≤ 2 ^ 97 ∧
       2 ^ 97 < (2 ^ 13 * v1 + v1 * e1 / 2 ^ 47) * D + D + 2 ^ 63 := by
+  rw [topBit_eq] at lo
   generalize hd : D / 2 ^ 24 + 1 = d40 at error
   have dlo : 2 ^ 39 < d40 := by omega
   have dhi : d40 ≤ 2 ^ 40 := by omega
@@ -131,10 +134,11 @@ theorem step2 (v1 e1 D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64)
 
 /-- The third Newton step: `u = 2^31·v2 + ⌊v2·e / 2^65⌋` has `ε3 = 2^128 - u·d` in `[1, 2d)`, where
     `2e + s = e2` for `s ≤ 1`. -/
-theorem step3 (v2 e e2 s D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) (h97 : v2 * D + e2 = 2 ^ 97)
+theorem step3 (v2 e e2 s D : Nat) (lo : topBit ≤ D) (hi : D < 2 ^ 64) (h97 : v2 * D + e2 = 2 ^ 97)
     (e2lo : 1 ≤ e2) (e2hi : e2 < D + 2 ^ 63) (he : 2 * e + s = e2) (hs : s ≤ 1) :
     (2 ^ 31 * v2 + v2 * e / 2 ^ 65) * D + 1 ≤ 2 ^ 128 ∧
       2 ^ 128 < (2 ^ 31 * v2 + v2 * e / 2 ^ 65) * D + 2 * D := by
+  rw [topBit_eq] at lo
   have split := Nat.div_add_mod (v2 * e) (2 ^ 65)
   have rest := Nat.mod_lt (v2 * e) (show 0 < 2 ^ 65 by decide)
   generalize v2 * e / 2 ^ 65 = q at split ⊢
@@ -171,11 +175,12 @@ theorem step3 (v2 e e2 s D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) (h97 : v
 
 /-- The final correction: from an estimate `u` with `2^128 - u·d ∈ [1, 2d)`, `w = u - 2^64` and the
     carry-corrected high word of `(w + 1)·d` give `⌊(2^128 - 1) / d⌋ - 2^64`. -/
-theorem step4 (u D : Nat) (lo : 2 ^ 63 ≤ D) (hi : D < 2 ^ 64) (below : u * D + 1 ≤ 2 ^ 128)
+theorem step4 (u D : Nat) (lo : topBit ≤ D) (hi : D < 2 ^ 64) (below : u * D + 1 ≤ 2 ^ 128)
     (above : 2 ^ 128 < u * D + 2 * D) :
     2 ^ 64 ≤ u ∧ u < 2 ^ 65 ∧
       (u - 2 ^ 64 + 2 ^ 64 * 2 ^ 64 - ((u - 2 ^ 64) * D + D) / 2 ^ 64 - D) % 2 ^ 64 =
         (2 ^ 128 - 1) / D - 2 ^ 64 := by
+  rw [topBit_eq] at lo
   have ulo : 2 ^ 64 ≤ u := by
     apply Nat.le_of_not_lt
     intro h

@@ -22,7 +22,7 @@ def natDivRem (uh ul d : Nat) : Nat × Nat := ((uh * 2 ^ 64 + ul) / d, (uh * 2 ^
 -- The table seed and three refinements reach the exact reciprocal at the ends of the range and inside it.
 #guard [0x8000000000000000#64, 0x8000000000000001#64, 0x80FFFFFFFFFFFFFF#64, 0x9E3779B97F4A7C15#64,
     0xC000000000000000#64, 0xFF00000000000000#64, 0xFFFFFFFFFFFFFFFF#64].all fun d =>
-  reciprocalSteps d (BitVec.ofNat 64 (seed (d.toNat / 2 ^ 55))) == reciprocal d
+  reciprocalSteps d (BitVec.ofNat 64 (seed (seedIndex d.toNat))) == reciprocal d
 
 -- The two-by-one step is `Nat` division for normalised divisors above the high word.
 #guard [(0, 0, 2 ^ 63), (5, 7, 2 ^ 63 + 1), (2 ^ 63, 2 ^ 64 - 1, 2 ^ 64 - 1), (2 ^ 64 - 2, 2 ^ 64 - 1, 2 ^ 64 - 1),
