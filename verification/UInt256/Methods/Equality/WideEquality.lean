@@ -10,17 +10,14 @@ open CIL.Safety UInt256Model.Safety UInt256Proof.WideComparison
 /-- A wrapper returning its callee's flag, or the flag's negation, keeps the callee's guarantees. -/
 macro "wide_forward " callee:term : tactic => `(tactic| (
   intro input memory call
-  have swapped := CallingConditions.swap call
-  obtain ⟨valid, world⟩ := call
-  cil_contract_steps [$callee:term, swapped] with middle value called
-  cil_contract_returns called.framed
+  cil_contract_steps [$callee:term, CallingConditions.swap call]
+  cil_contract_returns
   try simp only [extend_flag, extend_flag', flag_eq_zero, CIL.Value.i32.injEq, ↓reduceIte]
   all_goals ((repeat' split) <;> first | rfl | (exfalso; simp_all))))
 
 /-- One 256-bit compare of the two loaded vectors decides equality; no memory is written. -/
 macro "wide_vector_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
-  simp only [List.map, wordView] at valid
   cil_contract_steps []
   cil_contract_returns (Confined.refl _ _)
   simp only [xor_eq_zero, inputValue_byteNumber]))
@@ -30,9 +27,8 @@ set_option hygiene false in
 macro "wide_sse_leaf" : tactic => `(tactic| (
   intro input memory ⟨valid, world⟩
   obtain ⟨entered, enter⟩ := leafEntry.checked memory input.left input.right valid.wellFormed
-  simp only [List.map, wordView] at valid
   cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leafEntry.frame]
-  cil_contract_returns (Confined.refl _ _)
+  cil_contract_returns
   simp only [halves_eq (ArgumentView.bytes ⟨input.left, 32⟩ memory) (ArgumentView.bytes ⟨input.right, 32⟩ memory)
       (by simp) (by simp), halves_eq' (ArgumentView.bytes ⟨input.left, 32⟩ memory)
       (ArgumentView.bytes ⟨input.right, 32⟩ memory) (by simp) (by simp), ← inputValue_byteNumber]))
@@ -42,12 +38,7 @@ set_option hygiene false in
 macro "wide_value " callee:term : tactic => `(tactic| (
   intro ⟨this, v⟩ memory ⟨valid, world⟩
   obtain ⟨copy, entered, enter⟩ := valueEntry.checked memory this v valid.wellFormed
-  have ft : form memory this = .ok this := valid.input_formed (wordView this) (by simp)
-  apply WP.enter (by rfl)
-    (by simp [checkedValue, numericValue, formValue, checkedAt, Except.mapError, ft, Bind.bind, Except.bind,
-      Pure.pure, Except.pure, valueEncoding])
-    enter.setup
-  cil_contract_steps (snapshots := (enter.frame []).snapshots) [valueEntry.frame, $callee:term]
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, valueEntry.frame, $callee:term]
   cil_contract_returns
   simp only [extend_flag]
   have loaded := enter.numeric0.loaded; simp only [localWidth, byteNumber_numberBytes, Nat.mod_eq_of_lt v.isLt] at loaded

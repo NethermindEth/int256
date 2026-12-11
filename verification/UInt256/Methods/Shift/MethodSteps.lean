@@ -14,9 +14,8 @@ set_option hygiene false in
 /-- The accelerated `SetLimbs` stores `Vector256.Create(u0, u1, u2, u3)` with one 32-byte write. -/
 macro "limbs_store_vector" : tactic => `(tactic| (
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-    have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
     cil_contract_steps []
-    refine ⟨Confined.write written (by simp [numberBytes_length]), (), rfl, readback.trans ?_⟩
+    refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
     rw [limbBytes, ← pack256_words]))
 
 set_option hygiene false in
@@ -30,15 +29,12 @@ set_option hygiene false in
 /-- Closes a route that zeroes the output with `initobj` before any local store after the count. -/
 macro "shift_zero_finish" none:term:max : tactic => `(tactic| (
   cil_contract_steps [BitVec.ofNat_eq_ofNat]
-  exact ⟨((Confined.ofMemoryBelow walkBelow (Nat.le_refl _) (by have := enter.entryMemory.grown; omega)).trans
-    (Confined.write written (by simp))).then_below frameLeaveBelow (Nat.le_of_eq (leaveFrame_nextIdentity _ _).symm),
-    (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (zero_result _ _ _ $none))⟩))
 
 set_option hygiene false in
 /-- Enters the out-parameter shift body with its seven numeric homes and its loop frame. -/
 macro "shift_out_enter" : tactic => `(tactic| (
     rintro ⟨input, count, output⟩ memory ⟨valid, world⟩
-    simp only [List.map, wordView] at valid
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, entered, enter⟩ :=
       entry.checked memory input output count valid.wellFormed
     have frame := enter.frame [(output, 32)]
@@ -119,7 +115,7 @@ def wordCountContract : MethodContract (BitVec 32) (BitVec 32) where
 macro "shift_word_count" : tactic => `(tactic| (
     intro count memory formed
     cil_contract_steps []
-    exact ⟨Confined.refl _ _, _, rfl, rfl, rfl⟩))
+    cil_contract_returns))
 
 set_option hygiene false in
 /-- The out-parameter shift body taking the whole-limb count from `word_count_holds`. -/

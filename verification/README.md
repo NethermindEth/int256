@@ -9,9 +9,9 @@ Proofs establish arithmetic results, finite return, permitted overlap and preser
 caller memory. Frame setup supplies typed storage evidence for numeric locals; initialized
 values and later writes require their own checked facts. Profile-parametric comparison proofs
 use `ProfileAgreement.of_flags` and a kernel-checked empty feature-read list for scalar programs.
-See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/b3e1a935a6339c974c0f3b318547d1da210486dd/docs/PROOFS.md)
+See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/10c5734728333d19fe3e1ff7093141e93e480d31/docs/PROOFS.md)
 for the checked execution and contract APIs, and its
-[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/b3e1a935a6339c974c0f3b318547d1da210486dd/docs/CONSUMERS.md)
+[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/10c5734728333d19fe3e1ff7093141e93e480d31/docs/CONSUMERS.md)
 for the commands and manifest formats used here.
 
 Whole-path ARM addition and multiplication proofs compose checked execution through `WP`.

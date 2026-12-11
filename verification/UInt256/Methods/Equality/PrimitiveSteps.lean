@@ -13,11 +13,8 @@ set_option hygiene false in
 /-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
 macro "prim_eq_word" : tactic => `(tactic| (
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
   cil_contract_steps []
-  obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-    (storedCall_3.writable _ (by simp))
-  exact ⟨framed, (), rfl, readback⟩))
+  exact ⟨frameConfined, (), rfl, by simpa [wordContract, limbBytes, numberBytes_words, List.append_assoc] using frameReadback⟩))
 
 set_option hygiene false in
 /-- The primitive widens into a private local passed to `leaf_holds`; `coreEntry` binds the body. -/
@@ -55,28 +52,21 @@ set_option hygiene false in
 macro "prim_eq_vector_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   obtain ⟨h0, entered, enter⟩ := coreEntry.checked memory this w valid.wellFormed
-  have frame := enter.frame []
-  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, leaf_holds]
+  cil_contract_steps (snapshots := (enter.frame []).snapshots) [enter.setup, leaf_holds]
   cil_contract_returns
   simp only [extend_flag, BitVec.ofNat_toNat, bne_iff_ne, ne_eq, decide_eq_false_iff_not, Decidable.not_not, decide_eq_true_eq]))
 
 /-- A forwarder that calls `holds` with its two arguments and returns the flag, negated or not. -/
 macro "prim_eq_forward" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
-  cil_contract_steps [$holds] with middle value called
-  exact ⟨called.framed, _, rfl, by show _ = _; simp [Decidable.imp_iff_not_or, Int.not_le]⟩))
+  cil_contract_steps [$holds] <;> cil_contract_returns <;> simp [Decidable.imp_iff_not_or, Int.not_le]))
 
 /-- `other >= 0 && Equals((unsigned)other)`: negative inputs return 0 before calling `holds`. -/
 macro "prim_eq_signed_steps" holds:term : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
   cil_contract_steps []
-  by_cases negative : w.toInt < 0
-  · simp only [negative, ↓reduceIte]
-    cil_contract_steps []
-    exact ⟨Confined.refl _ _, _, rfl, by show _ = _; simp [negative]⟩
-  · simp only [negative, ↓reduceIte]
-    cil_contract_steps [$holds] with middle value called
-    exact ⟨called.framed, _, rfl, by show _ = _; simp [negative]⟩))
+  by_cases negative : w.toInt < 0 <;> simp only [negative, ↓reduceIte] <;> cil_contract_steps [$holds] <;>
+    cil_contract_returns <;> simp [negative]))
 
 set_option hygiene false in
 /-- The certificate carries to every profile that answers the vector-acceleration test as the extraction does. -/

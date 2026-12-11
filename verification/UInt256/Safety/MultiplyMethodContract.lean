@@ -15,8 +15,6 @@ theorem pack256_eq_words (u0 u1 u2 u3 : BitVec 64) : CIL.Vector.pack256 u0 u1 u2
   simp only [CIL.Vector.pack256, words, append_toNat]
   omega
 
-
-
 def carryOf (x y : BitVec 64) : BitVec 64 := if x + y < x then 1 else 0
 
 theorem carry_nat (x y : BitVec 64) : (x + y).toNat + 2 ^ 64 * (carryOf x y).toNat = x.toNat + y.toNat := by
@@ -229,7 +227,6 @@ theorem top_avx2 (a0 a1 a2 a3 b0 b1 b2 b3 : BitVec 64) :
     CIL.Vector.zip256_pack256, CIL.Vector.lane256_0, CIL.Vector.lane256_1, CIL.Vector.lane256_2,
     CIL.Vector.lane256_3, narrow_low]
 
-
 theorem high_le (a b : BitVec 64) : (CIL.WideMultiply.high64 a b).toNat ≤ 2 ^ 64 - 2 := by
   have m := mul_nat a b
   have bound : a.toNat * b.toNat ≤ (2 ^ 64 - 1) * (2 ^ 64 - 1) :=
@@ -290,7 +287,6 @@ def multiply64 : MethodContract (CIL.W64 × CIL.W64 × Reference) CIL.W64 where
   post i _ final h := read final i.2.2 8 1 = .ok (numberBytes (i.1 * i.2.1).toNat 8) ∧
     h = CIL.WideMultiply.high64 i.1 i.2.1
 
-
 def addCarry : MethodContract (CIL.W64 × CIL.W64 × Reference × CIL.W64) CIL.W64 where
   args i := [.scalar (.i64 i.1), .scalar (.i64 i.2.1), .reference (.address i.2.2.1)]
   results s := [.scalar (.i64 s)]
@@ -303,11 +299,7 @@ def addCarry : MethodContract (CIL.W64 × CIL.W64 × Reference × CIL.W64) CIL.W
 set_option hygiene false in
 /-- Steps a schoolbook kernel from its entry to `StoreProduct`, leaving the stored bytes to match. -/
 macro "kernel_walk" : tactic => `(tactic| (
-  have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-  have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-  have yFormed := valid.input_formed ⟨y, 32⟩ (by simp)
-  apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
-  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, addc_holds, store_holds]
+  cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, addc_holds, store_holds]
   refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
   rw [inputValue_words m x, inputValue_words m y]))
 
@@ -356,7 +348,7 @@ theorem product1x1 (x0 y0 : BitVec 64) :
 set_option hygiene false in
 /-- Closes a dispatch branch after its kernel call wrote the output; `rules` restate the product. -/
 macro "kernel_return" "[" rules:Lean.Parser.Tactic.rwRule,* "]" : tactic => `(tactic| (
-  exact ⟨frameConfined, (), rfl, frameReadback.trans (by rw [$rules,*] <;> rfl)⟩))
+  exact ⟨frameConfined, (), rfl, frameReadback.trans (by rw [$rules,*] <;> cil_contract_rfl)⟩))
 
 set_option hygiene false in
 /-- Binds `Multiply` and its helpers in `Extracted` and proves each against its contract, ending with
@@ -368,7 +360,6 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
-    have valid : ValidCall m [] [⟨low, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
     obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
     cil_contract_steps [stored]
     exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
@@ -378,35 +369,25 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem addc_holds : addCarry.Holds Extracted.program addc := by
     rintro ⟨x, y, carry, c⟩ m ⟨formed, writable, readable⟩
-    have valid : ValidCall m [⟨carry, 8⟩] [⟨carry, 8⟩] := ⟨formed, by simpa using ⟨_, readable⟩, by simpa using writable⟩
     obtain ⟨home, entered, enter⟩ := addcEntry.checked m x y carry formed
-    have formC : form m carry = .ok carry := access_reference_valid _ _ _ _ _ writable
-    apply WP.enter (by rfl) (by cil_checked_side [formC]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) []
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup]
     refine ⟨frameConfined, x + y, rfl, rfl, frameReadback.trans ?_⟩
     simp only [carryOf]; split <;> rfl
 
   theorem store_holds : wordContract.Holds Extracted.program store := by
     first
     | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-      obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
-        (bytes := numberBytes (CIL.Vector.pack256 u0 u1 u2 u3).toNat 32) (by simpa [numberBytes_length] using writable)
-      cil_contract_steps [written, access_reference_valid _ _ _ _ _ writable]
-      have readback := write_readback _ _ _ _ _ written
-      rw [numberBytes_length, pack256_eq_words] at readback
-      exact ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
-        (), rfl, readback⟩
+      cil_contract_steps []
+      cil_contract_returns
+      simpa [limbBytes, pack256_eq_words] using frameReadback
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-        have valid : ValidCall m [] [⟨this, 32⟩] := ⟨formed, by simp, by simpa using writable⟩
         cil_contract_steps []
-        obtain ⟨framed, readback⟩ := four_limb_writes written written_1 written_2 written_3 storedCall_3.wellFormed
-          (storedCall_3.writable _ (by simp))
-        exact ⟨framed, (), rfl, readback⟩
+        cil_contract_returns
+        simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
       exact ⟨call.framed, (), rfl, call.post⟩
-
 
   bind_method k22 k22Body := "System.Void Nethermind.Int256.UInt256::MultiplyLimbs2x2(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
   bind_method k24 k24Body := "System.Void Nethermind.Int256.UInt256::MultiplyLimbs2x4(Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&,Nethermind.Int256.UInt256&)"
@@ -420,25 +401,23 @@ macro "multiply_proofs" product:ident : command => `(
   bind_entry k44Entry (memory : Memory) (x y out : Reference) (formed : memory.WellFormed) := k44Body
     with [.reference (.address x), .reference (.address y), .reference (.address out)] from memory allocating formed
 
-
-
   theorem k22_holds : kernel2x2.Holds Extracted.program k22 := by
     rintro ⟨x, y, out⟩ m ⟨valid, x2, x3, y2, y3⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ := k22Entry.checked m x y out valid.wellFormed
     kernel_walk
     rw [x2, x3, y2, y3, ← product2x2]
-    rfl
+    cil_contract_rfl
 
   theorem k24_holds : kernel2x4.Holds Extracted.program k24 := by
     rintro ⟨x, y, out⟩ m ⟨valid, x2, x3⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ := k24Entry.checked m x y out valid.wellFormed
     kernel_walk
     rw [x2, x3, ← product2x4]
-    rfl
+    cil_contract_rfl
 
+  set_option maxHeartbeats 250000 in
   theorem k44_holds : kernel4x4.Holds Extracted.program k44 := by
     rintro ⟨x, y, out⟩ m valid
-    change ValidCall _ _ _ at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ :=
       k44Entry.checked m x y out valid.wellFormed
     kernel_walk
@@ -446,7 +425,7 @@ macro "multiply_proofs" product:ident : command => `(
     try rw [top_avx512]
     try rw [top_avx2]
     rw [← $product]
-    set_option maxHeartbeats 400000 in rfl
+    cil_contract_rfl
 
   bind_method mbw mbwBody := "System.Void Nethermind.Int256.UInt256::MultiplyByUInt64(Nethermind.Int256.UInt256&,System.UInt64,Nethermind.Int256.UInt256&)"
   bind_entry mbwEntry (memory : Memory) (x : Reference) (y : CIL.W64) (out : Reference) (formed : memory.WellFormed) := mbwBody
@@ -454,19 +433,15 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mbw_holds : byWordContract.Holds Extracted.program mbw := by
     rintro ⟨x, y, out⟩ m valid
-    change ValidCall m [⟨x, 32⟩] [⟨out, 32⟩] at valid
     obtain ⟨_, _, _, _, _, _, _, _, _, entered, enter⟩ := mbwEntry.checked m x y out valid.wellFormed
-    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp)
-    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp)
-    apply WP.enter (by rfl) (by cil_checked_side [xFormed, outFormed]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, store_holds]
     by_cases big : 1#64 < y
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
       refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
       simp only [inputValue_words m x, signExtend_flag]
       rw [← product_by_word]
-      rfl
+      cil_contract_rfl
     · simp only [big, ↓reduceIte]
       cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
       by_cases zero : y = 0#64
@@ -475,14 +450,12 @@ macro "multiply_proofs" product:ident : command => `(
         refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
         dsimp only
         rw [show words 0#64 0 0 0 = 0#256 from by decide, BitVec.mul_zero]
-        rfl
+        cil_contract_rfl
       · simp only [zero, not_false_eq_true, ↓reduceIte]
         cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds]
         have one : y = 1#64 := by bv_omega
         refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
         rw [one, show words 1#64 0 0 0 = 1#256 from by decide, BitVec.mul_one, inputValue_numberBytes]
-
-
 
   bind_entry mulEntry (memory : Memory) (x y out : Reference) (formed : memory.WellFormed) := mulBody
     with [.reference (.address x), .reference (.address y), .reference (.address out)] from memory allocating formed
@@ -490,11 +463,7 @@ macro "multiply_proofs" product:ident : command => `(
   theorem multiply_holds : (wrappingBinary (· * ·) Extracted.program).Holds Extracted.program mul := by
     rintro ⟨x, y, out⟩ m ⟨valid, world⟩
     obtain ⟨_, _, _, _, _, _, _, _, entered, enter⟩ := mulEntry.checked m x y out valid.wellFormed
-    have outFormed : form m out = .ok out := valid.output_formed ⟨out, 32⟩ (by simp [wordView])
-    have xFormed := valid.input_formed ⟨x, 32⟩ (by simp [wordView])
-    have yFormed := valid.input_formed ⟨y, 32⟩ (by simp [wordView])
-    apply WP.enter (by rfl) (by cil_checked_side [xFormed, yFormed, outFormed]) enter.setup
-    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [mul64_holds, store_holds, mbw_holds, k22_holds, k24_holds, k44_holds]
+    cil_contract_steps (snapshots := LocalSnapshots.empty _ _) [enter.setup, mul64_holds, store_holds, mbw_holds, k22_holds, k24_holds, k44_holds]
     split
     next wide =>
       cil_contract_steps (snapshots := localSnapshots_5) [mbw_holds, k22_holds, k24_holds, k44_holds]
@@ -546,7 +515,7 @@ macro "multiply_proofs" product:ident : command => `(
       refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
       dsimp only
       rw [inputValue_words m x, inputValue_words m y, x1, x2, x3, y1, y2, y3, ← product1x1]
-      rfl)
+      cil_contract_rfl)
 
 /-- A widening conversion returns the UInt256 holding the zero-extended primitive and changes no caller memory. -/
 def widening {α : Type} (encode : α → CIL.Value) (value : α → BitVec 256) : MethodContract α CIL.Value where
