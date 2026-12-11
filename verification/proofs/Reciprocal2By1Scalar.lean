@@ -1,6 +1,7 @@
 import Extracted
 import UInt256.Safety.MultiplyMethodContract
 import Nethermind.Int256.Reciprocal
+import CIL.Safety.FixtureMemory
 
 namespace Int256Proof.Reciprocal2By1
 open CIL.Safety UInt256Model.Safety UInt256Proof.Multiply Nethermind.Int256.Division
@@ -28,6 +29,10 @@ def reciprocal2By1 (program : CIL.Program) : MethodContract (BitVec 64) CIL.W64 
   footprint _ := []
   post d _ final v := final.WellFormed ∧ StaticWorldValid (programStaticDescriptors program) final ∧
     v = reciprocal d
+
+/-- `reciprocal2By1`'s precondition is met by a normalised divisor in a memory with no statics yet. -/
+example : (reciprocal2By1 Extracted.program).pre 0x8000000000000001#64 (fixtureMemory 8 []) :=
+  ⟨fixtureMemory_wellFormed 8 _, fixtureMemory_staticWorld_compatible 8 _ _, by decide⟩
 
 theorem createSpan_static {memory : Memory} {descriptor : CIL.StaticDescriptor}
     {reference : Reference} (width : Nat) (rest : List Value)
@@ -188,6 +193,7 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
         .bufferSpan ⟨.address output, 256, 4, false⟩ :: rest) called =
         .ok (called, .readOnlyReference (.address { output with offset := output.offset +
           (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat * 4 }) :: rest) := by
+    generalize BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55)) = index at idxLt ⊢
     simp only [memoryInstruction, otherMemoryInstruction]
     simp [idxLt, seed_element contents seedValid _ idxLt, checkedAt, Except.mapError, Bind.bind, Except.bind,
       Pure.pure, Except.pure, unspecifiedOperands, CIL.MemoryOp.argumentCount, Value.hasUnspecified,
@@ -200,9 +206,24 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
   have old : LocalSnapshots called (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals
       (knownLocals [none, none, none, none, none, none, none, none, none, none]) := by assumption
   have snapshotsSet := old.set_slot (index := 9) (.span 4 false (some ⟨.address output, 256, 4, false⟩)) rfl
-  cil_contract_steps (snapshots := snapshotsSet) [slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
+  have homesSet := frame.homes.set_slot 9 (slot := .span 4 false (some ⟨.address output, 256, 4, false⟩))
+    (fun _ _ h => nomatch h)
+  cil_contract_steps (snapshots := snapshotsSet) [homesSet, slot9', itemHome, item, spanView, seedLoaded, seed_element contents seedValid _ idxLt,
     seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
   trace_state
+  sorry
+
+set_option maxRecDepth 65536 in
+set_option maxHeartbeats 4000000 in
+/-- Probe: how far one contract walk gets through the seed-table read without the manual span-local steps. -/
+theorem probe_plain : (reciprocal2By1 Extracted.program).Holds Extracted.program 0 := by
+  rintro d memory ⟨formed, world, norm⟩
+  have valid : ValidCall memory [] [] := ⟨formed, by simp, by simp⟩
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, entered, enter⟩ := entry.checked memory d formed
+  have frame := enter.frame []
+  have worldE := enter.staticWorld _ formed world
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, table_holds, seedTable, worldE, mulHigh_holds,
+    mulHigh, mul64_holds, multiply64]
   sorry
 
 end Int256Proof.Reciprocal2By1

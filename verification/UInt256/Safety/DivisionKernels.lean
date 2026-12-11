@@ -1,5 +1,6 @@
 import UInt256.Safety.MultiplyMethodContract
 import Nethermind.Int256.DivRem2By1
+import CIL.Safety.FixtureMemory
 
 /-! Extraction-independent contracts for the division kernels, so each extraction that reaches them states
 them once and proves them against its own bodies. -/
@@ -44,6 +45,12 @@ def createContract : MethodContract (BitVec 64 × BitVec 64 × BitVec 64 × BitV
   pre _ memory := memory.WellFormed
   footprint _ := []
   post i _ _ v := v = .aggregate (limbBytes i.1 i.2.1 i.2.2.1 i.2.2.2)
+
+/-- `udivRem2By1`'s precondition is met by a normalised divisor above the high word, its reciprocal, and a
+    writable 8-byte slot. -/
+example : udivRem2By1.pre ⟨5, reciprocal 0x8000000000000001#64, 0x8000000000000001#64, 7, fixtureRef 0⟩
+    (fixtureMemory 8 [[]]) :=
+  ⟨fixtureMemory_wellFormed 8 _, fixtureMemory_access 8 _ _ 8 true, by decide, by decide, rfl⟩
 
 set_option hygiene false in
 /-- Closes one route of `UDivRem2By1`: of the cases of `divRem2By1`, the one whose conditions match the

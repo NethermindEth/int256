@@ -84,17 +84,34 @@ theorem scalar_correctness : udivRem2By1.Holds Extracted.program 0 := by
 
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
-theorem probe_contradictions : udivRem2By1.Holds Extracted.program 0 := by
-  udiv_walk (udiv_cases (first | omega | sorry))
+/-- Probe for the kernel's deep recursion: the whole walk, every route left open. -/
+theorem probe_walk : udivRem2By1.Holds Extracted.program 0 := by
+  udiv_walk (sorry)
 
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
-theorem probe_matches : udivRem2By1.Holds Extracted.program 0 := by
-  udiv_walk (udiv_cases (first | udiv_match | sorry))
+/-- Probe for the kernel's deep recursion: the straight-line prefix only, up to the first branch. -/
+theorem probe_prefix : udivRem2By1.Holds Extracted.program 0 := by
+  rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
+  dsimp only at norm below hv
+  subst hv
+  have valid : ValidCall memory [] [⟨rem, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
+  have enter := entry.checked memory uh (reciprocal d) d ul rem formed
+  repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
+  have frame := enter.frame [(rem, 8)]
+  cil_contract_steps (snapshots := frame.snapshots) [enter.setup, mul64_holds, multiply64]
+  sorry
 
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 4000000 in
-theorem probe_cases : udivRem2By1.Holds Extracted.program 0 := by
-  udiv_walk (udiv_cases sorry)
+/-- Probe for the kernel's deep recursion: the arithmetic case split alone, no walk. -/
+theorem probe_spec : udivRem2By1.Holds Extracted.program 0 := by
+  rintro ⟨uh, v, d, ul, rem⟩ memory ⟨formed, writable, norm, below, hv⟩
+  dsimp only at norm below hv
+  have spec := divRem2By1_spec uh d ul norm below
+  simp only [divRem2By1, correct, BitVec.ofNat_eq_ofNat] at spec
+  repeat' (split at spec <;> rename_i condition <;>
+    try simp only [BitVec.lt_def, BitVec.le_def, BitVec.not_lt, BitVec.not_le, BitVec.ofNat_eq_ofNat] at condition)
+  all_goals sorry
 
 end Int256Proof.UDivRem2By1

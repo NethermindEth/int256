@@ -362,7 +362,7 @@ macro "multiply_proofs" product:ident : command => `(
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
     obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
     cil_contract_steps [stored]
-    exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
+    all_goals exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
 
   bind_entry addcEntry (memory : Memory) (x y : CIL.W64) (carry : Reference) (formed : memory.WellFormed) := addcBody
     with [.scalar (.i64 x), .scalar (.i64 y), .reference (.address carry)] from memory allocating formed

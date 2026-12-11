@@ -1,6 +1,7 @@
 import Extracted
 import UInt256.Safety.MultiplyMethodContract
 import Nethermind.Int256.DivideByPowerOfTwo
+import CIL.Safety.FixtureMemory
 
 namespace Int256Proof.DivideByPowerOfTwo
 open CIL.Safety UInt256Model.Safety Nethermind.Int256.Division
@@ -78,5 +79,9 @@ theorem scalar_correctness : (powerOfTwo 2).Holds Extracted.program 0 := by
     rw [limbBytes, inputValue_words, show 64 * 2 + (0#32).toNat = 128 + 0 by decide]
     rw [← packed, ← packed, UInt256Proof.Shift.right_words_two _ _ _ _ 0 (by decide)]
     simp [BitVec.ushiftRight_zero]
+
+/-- The precondition is met by two separate buffers and a shift count of 5. -/
+example : (powerOfTwo 2).pre ⟨fixtureRef 0, 5#32, fixtureRef 1⟩ (fixtureMemory 32 [[5], []]) :=
+  ⟨fixtureMemory_validCall 32 _ _ _, by decide, by decide⟩
 
 end Int256Proof.DivideByPowerOfTwo

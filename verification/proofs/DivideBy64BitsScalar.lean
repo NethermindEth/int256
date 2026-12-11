@@ -35,8 +35,7 @@ bind_method ctor ctorBody :=
 theorem ctor_holds : wordContract.Holds Extracted.program ctor := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
-  cil_contract_returns
-  simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
+  cil_contract_returns <;> simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
 
 theorem create_holds : createContract.Holds Extracted.program create := by
   rintro ⟨u0, u1, u2, u3⟩ memory formed
@@ -75,6 +74,7 @@ theorem scalar_correctness
   try simp only [List.map, wordView] at valid
   have enter := entry.checked memory x divisor q remainder valid.wellFormed
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
+  have entryGrown := enter.entryMemory.grown
   have frame := enter.frame [(q, 32), (remainder, 32)]
   have worldE := enter.staticWorld _ valid.wellFormed world
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, worldE]

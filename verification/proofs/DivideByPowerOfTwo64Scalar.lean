@@ -1,6 +1,7 @@
 import Extracted
 import UInt256.Safety.MultiplyMethodContract
 import Nethermind.Int256.DivideByPowerOfTwo
+import CIL.Safety.FixtureMemory
 
 namespace Int256Proof.DivideByPowerOfTwo
 open CIL.Safety UInt256Model.Safety Nethermind.Int256.Division
@@ -65,5 +66,9 @@ theorem scalar_correctness : (powerOfTwo 0).Holds Extracted.program 0 := by
   have packed : ∀ a0 a1 a2 a3 : BitVec 64, UInt256Proof.Shift.pack a0 a1 a2 a3 = words a0 a1 a2 a3 :=
     fun _ _ _ _ => rfl
   rw [← packed, ← packed, UInt256Proof.Shift.right_words_zero _ _ _ _ _ small]
+
+/-- The precondition is met by two separate buffers and a shift count of 5. -/
+example : (powerOfTwo 0).pre ⟨fixtureRef 0, 5#32, fixtureRef 1⟩ (fixtureMemory 32 [[5], []]) :=
+  ⟨fixtureMemory_validCall 32 _ _ _, by decide, by decide⟩
 
 end Int256Proof.DivideByPowerOfTwo
