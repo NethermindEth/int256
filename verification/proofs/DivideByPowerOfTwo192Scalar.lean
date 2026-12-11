@@ -55,7 +55,30 @@ theorem scalar_correctness : (powerOfTwo 2).Holds Extracted.program 0 := by
   repeat obtain ⟨_, enter⟩ : ∃ _, _ := enter
   have frame := enter.frame [(q, 32)]
   cil_contract_steps (snapshots := frame.snapshots) [enter.setup, store_holds, wordContract]
-  trace_state
-  sorry
+  have masks : ∀ k : Fin 64, (BitVec.ofNat 32 k.val &&& 63#32).toNat % 64 = k.val ∧
+      (1 ≤ k.val → ((64 : BitVec 32) - BitVec.ofNat 32 k.val &&& 63#32).toNat % 64 = 64 - k.val) := by
+    decide +kernel
+  have same : BitVec.ofNat 32 shift.toNat = shift := BitVec.eq_of_toNat_eq (by simp)
+  obtain ⟨low, high⟩ := masks ⟨shift.toNat, small⟩
+  dsimp only at low high small
+  rw [same] at low high
+  have packed : ∀ a0 a1 a2 a3 : BitVec 64, UInt256Proof.Shift.pack a0 a1 a2 a3 = words a0 a1 a2 a3 :=
+    fun _ _ _ _ => rfl
+  split <;> rename_i route <;> cil_contract_steps (snapshots := frame.snapshots) [store_holds, wordContract]
+  · have nonzero : 1 ≤ shift.toNat := by
+      rcases Nat.eq_zero_or_pos shift.toNat with z | p
+      · exact absurd (BitVec.eq_of_toNat_eq (by simp [z])) route
+      · exact p
+    refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
+    dsimp only
+    rw [low, high nonzero, limbBytes, inputValue_words, show 64 * 2 + shift.toNat = 128 + shift.toNat by omega]
+    rw [← packed, ← packed, UInt256Proof.Shift.right_words_two _ _ _ _ _ small]
+  · have zero : shift = 0#32 := Classical.not_not.mp route
+    subst zero
+    refine ⟨frameConfined, (), rfl, frameReadback.trans ?_⟩
+    dsimp only
+    rw [limbBytes, inputValue_words, show 64 * 2 + (0#32).toNat = 128 + 0 by decide]
+    rw [← packed, ← packed, UInt256Proof.Shift.right_words_two _ _ _ _ 0 (by decide)]
+    simp [BitVec.ushiftRight_zero]
 
 end Int256Proof.DivideByPowerOfTwo

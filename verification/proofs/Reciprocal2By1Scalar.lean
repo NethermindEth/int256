@@ -76,8 +76,8 @@ def seedWords : List (BitVec (8 * 4)) := (List.range 256).map fun i => BitVec.of
 
 theorem seedContents {m : Memory} {output : Reference} (formed : m.WellFormed)
     (loaded : read m output 1024 1 = .ok seedBytes) : Contents m output 4 seedWords :=
-  Contents.of_read formed (by decide)
-    (by simpa [show 4 * seedWords.length = 1024 by decide,
+  Contents.of_read (alignment := 1) formed (by decide)
+    (by simpa [show 4 * seedWords.length = 1024 by simp [seedWords],
       show elementBytes 4 seedWords = seedBytes by decide +kernel] using loaded)
 
 theorem seed_read {m : Memory} {output : Reference} (contents : Contents m output 4 seedWords) (i : Nat)
@@ -159,6 +159,18 @@ theorem scalar_correctness : (reciprocal2By1 Extracted.program).Holds Extracted.
   cil_contract_steps (snapshots := ‹LocalSnapshots called _ _›) [seedStored, slot9, frameLength,
     List.getElem?_set, List.length_set, spanView, seedLoaded, seed_element contents seedValid,
     seed_load contents, mulHigh_holds, mulHigh, mul64_holds, multiply64]
+  have slot9' : ((entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals.set 9
+      (.span 4 false (some ⟨.address output, 256, 4, false⟩)))[9]? =
+        some (.span 4 false (some ⟨.address output, 256, 4, false⟩)) := by
+    simp [frameLength]
+  have idxLt : (BitVec.setWidth 32 (BitVec.setWidth 8 (d >>> 55))).toNat < 256 := by
+    simp only [BitVec.toNat_setWidth]
+    omega
+  have old : LocalSnapshots called (entry.frame memory h0 h1 h2 h3 h4 h5 h6 h7 h8).locals
+      (knownLocals [none, none, none, none, none, none, none, none, none, none]) := by assumption
+  have snapshotsSet := old.set_slot (index := 9) (.span 4 false (some ⟨.address output, 256, 4, false⟩)) rfl
+  cil_contract_steps (snapshots := snapshotsSet) [slot9', spanView, seedLoaded, seed_element contents seedValid _ idxLt,
+    seed_load contents _ idxLt, mulHigh_holds, mulHigh, mul64_holds, multiply64]
   trace_state
   sorry
 

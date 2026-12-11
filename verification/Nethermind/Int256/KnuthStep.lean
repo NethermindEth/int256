@@ -36,8 +36,11 @@ digit; this covers both the estimate `⌊T / v1⌋` and its cap `B - 1`. -/
 theorem knuth_estimate_le (B v1 v0 T u2 t : Nat) (hB : B ≤ 2 * v1) (v0lt : v0 < B) (tlt : t < B)
     (tv : t * v1 ≤ T) :
     t ≤ (T * B + u2) / (v1 * B + v0) + 2 := by
+  have pos : 0 < v1 * B + v0 := by
+    have := Nat.mul_pos (show 0 < v1 by omega) (show 0 < B by omega)
+    omega
   suffices h : (t - 2) * (v1 * B + v0) ≤ T * B + u2 by
-    have := (Nat.le_div_iff_mul_le (by omega)).2 h
+    have := (Nat.le_div_iff_mul_le pos).2 h
     omega
   rcases Nat.lt_or_ge t 2 with small | big
   · rw [show t - 2 = 0 by omega, Nat.zero_mul]
@@ -71,18 +74,12 @@ theorem knuth_corrected (V U qh : Nat) (lo : U / V ≤ qh) (hi : qh ≤ U / V + 
     have := (Nat.le_div_iff_mul_le pos).1 h
     omega
   intro q1 hq
-  rcases Nat.lt_or_ge (U / V) qh with gt | le
-  · have h1 := below qh gt
-    have hq1 : q1 = qh - 1 := hq.trans (if_pos h1)
-    rw [hq1]
-    rcases Nat.lt_or_ge (U / V) (qh - 1) with gt2 | le2
-    · rw [if_pos (below _ gt2)]
+  subst hq
+  rcases (show qh = U / V ∨ qh = U / V + 1 ∨ qh = U / V + 2 by omega) with e | e | e <;> subst e
+  · rw [if_neg (above _ (Nat.le_refl _)), if_neg (above _ (Nat.le_refl _))]
+  · rw [if_pos (below _ (by omega)), show U / V + 1 - 1 = U / V by omega, if_neg (above _ (Nat.le_refl _))]
+  · rw [if_pos (below _ (by omega)), show U / V + 2 - 1 = U / V + 1 by omega, if_pos (below _ (by omega))] <;>
       omega
-    · rw [if_neg (above _ le2)]
-      omega
-  · have hq1 : q1 = qh := hq.trans (if_neg (above qh le))
-    rw [hq1, if_neg (above qh le)]
-    omega
 
 /-- With `q̂·v1 ≤ T` and `r̂ = T - q̂·v1`, the test against the next limb is the test against `U`. -/
 theorem knuth_test (B v1 v0 T u2 qh : Nat) (le : qh * v1 ≤ T) :

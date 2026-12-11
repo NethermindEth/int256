@@ -8,6 +8,24 @@
       "theorem": "Int256Proof.UDivRem2By1.scalar_correctness"
     },
     {
+      "name": "UDivRem2By1ProbeContradictions",
+      "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
+      "proof": "proofs/UDivRem2By1Scalar.lean",
+      "theorem": "Int256Proof.UDivRem2By1.probe_contradictions"
+    },
+    {
+      "name": "UDivRem2By1ProbeMatches",
+      "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
+      "proof": "proofs/UDivRem2By1Scalar.lean",
+      "theorem": "Int256Proof.UDivRem2By1.probe_matches"
+    },
+    {
+      "name": "UDivRem2By1ProbeCases",
+      "method": "UInt256::UDivRem2By1(ulong,ulong,ulong,ulong,ulong&)",
+      "proof": "proofs/UDivRem2By1Scalar.lean",
+      "theorem": "Int256Proof.UDivRem2By1.probe_cases"
+    },
+    {
       "name": "Reciprocal2By1Scalar",
       "method": "UInt256::Reciprocal2By1(ulong)",
       "proof": "proofs/Reciprocal2By1Scalar.lean",
