@@ -22,7 +22,7 @@ theorem word_operation : wordOperation.Holds Extracted.program 3 := by
   cases a[i] <;> cases b[i] <;> rfl
 
 theorem word_holds : wordContract.Holds Extracted.program 2 := by
-  limbs_store_scalar
+  limbs_store
 
 theorem inner_holds : (wrappingBinary (UInt256Model.Bitwise.applyBinary .@OPERATION@) Extracted.program).Holds
     Extracted.program 1 := by

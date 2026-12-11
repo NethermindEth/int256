@@ -17,7 +17,7 @@ theorem word_operation : wordOperation.Holds Extracted.program 3 := by
   exact ⟨Confined.refl _ m, _, rfl, rfl, by rw [show (0xFFFFFFFFFFFFFFFF#64 : BitVec 64) = BitVec.allOnes 64 by decide, BitVec.xor_allOnes]⟩
 
 theorem word_holds : wordContract.Holds Extracted.program 2 := by
-  limbs_store_scalar
+  limbs_store
 
 theorem inner_holds : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.program 1 := by
   bitwise_scalar_steps word_holds [word_operation, wordOperation]
