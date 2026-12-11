@@ -76,9 +76,11 @@ theorem knuth_corrected (V U qh : Nat) (lo : U / V ≤ qh) (hi : qh ≤ U / V + 
   intro q1 hq
   subst hq
   rcases (show qh = U / V ∨ qh = U / V + 1 ∨ qh = U / V + 2 by omega) with e | e | e <;> subst e
-  · rw [if_neg (above _ (Nat.le_refl _)), if_neg (above _ (Nat.le_refl _))]
-  · rw [if_pos (below _ (by omega)), show U / V + 1 - 1 = U / V by omega, if_neg (above _ (Nat.le_refl _))]
-  · rw [if_pos (below _ (by omega)), show U / V + 2 - 1 = U / V + 1 by omega, if_pos (below _ (by omega))] <;>
+  · rw [if_neg (above (U / V) (Nat.le_refl _)), if_neg (above (U / V) (Nat.le_refl _))]
+  · rw [if_pos (below (U / V + 1) (by omega)), show U / V + 1 - 1 = U / V by omega,
+      if_neg (above (U / V) (Nat.le_refl _))]
+  · rw [if_pos (below (U / V + 2) (by omega)), show U / V + 2 - 1 = U / V + 1 by omega,
+      if_pos (below (U / V + 1) (by omega))] <;>
       omega
 
 /-- With `q̂·v1 ≤ T` and `r̂ = T - q̂·v1`, the test against the next limb is the test against `U`. -/
