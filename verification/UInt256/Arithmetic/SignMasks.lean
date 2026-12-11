@@ -38,12 +38,4 @@ theorem ternary_carry_packed (a0 a1 a2 a3 b0 b1 b2 b3 : W64) :
   simp only [pack256_and, pack256_or, pack256_not, map256,
     lane256_0, lane256_1, lane256_2, lane256_3, carry_formula_mask]
 
-theorem ternary_carry_packed_normal (a0 a1 a2 a3 b0 b1 b2 b3 : W64) :
-    map256 (fun x => x.sshiftRight 63)
-      (ternaryLogic (pack256 a0 a1 a2 a3) (pack256 b0 b1 b2 b3)
-        (pack256 (a0 + b0) (a1 + b1) (a2 + b2) (a3 + b3)) (BitVec.ofNat 8 212)) =
-    pack256 (mask64 ((a0 + b0).ult a0)) (mask64 ((a1 + b1).ult a1))
-      (mask64 ((a2 + b2).ult a2)) (mask64 ((a3 + b3).ult a3)) :=
-  ternary_carry_packed a0 a1 a2 a3 b0 b1 b2 b3
-
 end UInt256Proof.SIMD

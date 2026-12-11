@@ -16,7 +16,7 @@ bind_entry entry (memory : Memory) (left right output : Reference) (wellFormed :
 
 theorem impl_holds : (reportingBinary (· - ·) (fun l r => decide (l.toNat < r.toNat)) Extracted.program).Holds
     Extracted.program implIndex := by
-  subtract_impl [blend_incoming] [blend_incoming'] []
+  subtract_impl [blend_incoming] [blend_incoming] []
 
 /-- The incoming borrows come from a zero blend instead of an and-mask; the body is five instructions shorter. -/
 theorem correctness : (reportingBinary (· - ·) (fun left right => decide (left.toNat < right.toNat))
