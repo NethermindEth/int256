@@ -360,9 +360,8 @@ macro "multiply_proofs" product:ident : command => `(
 
   theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
     rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
-    obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
-    cil_contract_steps [stored]
-    exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
+    cil_contract_steps []
+    cil_contract_returns
 
   bind_entry addcEntry (memory : Memory) (x y : CIL.W64) (carry : Reference) (formed : memory.WellFormed) := addcBody
     with [.scalar (.i64 x), .scalar (.i64 y), .reference (.address carry)] from memory allocating formed
@@ -378,8 +377,7 @@ macro "multiply_proofs" product:ident : command => `(
     first
     | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps []
-      cil_contract_returns
-      simpa [limbBytes, pack256_eq_words] using frameReadback
+      cil_contract_returns using [limbBytes, pack256_eq_words]
     | have limbs : wordContract.Holds Extracted.program (store + 1) := by
         rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
         cil_contract_steps []
@@ -414,7 +412,7 @@ macro "multiply_proofs" product:ident : command => `(
     rw [x2, x3, ← product2x4]
     cil_contract_rfl
 
-  set_option maxHeartbeats 250000 in
+  set_option maxHeartbeats 235000 in
   theorem k44_holds : kernel4x4.Holds Extracted.program k44 := by
     rintro ⟨x, y, out⟩ m valid
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, entered, enter⟩ :=
