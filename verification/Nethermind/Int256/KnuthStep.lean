@@ -67,21 +67,19 @@ theorem knuth_test_carry (B v0 rh u2 qh : Nat) (qlt : qh < B) (v0lt : v0 < B) (c
 theorem knuth_corrected (V U qh : Nat) (lo : U / V ≤ qh) (hi : qh ≤ U / V + 2) (pos : 0 < V) :
     ∀ q1, q1 = (if U < qh * V then qh - 1 else qh) →
       (if U < q1 * V then q1 - 1 else q1) = U / V := by
-  have below : ∀ t, U / V < t → U < t * V := fun t h => by
-    have := (Nat.div_lt_iff_lt_mul pos).1 h
-    exact this
-  have above : ∀ t, t ≤ U / V → ¬ U < t * V := fun t h => by
-    have := (Nat.le_div_iff_mul_le pos).1 h
-    omega
+  have key : ∀ t, U < t * V ↔ U / V < t := fun t => (Nat.div_lt_iff_lt_mul pos).symm
   intro q1 hq
   subst hq
-  rcases (show qh = U / V ∨ qh = U / V + 1 ∨ qh = U / V + 2 by omega) with e | e | e <;> subst e
-  · rw [if_neg (above (U / V) (Nat.le_refl _)), if_neg (above (U / V) (Nat.le_refl _))]
-  · rw [if_pos (below (U / V + 1) (by omega)), show U / V + 1 - 1 = U / V by omega,
-      if_neg (above (U / V) (Nat.le_refl _))]
-  · rw [if_pos (below (U / V + 2) (by omega)), show U / V + 2 - 1 = U / V + 1 by omega,
-      if_pos (below (U / V + 1) (by omega))] <;>
-      omega
+  generalize U / V = D at lo hi key ⊢
+  by_cases h1 : D < qh
+  · have e1 : U < qh * V := (key qh).2 h1
+    by_cases h2 : D < qh - 1
+    · have e2 : U < (qh - 1) * V := (key _).2 h2
+      simp only [e1, e2, ↓reduceIte] <;> omega
+    · have e2 : ¬ U < (qh - 1) * V := fun h => h2 ((key _).1 h)
+      simp only [e1, e2, ↓reduceIte] <;> omega
+  · have e1 : ¬ U < qh * V := fun h => h1 ((key _).1 h)
+    simp only [e1, ↓reduceIte] <;> omega
 
 /-- With `q̂·v1 ≤ T` and `r̂ = T - q̂·v1`, the test against the next limb is the test against `U`. -/
 theorem knuth_test (B v1 v0 T u2 qh : Nat) (le : qh * v1 ≤ T) :

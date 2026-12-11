@@ -85,6 +85,14 @@ theorem normalise_words (x0 x1 x2 x3 : BitVec 64) (s : Nat) (lt : s < 64) :
   rw [← split, shifted]
   grind
 
+/-- With no shift the five limbs are a zero top limb over the dividend's own four. -/
+theorem unshifted_words (x0 x1 x2 x3 : BitVec 64) :
+    (0#64).toNat * 2 ^ 256 + x3.toNat * 2 ^ 192 + x2.toNat * 2 ^ 128 + x1.toNat * 2 ^ 64 + x0.toNat =
+      (words x0 x1 x2 x3).toNat * 2 ^ 0 := by
+  rw [words_toNat]
+  simp only [BitVec.toNat_ofNat, Nat.zero_mod, Nat.zero_mul, Nat.zero_add, Nat.pow_zero, Nat.mul_one]
+  omega
+
 /-- Undoing a common shift: the quotient is unchanged and the remainder shifts back. -/
 theorem unnormalise (X Y s : Nat) (pos : 0 < Y) (N D r : Nat) (hN : N = X * 2 ^ s) (hD : D = Y * 2 ^ s)
     (hr : N % D = r) : N / D = X / Y ∧ r / 2 ^ s = X % Y := by
@@ -92,5 +100,28 @@ theorem unnormalise (X Y s : Nat) (pos : 0 < Y) (N D r : Nat) (hN : N = X * 2 ^ 
   obtain ⟨q, m⟩ := normalised_spec X Y s pos
   refine ⟨q, ?_⟩
   rw [← hr, m, Nat.mul_div_cancel _ (Nat.two_pow_pos s)]
+
+/-- A two-by-one step's quotient and remainder, as the step equation `steps_unnormalise` takes. -/
+theorem udiv_step (N D q r : Nat) (pos : 0 < D) (hq : q = N / D) (hr : r = N % D) : N = q * D + r ∧ r < D := by
+  subst hq hr
+  exact ⟨(Nat.div_add_mod' N D).symm, Nat.mod_lt _ pos⟩
+
+/-- A skipped step, whose running remainder and limb are both zero, keeps the zero remainder. -/
+theorem skip_step (rem u : BitVec 64) (D : Nat) (zero : rem ||| u = 0) :
+    rem.toNat * 2 ^ 64 + u.toNat = 0 * D + rem.toNat := by
+  obtain ⟨r0, u0⟩ := BitVec.or_eq_zero_iff.1 zero
+  subst r0 u0
+  simp
+
+/-- Four chained two-by-one steps over a dividend and divisor both shifted left by `s` give the quotient
+    of the unshifted ones, and their last remainder shifted back is the unshifted remainder. -/
+theorem steps_unnormalise (X Y s : Nat) (pos : 0 < Y) (D r u3 u2 u1 u0 q3 q2 q1 q0 r3 r2 r1 r0 : Nat)
+    (s3 : r * 2 ^ 64 + u3 = q3 * D + r3) (s2 : r3 * 2 ^ 64 + u2 = q2 * D + r2)
+    (s1 : r2 * 2 ^ 64 + u1 = q1 * D + r1) (s0 : r1 * 2 ^ 64 + u0 = q0 * D + r0) (lt : r0 < D)
+    (hN : r * 2 ^ 256 + u3 * 2 ^ 192 + u2 * 2 ^ 128 + u1 * 2 ^ 64 + u0 = X * 2 ^ s) (hD : D = Y * 2 ^ s) :
+    q3 * 2 ^ 192 + q2 * 2 ^ 128 + q1 * 2 ^ 64 + q0 = X / Y ∧ r0 / 2 ^ s = X % Y := by
+  obtain ⟨quotient, remainder⟩ := digits_spec D r u3 u2 u1 u0 q3 q2 q1 q0 r3 r2 r1 r0 s3 s2 s1 s0 lt
+  obtain ⟨q, m⟩ := unnormalise X Y s pos _ _ _ hN hD remainder
+  exact ⟨quotient.symm.trans q, m⟩
 
 end Nethermind.Int256.Division
