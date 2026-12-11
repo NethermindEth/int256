@@ -44,8 +44,6 @@ theorem profile_correctness : (readOnlyScalar @first@ @encoding@
     simp only [numberBytes_length, byteNumber_numberBytes, localWidth_aggregate_ofNat] at h0Read
     rw [show (32 : Nat) % 2 ^ 64 = 32 from rfl, show (256 : Nat) ^ 32 = 2 ^ 256 from rfl, BitVec.toNat_mod_cancel] at h0Read
     rw [inputValue_of_encoded_read h0Read]
-  cil_contract_returns
-  rw [h0Value@commute@]
-  rfl
+  cil_contract_returns using [h0Value@commute@]
 
 end UInt256Proof.@method@
