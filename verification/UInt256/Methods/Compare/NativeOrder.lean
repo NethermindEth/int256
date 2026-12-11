@@ -9,7 +9,7 @@ open CIL CIL.Vector
 
 theorem moveMask_blend (e0 e1 e2 e3 c0 c1 c2 c3 : Bool) :
     moveMask32 (blend32 (pack256 (mask64 e0) (mask64 e1) (mask64 e2) (mask64 e3))
-      (pack256 (mask64 c0) (mask64 c1) (mask64 c2) (mask64 c3)) 170#8) =
+      (pack256 (mask64 c0) (mask64 c1) (mask64 c2) (mask64 c3)) 170) =
       BitVec.ofNat 32 (e0.toNat + 2 * c0.toNat + 4 * (e1.toNat + 2 * c1.toNat) +
         16 * (e2.toNat + 2 * c2.toNat) + 64 * (e3.toNat + 2 * c3.toNat)) := by
   cases e0 <;> cases e1 <;> cases e2 <;> cases e3 <;> cases c0 <;> cases c1 <;> cases c2 <;> cases c3 <;> rfl
@@ -49,7 +49,7 @@ theorem sub_negative (n bias : Nat) (bound : n ≤ 170) (small : bias ≤ 86) :
     or at most, the first. -/
 theorem below (A B : V256) :
     let m := moveMask32 (blend32 (zip256 (fun x y => mask64 (x == y)) A B)
-      (zip256 (fun x y => mask64 (x.ult y)) A B) 170#8)
+      (zip256 (fun x y => mask64 (x.ult y)) A B) 170)
     ((m - 85).toInt < 0 ↔ B.toNat < A.toNat) ∧ ((m - 86).toInt < 0 ↔ B.toNat ≤ A.toNat) := by
   intro m
   have hA := toNat_pack256 (lane64 A 0) (lane64 A 1) (lane64 A 2) (lane64 A 3)
@@ -62,7 +62,7 @@ theorem below (A B : V256) :
 
 theorem above (A B : V256) :
     let m := moveMask32 (blend32 (zip256 (fun x y => mask64 (x == y)) A B)
-      (zip256 (fun x y => mask64 (y.ult x)) A B) 170#8)
+      (zip256 (fun x y => mask64 (y.ult x)) A B) 170)
     ((m - 85).toInt < 0 ↔ A.toNat < B.toNat) ∧ ((m - 86).toInt < 0 ↔ A.toNat ≤ B.toNat) := by
   have swapped := below B A
   simp only [zip256, BEq.comm (a := lane64 B _)] at swapped ⊢
