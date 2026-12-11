@@ -11,17 +11,12 @@ bind_method store storeBody := "System.Void Nethermind.Int256.UInt256::StoreProd
 theorem store_holds : wordContract.Holds Extracted.program store := by
   first
   | rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-    obtain ⟨m1, written⟩ := write_succeeds (r := this) (alignment := 1)
-      (bytes := numberBytes (CIL.Vector.pack256 u0 u1 u2 u3).toNat 32) (by simpa [numberBytes_length] using writable)
-    cil_contract_steps [written, access_reference_valid _ _ _ _ _ writable]
-    have readback := write_readback _ _ _ _ _ written
-    rw [numberBytes_length, pack256_eq_words] at readback
-    exact ⟨Confined.write_within written ⟨_, List.mem_singleton_self _, rfl, by simp, by simp [numberBytes_length]⟩,
-      (), rfl, readback⟩
+    cil_contract_steps []
+    cil_contract_returns using [limbBytes, pack256_words]
   | have limbs : wordContract.Holds Extracted.program (store + 1) := by
       rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
       cil_contract_steps []
-      exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (numberBytes_words _ _ _ _).symm)⟩
+      cil_contract_returns
     rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
     cil_contract_steps [limbs, access_reference_valid _ _ _ _ _ writable]
     exact ⟨call.framed, (), rfl, call.post⟩

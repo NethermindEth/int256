@@ -450,7 +450,7 @@
         ],
         [
           { "profile": "x64-v3", "file": "x64_v3", "extension": "AVX2", "carry": "generatedCarry, incomingCarry" },
-          { "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "carry": "ternary_carry_lanes, align_carry'" }
+          { "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "carry": "ternary_carry_lanes, align_carry" }
         ]
       ],
       "gate": {
@@ -483,7 +483,7 @@
           },
           {
             "profile": "x64-v4", "file": "x64_v4", "extension": "AVX-512", "guarded": "ternary_borrow, align_incoming",
-            "incoming": "ternary_borrow, align_incoming'", "borrow": "ternary_borrow"
+            "incoming": "ternary_borrow, align_incoming", "borrow": "ternary_borrow"
           }
         ]
       ],

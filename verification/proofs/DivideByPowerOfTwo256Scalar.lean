@@ -11,7 +11,7 @@ bind_method store storeBody := "System.Void Nethermind.Int256.UInt256::StoreLimb
 theorem store_holds : wordContract.Holds Extracted.program store := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
-  exact ⟨frameConfined, (), rfl, frameReadback.trans (congrArg _ (numberBytes_words _ _ _ _).symm)⟩
+  cil_contract_returns
 
 /-- `StoreLowLimb(out res, r0)` stores `r0` and three zero limbs. -/
 def lowLimbContract : MethodContract (Reference × BitVec 64) Unit where

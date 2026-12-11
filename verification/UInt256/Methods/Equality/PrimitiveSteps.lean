@@ -10,13 +10,6 @@ theorem prim_eq_narrow (x : BitVec 256) : x.toNat % 256 ^ 32 = x.toNat :=
   Nat.mod_eq_of_lt (Nat.lt_of_lt_of_eq x.isLt (by decide))
 
 set_option hygiene false in
-/-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
-macro "prim_eq_word" : tactic => `(tactic| (
-  rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
-  cil_contract_steps []
-  exact ⟨frameConfined, (), rfl, by simpa [wordContract, limbBytes, numberBytes_words, List.append_assoc] using frameReadback⟩))
-
-set_option hygiene false in
 /-- The primitive widens into a private local passed to `leaf_holds`; `coreEntry` binds the body. -/
 macro "prim_eq_scalar_core" : tactic => `(tactic| (
   intro ⟨this, w⟩ memory ⟨valid, world⟩
@@ -88,8 +81,11 @@ macro "prim_eq_scalar_route" route:str leafName:str enc:ident width:num : comman
   theorem leaf_holds : (readOnlyPair (fun a b => .i32 (if a = b then 1 else 0)) Extracted.program).Holds
       Extracted.program leaf := by
     wide_scalar_leaf
+  /-- `UInt256(u0, u1, u2, u3)` stores its four limbs in order. -/
   theorem word_holds : wordContract.Holds Extracted.program ctor := by
-    prim_eq_word
+    rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
+    cil_contract_steps []
+    cil_contract_returns
   bind_entry coreEntry (memory : Memory) (this : Reference) (word : BitVec $width) (formed : memory.WellFormed) :=
     unsignedBody with [.reference (.address this), .scalar ($enc word)] from memory allocating formed
   theorem core_holds : (readOnlyScalar false $enc

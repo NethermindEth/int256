@@ -44,12 +44,6 @@ def shiftValue (direction : Direction) (program : CIL.Program) :
 /-- `words` and the shift lemmas' `pack` order limbs alike. -/
 theorem words_pack (a0 a1 a2 a3 : BitVec 64) : words a0 a1 a2 a3 = pack a0 a1 a2 a3 := rfl
 
-/-- `Vector256.Create(u0, u1, u2, u3)` holds the limbs in `words` order. -/
-theorem pack256_words (u0 u1 u2 u3 : BitVec 64) : CIL.Vector.pack256 u0 u1 u2 u3 = words u0 u1 u2 u3 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [CIL.Vector.pack256, words, append_toNat]
-  omega
-
 theorem masked_count (count : BitVec 32) : ((count &&& 63#32) &&& 63#32).toNat % 64 = count.toNat % 64 := by
   have mask := mask_count count
   have twice := mask_count (count &&& 63#32)

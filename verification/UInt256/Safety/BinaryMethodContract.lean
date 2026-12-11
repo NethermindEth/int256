@@ -15,30 +15,11 @@ theorem append_toNat {m n : Nat} (x : BitVec m) (y : BitVec n) : (x ++ y).toNat 
 /-- Four 64-bit words, lowest first, as one 256-bit value. -/
 def words (w0 w1 w2 w3 : BitVec 64) : BitVec 256 := w3 ++ w2 ++ w1 ++ w0
 
-/-- Encoding peels whole low chunks first. -/
-theorem numberBytes_add (value low high : Nat) :
-    numberBytes value (low + high) = numberBytes value low ++ numberBytes (value / 256 ^ low) high := by
-  induction low generalizing value with
-  | zero => simp [numberBytes]
-  | succ low ih =>
-    rw [Nat.add_right_comm, numberBytes_succ, ih, numberBytes_succ, Nat.div_div_eq_div_mul, Nat.pow_succ,
-      Nat.mul_comm (256 ^ low)]
-    rfl
-
-theorem numberBytes_word (x : BitVec 64) (y width : Nat) :
-    numberBytes (x.toNat + 2 ^ 64 * y) (8 + width) = numberBytes x.toNat 8 ++ numberBytes y width := by
-  have bound := x.isLt
-  rw [numberBytes_add, ← numberBytes_mod (x.toNat + 2 ^ 64 * y) 8]
-  congr 2 <;> simp only [show (256 : Nat) ^ 8 = 2 ^ 64 by rfl] <;> omega
-
-/-- The 32 little-endian bytes of four words are the words' bytes in order. -/
-theorem numberBytes_words (w0 w1 w2 w3 : BitVec 64) :
-    numberBytes (words w0 w1 w2 w3).toNat 32 =
-      numberBytes w0.toNat 8 ++ numberBytes w1.toNat 8 ++ numberBytes w2.toNat 8 ++ numberBytes w3.toNat 8 := by
-  have value : (words w0 w1 w2 w3).toNat = w0.toNat + 2 ^ 64 * (w1.toNat + 2 ^ 64 * (w2.toNat + 2 ^ 64 * w3.toNat)) := by
-    simp only [words, append_toNat]; omega
-  rw [value, show 32 = 8 + (8 + (8 + 8)) by rfl, numberBytes_word, numberBytes_word, numberBytes_word]
-  simp [List.append_assoc, Nat.mod_eq_of_lt w3.isLt, ← numberBytes_mod w3.toNat 8]
+/-- `Vector256.Create(u0, u1, u2, u3)` holds the limbs in `words` order. -/
+theorem pack256_words (u0 u1 u2 u3 : BitVec 64) : CIL.Vector.pack256 u0 u1 u2 u3 = words u0 u1 u2 u3 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [CIL.Vector.pack256, words, append_toNat]
+  omega
 
 theorem byteNumber_split (bytes : List (BitVec 8)) (width : Nat) (length : bytes.length = 8 + width) :
     CIL.Safety.byteNumber bytes = CIL.Safety.byteNumber ((bytes.drop 0).take 8) + 2 ^ 64 * CIL.Safety.byteNumber (bytes.drop 8) := by

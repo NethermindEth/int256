@@ -9,9 +9,9 @@ Proofs establish arithmetic results, finite return, permitted overlap and preser
 caller memory. Frame setup supplies typed storage evidence for numeric locals; initialized
 values and later writes require their own checked facts. Profile-parametric comparison proofs
 use `ProfileAgreement.of_flags` and a kernel-checked empty feature-read list for scalar programs.
-See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/10c5734728333d19fe3e1ff7093141e93e480d31/docs/PROOFS.md)
+See LeanCIL's [proof guide](https://github.com/NethermindEth/LeanCIL/blob/d6e47339ccd4195a15922f7c65d5db99a4b5702d/docs/PROOFS.md)
 for the checked execution and contract APIs, and its
-[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/10c5734728333d19fe3e1ff7093141e93e480d31/docs/CONSUMERS.md)
+[consumer guide](https://github.com/NethermindEth/LeanCIL/blob/d6e47339ccd4195a15922f7c65d5db99a4b5702d/docs/CONSUMERS.md)
 for the commands and manifest formats used here.
 
 Whole-path ARM addition and multiplication proofs compose checked execution through `WP`.
@@ -277,7 +277,7 @@ are covered by LeanCIL's own tests. Each group's `Tests/Fixtures/<group>/README.
 `LshHelper` (count computed by a compiled helper) is certified for `Lsh`, `LeftShift` and `op<<`
 on scalar and `x64-v3` by the templates `Tests/Fixtures/Shift/LshHelper/<Method>.lean.in`, which
 prove the helper's `count >> 6` contract and step the production route through that call
-(`shift_out_counted`). `LshEarlyStore` (output limb zeroed before the input is read) is an
+(`shift_out_steps` with the helper's contract). `LshEarlyStore` (output limb zeroed before the input is read) is an
 aliasing negative.
 
 The rejected Bitwise mutations `BitwiseWrongOperator` and `BitwiseEarlyStore` also run natively:

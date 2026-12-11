@@ -8,10 +8,8 @@ bind_method mul64 mul64Body := "System.UInt64 Nethermind.Int256.UInt256::Multipl
 
 theorem mul64_holds : multiply64.Holds Extracted.program mul64 := by
   rintro ⟨a, b, low⟩ m ⟨formed, writable⟩
-  have valid : ValidCall m [] [⟨low, 8⟩] := ⟨formed, by simp, by simpa using writable⟩
-  obtain ⟨final, written, stored, readback⟩ := store_word64 (a * b) writable
-  cil_contract_steps [stored]
-  all_goals exact MethodContract.Holds.returns (Confined.write written (by simp [numberBytes_length])) ⟨readback, rfl⟩
+  cil_contract_steps []
+  cil_contract_returns
 
 bind_entry entry (memory : Memory) (uh v d ul : BitVec 64) (rem : Reference) (wellFormed : memory.WellFormed) :=
   Extracted.method0 with [.scalar (.i64 uh), .scalar (.i64 v), .scalar (.i64 d), .scalar (.i64 ul),

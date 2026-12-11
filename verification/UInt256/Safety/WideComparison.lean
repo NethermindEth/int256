@@ -13,16 +13,8 @@ theorem inputValue_byteNumber (memory : Memory) (reference : Reference) :
   rw [byteNumber_snapshot (fun offset => (memory.cells reference.allocation offset).bits) reference.offset 32]
 
 /-- Two xor differences or-ed to zero means both pairs are equal. -/
-theorem xor_or_xor_eq_zero {n : Nat} (x y z w : BitVec n) : x ^^^ y ||| z ^^^ w = 0 ↔ x = y ∧ z = w := by
-  constructor
-  · intro h
-    have bit : ∀ i, (x.getLsbD i ^^ y.getLsbD i || z.getLsbD i ^^ w.getLsbD i) = false := fun i => by
-      simpa using congrArg (fun v => v.getLsbD i) h
-    constructor <;> refine BitVec.eq_of_getLsbD_eq fun i _ => ?_ <;> have := bit i <;>
-      revert this <;> cases x.getLsbD i <;> cases y.getLsbD i <;> cases z.getLsbD i <;>
-      cases w.getLsbD i <;> decide
-  · rintro ⟨rfl, rfl⟩
-    simp
+theorem xor_or_xor_eq_zero {n : Nat} (x y z w : BitVec n) : x ^^^ y ||| z ^^^ w = 0 ↔ x = y ∧ z = w :=
+  BitVec.or_eq_zero_iff.trans (and_congr BitVec.xor_eq_zero_iff BitVec.xor_eq_zero_iff)
 
 /-- A 32-byte number splits into the two 16-byte halves vector loads read. -/
 theorem halves (c : List (BitVec 8)) (sized : c.length = 32) :
@@ -53,9 +45,8 @@ theorem halves_eq' (a b : List (BitVec 8)) (la : a.length = 32) (lb : b.length =
     (BitVec.ofNat 128 (CIL.Safety.byteNumber ((a.drop 16).take 16)) ^^^
           BitVec.ofNat 128 (CIL.Safety.byteNumber ((b.drop 16).take 16)) |||
         BitVec.ofNat 128 (CIL.Safety.byteNumber (a.take 16)) ^^^ BitVec.ofNat 128 (CIL.Safety.byteNumber (b.take 16)) = 0) ↔
-      BitVec.ofNat 256 (CIL.Safety.byteNumber a) = BitVec.ofNat 256 (CIL.Safety.byteNumber b) := by
-  rw [BitVec.or_comm]
-  exact halves_eq a b la lb
+      BitVec.ofNat 256 (CIL.Safety.byteNumber a) = BitVec.ofNat 256 (CIL.Safety.byteNumber b) :=
+  BitVec.or_comm _ _ ▸ halves_eq a b la lb
 
 /-- A zero xor difference means the operands are equal. -/
 theorem xor_eq_zero {n : Nat} (x y : BitVec n) : x ^^^ y = 0 ↔ x = y := BitVec.xor_eq_zero_iff

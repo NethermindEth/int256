@@ -35,7 +35,7 @@ bind_method ctor ctorBody :=
 theorem ctor_holds : wordContract.Holds Extracted.program ctor := by
   rintro ⟨this, u0, u1, u2, u3⟩ m ⟨formed, writable⟩
   cil_contract_steps []
-  cil_contract_returns <;> simpa [limbBytes, numberBytes_words, List.append_assoc] using frameReadback
+  cil_contract_returns
 
 theorem create_holds : createContract.Holds Extracted.program create := by
   rintro ⟨u0, u1, u2, u3⟩ memory formed

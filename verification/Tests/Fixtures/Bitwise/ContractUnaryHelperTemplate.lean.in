@@ -17,7 +17,7 @@ theorem word_operation : wordOperation.Holds Extracted.program 2 := by
   exact ⟨Confined.refl _ m, _, rfl, rfl, by rw [show (0xFFFFFFFFFFFFFFFF#64 : BitVec 64) = BitVec.allOnes 64 by decide, BitVec.xor_allOnes]⟩
 
 theorem word_holds : wordContract.Holds Extracted.program 1 := by
-  limbs_store_scalar
+  limbs_store
 
 -- A compiled word helper still meets the production contract, stated as production states it.
 theorem correct : (wrappingUnary (~~~·) Extracted.program).Holds Extracted.program 0 := by
