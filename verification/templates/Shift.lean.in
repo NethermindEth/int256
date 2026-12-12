@@ -1,5 +1,6 @@
 import Extracted
 import UInt256.Methods.Shift.MethodSteps
+import Nethermind.Int256.Refinement
 
 namespace UInt256Proof.@short@
 open CIL.Safety UInt256Model.Safety UInt256Proof.Shift.Safety
@@ -19,5 +20,9 @@ theorem @family@_family_correctness (profile : CIL.FeatureProfile)
     (storageProfile : profile.vector256Accelerated = @accelerated@) :
     (shiftOut .@direction@ (CIL.reprofile Extracted.program profile)).Holds (CIL.reprofile Extracted.program profile) 0 := by
   vector_family (shiftOut .@direction@) shiftOut @family@_correctness
+
+/-- The published `Nethermind.Int256.Contracts.@export@`. -/
+theorem @family@_export_correctness : Nethermind.Int256.Contracts.@export@.Holds Extracted.program 0 :=
+  Nethermind.Int256.Refinement.shift (by decide +kernel) @family@_correctness
 
 end UInt256Proof.@short@

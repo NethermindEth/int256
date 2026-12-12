@@ -1,5 +1,6 @@
 import Extracted
 import UInt256.Methods.AddSubtract.ScalarSteps
+import Nethermind.Int256.Refinement
 
 namespace UInt256Proof.Subtract
 open CIL.Safety UInt256Model.Safety UInt256Proof.AddSubtractScalar
@@ -42,5 +43,9 @@ theorem impl_holds : (binaryHelper (· - ·) subFlag none).Holds Extracted.progr
 /-- @documentation@ -/
 theorem @correctness@ : @statement@ := by
   scalar_entry impl_holds
+
+/-- The published `Nethermind.Int256.Contracts.@export@`. -/
+theorem export_correctness : Nethermind.Int256.Contracts.@export@.Holds Extracted.program 0 :=
+  Nethermind.Int256.Refinement.@refinement@ (by decide +kernel) @correctness@
 
 end UInt256Proof.Subtract

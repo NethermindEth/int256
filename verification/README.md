@@ -59,9 +59,90 @@ proofs. Supporting arithmetic and profile-transport lemmas do not
 replace a certificate for the extracted compiled implementation. Changes to
 shared proofs require recertification against the final source snapshot.
 
+## Published contracts and the EthLib specification
+
+`Nethermind/Int256/` states the gated static `UInt256` and `Int256` methods against the EVM word semantics of
+[ethereum/EthLib](https://github.com/ethereum/EthLib), in a form LeanCIL's `export-contracts` can
+publish, so a caller proof such as the Nethermind EVM can import them instead of extracting
+`Nethermind.Int256`.
+
+| Module | Content |
+| --- | --- |
+| `Contracts.lean` | The published interface: one `MethodContract` per exported method. It imports only the LeanCIL framework. |
+| `Refinement.lean` | Each gate contract implies its published one, for a program with no static fields. |
+| `EthLib.lean` | Each published operation is the EthLib instruction: ADD, SUB, MUL, AND, OR, XOR, NOT, LT, GT, SLT, SGT, EQ (and their negations), SHL, SHR and SAR. |
+| `Steps.lean`, `Signed.lean`, `Sar.lean` | Lemmas the `Int256` gates share: a field address at offset 0, two's-complement order decided by a signed top limb, and the arithmetic shift as the stored limbs. |
+| `Division.lean`, `DivideByPowerOfTwo.lean`, `DivRem2By1.lean`, `Reciprocal*.lean`, `KnuthStep.lean`, `LongDivision.lean`, `DivideBy64.lean`, `ZeroCounts.lean` | Lemmas the division gates share: the power-of-two shifts, Möller–Granlund 2-by-1 division with a reciprocal, the table-and-Newton reciprocal, Knuth's digit step, and normalising a dividend by its divisor's leading zeros. |
+| `DivisionVectors.lean` | `#guard` checks of the reciprocal and the 2-by-1 step against `Nat` division, with a negative control. |
+| `SpecVectors.lean` | `#guard` checks of the vendored spec on edge vectors. |
+| `Witnesses.lean` | Concrete memories that meet every published precondition. |
+
+`Specs/EthLib/` vendors these EthLib modules verbatim from
+[`c30c67f`](https://github.com/ethereum/EthLib/tree/c30c67f837a0c6f3d042b68d432ff3afec8b9efd)
+(CC0; the licence is next to them): `Base/U256`, its byte-order dependencies, and
+`Execution/Evm/Instructions/{Arithmetic,Bitwise,Comparison}`. They build unchanged on Lean 4.35.0.
+The published contracts are stated on `BitVec 256`, which is EthLib's `U256`, and do not import EthLib.
+A consumer with its own EthLib copy can import them without module collisions.
+
+`SpecVectors.lean` runs the spec on the [EIP-145](https://eips.ethereum.org/EIPS/eip-145#test-cases)
+shift table and on the Yellow Paper edge cases:
+
+- wrap-around;
+- division and remainder by zero;
+- the SDIV overflow of -2^255 / -1;
+- the sign of SMOD;
+- ADDMOD and MULMOD over the exact sum and product;
+- 0^0, SIGNEXTEND and BYTE.
+
+Changing one expected value, such as `div 7 0 = 7`, fails the build.
+
+Every published contract takes readable inputs and a writable output of 32 bytes each, which
+may overlap, plus a valid static registry (`Calling`). It states that:
+
+- the method returns normally;
+- it writes only the output;
+- the output, or the returned `bool`, is the operation applied to the operands' initial values.
+
+A word is read from its 32 bytes least significant first, which is the layout of `UInt256`'s four limbs.
+
+| Contract | Method | EthLib |
+| --- | --- | --- |
+| `add`, `subtract`, `multiply` | `UInt256.Add`, `Subtract`, `Multiply` | `add`, `sub`, `mul` |
+| `addOverflow`, `subtractUnderflow` | `UInt256.AddOverflow`, `SubtractUnderflow` | `add` and whether it wrapped; `sub` and `lessThan` |
+| `and`, `or`, `xor`, `not` | `UInt256.And`, `Or`, `Xor`, `Not` | `bitwiseAnd`, `bitwiseOr`, `bitwiseXor`, `bitwiseNot` |
+| `lsh`, `rsh` | `UInt256.Lsh`, `Rsh` | `bitwiseShl`, `bitwiseShr` for a count in `[0, 2^31)` |
+| `lessThan`, `lessThanOrEqual`, `greaterThan`, `greaterThanOrEqual` | the `in UInt256` ordering operators | `lessThan`, `greaterThan` |
+| `equal`, `notEqual` | `op_Equality`, `op_Inequality` | `equal` |
+| `signedLessThan`, `signedGreaterThan` | the `in Int256` operators `<` and `>` | `signedLessThan`, `signedGreaterThan` |
+| `sar` | `Int256.RightShift(in Int256, int, out Int256)` | `bitwiseSar` for a count in `[0, 2^31)` |
+
+`lsh`, `rsh` and `sar` also state the result for a negative count, which is a shift by the count modulo 64.
+The EVM never passes a negative count.
+
+Each exported gate also proves `export_correctness`: the published contract follows from the
+gate's own theorem through `Refinement`, and the gate checks the program's static list is empty.
+`export-contracts` checks each export again with fresh verification and writes the sidecar.
+`manifests/exports.json` lists the exports, and `export.ps1` certifies their gates and writes
+`artifacts/Nethermind.Int256.leancil.contracts`.
+
+Exporting needs LeanCIL's projection of struct layouts that implement interfaces
+([LeanCIL#801](https://github.com/NethermindEth/LeanCIL/pull/801)). `lakefile.toml` pins that PR's
+commit until it merges; repin to LeanCIL `main` then.
+
+Not yet exported:
+
+| Operation | Reason |
+| --- | --- |
+| `Divide`, `Mod`, `AddMod`, `MultiplyMod`, `Int256.Divide`, `Int256.Mod` | They throw `DivideByZeroException` on a zero divisor or modulus, where the EVM gives 0, so the contract needs a nonzero precondition or a raise outcome. Their bodies are Knuth division over a reciprocal table (Möller–Granlund), not yet proved. |
+| `Exp` | Reads the static `UInt256.One`, so its extraction carries a static-value assumption, which `export-contracts` refuses. |
+| SIGNEXTEND | The library has no such method. |
+| `ToBigEndian`, `ToLittleEndian` | Instance methods writing a `Span<byte>`; `export-contracts` takes static methods. |
+
 ## Run
 
-Install .NET SDK 11.0.100 or a compatible newer SDK, PowerShell 7, Git, and elan.
+Install .NET SDK 11.0.101 exactly (`global.json` pins it with `rollForward: disable`, and CI checks
+`dotnet --version` against `VERIFICATION_DOTNET_SDK`, because the published implementation hash depends on the
+compiler), PowerShell 7, Git, and elan.
 Lake selects Lean 4.35.0 using `lean-toolchain`.
 
 ```powershell
@@ -73,6 +154,12 @@ Lake selects Lean 4.35.0 using `lean-toolchain`.
 lake build
 dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
   --module UInt256 --prefix UInt256Model --prefix UInt256Proof --axioms propext,Quot.sound,Classical.choice
+dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll audit-library --project . `
+  --module Nethermind.Int256.EthLib --module Nethermind.Int256.Refinement `
+  --module Nethermind.Int256.SpecVectors --module Nethermind.Int256.Witnesses `
+  --module Nethermind.Int256.Steps --module Nethermind.Int256.Signed --module Nethermind.Int256.Sar `
+  --module Nethermind.Int256.Division --module Nethermind.Int256.DivideByPowerOfTwo --module Nethermind.Int256.DivisionVectors --module Nethermind.Int256.DivRem2By1 --module Nethermind.Int256.Reciprocal --module Nethermind.Int256.ZeroCounts --module Nethermind.Int256.DivideBy64 --module Nethermind.Int256.KnuthStep `
+  --prefix Nethermind.Int256 --axioms propext,Quot.sound,Classical.choice
 
 # Certify scalar Add and run its regression variants.
 dotnet .lake/packages/leancil/Extractor/bin/Nethermind.LeanCIL.dll gates gates.json --only Add-scalar
@@ -124,6 +211,15 @@ in `gates.json` (build configuration, the LeanCIL pin, the catalog, its template
 select none. The contract audit runs when a PR changes production code, build inputs, this
 workflow or any verification source other than documentation. The stable `Verify UInt256` check
 always runs and requires every selected check to pass.
+
+A manual dispatch can name gates in its `only` input (ids or id prefixes, space-separated); it
+then verifies just those rows and skips the contract export and audit.
+
+The `lean-build` job runs on every run and builds every library module with `lake build`, where a
+`sorry` only warns. Beside it, the `lean-wip` job runs `wip.ps1` against the run's certified
+library: each proof in `manifests/wip.json`, which has no gate yet, is extracted and checked with
+`leancil verify --goals`. Open goals are listed and pass; a Lean error fails. A proof moves from
+`manifests/wip.json` to `gates.json` once it closes.
 
 CI builds and kernel-checks the shared LeanCIL library once per run; certificate jobs validate the
 producer's manifest digest before reusing it. The plan divides the selected rows into at most
