@@ -226,6 +226,14 @@ elab "div64_probe" : tactic => do
   let goal ← getMainGoal
   logInfo m!"{← goal.getTag}: {← instantiateMVars (← goal.getType)}"
 
+open Lean Elab Tactic in
+/-- Logs the digit-step and shift hypotheses of the main goal. -/
+elab "div64_hyps" : tactic => withMainContext do
+  for d in ← getLCtx do
+    let n := d.userName.toString
+    if n.startsWith "st" || n == "shifted" || n == "carry" then
+      logInfo m!"{n} : {← instantiateMVars d.type}"
+
 set_option hygiene false in
 /-- Closes one digit step of a leaf: a `UDivRem2By1` call's step, or a skipped digit. -/
 macro "div64_digit" : tactic => `(tactic| first
@@ -263,6 +271,40 @@ macro "div64_leaf" : tactic => `(tactic| (
   · exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _ (by div64_input) (by div64_digit)
       (by div64_digit) (by div64_digit) (by div64_digit)).2))
 
+set_option hygiene false in
+/-- `div64_leaf` with every stage logged and stubbed where it fails. -/
+macro "div64_leaf_dbg" : tactic => `(tactic| (
+  first | with_reducible show Confined _ _ _ ∧ _ | (div64_probe; sorry)
+  try have dpos := normalised_pos divisor nonzero
+  try have st1 := udiv_digit _ _ _ _ dpos call_1.post.2
+  try have st2 := udiv_digit _ _ _ _ dpos call_2.post.2
+  try have st3 := udiv_digit _ _ _ _ dpos call_3.post.2
+  try have st4 := udiv_digit _ _ _ _ dpos call_4.post.2
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st1
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st2
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st3
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st4
+  try div64_hyps
+  first | refine ⟨frameConfined, (), rfl, ?_, ?_⟩ | (div64_probe; sorry)
+  all_goals (try dsimp only)
+  all_goals (first | rw [frameReadback] | rw [frameReadback_1] | (div64_probe; sorry))
+  all_goals (first | (unfold limbBytes; refine congrArg (fun v => Except.ok (numberBytes v 32)) ?_;
+    rw [inputValue_words]) | (div64_probe; sorry))
+  all_goals (set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod])
+  all_goals div64_probe
+  try (first
+    | exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _
+        (by first | div64_input | (div64_probe; sorry)) (by first | div64_digit | (div64_probe; sorry))
+        (by first | div64_digit | (div64_probe; sorry)) (by first | div64_digit | (div64_probe; sorry))
+        (by first | div64_digit | (div64_probe; sorry))).1
+    | (div64_probe; sorry))
+  try (first
+    | exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _
+        (by first | div64_input | (div64_probe; sorry)) (by first | div64_digit | (div64_probe; sorry))
+        (by first | div64_digit | (div64_probe; sorry)) (by first | div64_digit | (div64_probe; sorry))
+        (by first | div64_digit | (div64_probe; sorry))).2
+    | (div64_probe; sorry))))
+
 bind_entry entry (memory : Memory) (x : Reference) (divisor : BitVec 64) (q remainder : Reference)
     (wellFormed : memory.WellFormed) :=
   Extracted.method0 with [.reference (.address x), .scalar (.i64 divisor), .reference (.address q),
@@ -282,7 +324,7 @@ macro_rules | `(tactic| div64_tree) => `(tactic| first
   | (show ∃ fuel result returned, CIL.Safety.run _ _ _ (ite _ _ _) _ _ _ _ = _ ∧ _
      split <;> div64_step <;> div64_tree)
   | div64_leaf
-  | (div64_probe; sorry))
+  | div64_leaf_dbg)
 
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 20000000 in
