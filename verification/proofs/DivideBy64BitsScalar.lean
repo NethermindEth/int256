@@ -288,8 +288,9 @@ macro "div64_leaf_dbg" : tactic => `(tactic| (
   first | refine ⟨frameConfined, (), rfl, ?_, ?_⟩ | (div64_probe; sorry)
   all_goals (try dsimp only)
   all_goals (first | rw [frameReadback] | rw [frameReadback_1] | (div64_probe; sorry))
-  all_goals (first | (unfold limbBytes; refine congrArg (fun v => Except.ok (numberBytes v 32)) ?_;
-    rw [inputValue_words]) | (div64_probe; sorry))
+  all_goals (first
+    | (unfold limbBytes; refine congrArg (fun v => Except.ok (numberBytes v 32)) ?_; rw [inputValue_words])
+    | (div64_probe; sorry))
   all_goals (set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod])
   all_goals div64_probe
   try (first
