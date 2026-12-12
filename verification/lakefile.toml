@@ -1,14 +1,28 @@
 name = "uint256_verification"
 version = "0.1.0"
-defaultTargets = ["UInt256"]
+defaultTargets = ["EthLib", "UInt256", "Nethermind"]
 
 [[require]]
 name = "leancil"
 git = "https://github.com/NethermindEth/LeanCIL.git"
-rev = "d6e47339ccd4195a15922f7c65d5db99a4b5702d"
+# integration/int256-verification: LeanCIL#801 (export interfaces) merged with #838 (call readback over any number). Repin to main once both merge.
+rev = "ed9ff02870d307c0ea17caae18633b1dd3b7cc5b"
 
 [[lean_lib]]
 name = "UInt256"
 
 [[lean_lib]]
 name = "Tests.Fixtures.Equality.Shared"
+
+# ethereum/EthLib modules at c30c67f, vendored verbatim; they keep their own module names, so they build
+# from their own source root.
+[[lean_lib]]
+name = "EthLib"
+srcDir = "Specs/EthLib"
+globs = ["EthLib.+"]
+
+# The published contracts (an export interface, importing only LeanCIL), their refinement from the
+# gate contracts, and their statement against EthLib.
+[[lean_lib]]
+name = "Nethermind"
+globs = ["Nethermind.Int256.+"]
