@@ -237,11 +237,18 @@ elab "div64_hyps" : tactic => withMainContext do
       logInfo m!"{n} : {← instantiateMVars d.type}"
 
 set_option hygiene false in
-/-- Closes one digit step of a leaf: a `UDivRem2By1` call's step, or a skipped digit. -/
+/-- Closes one digit step of a leaf: a `UDivRem2By1` call's step, or a skipped digit. The test of a skipped
+    digit reads the remembered remainder unnormalised, so it is matched again after the steps' normalisation. -/
 macro "div64_digit" : tactic => `(tactic| first
   | with_reducible assumption
   | with_reducible exact skip_digit _ _ _ dpos (by with_reducible assumption)
-  | with_reducible exact skip_digit' _ _ _ dpos (by with_reducible assumption))
+  | with_reducible exact skip_digit' _ _ _ dpos (by with_reducible assumption)
+  | with_reducible exact skip_digit _ _ _ dpos (by
+      set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at *
+      with_reducible assumption)
+  | with_reducible exact skip_digit' _ _ _ dpos (by
+      set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at *
+      with_reducible assumption))
 
 set_option hygiene false in
 /-- Closes the normalised-dividend equation of a leaf, for either shift branch. -/
