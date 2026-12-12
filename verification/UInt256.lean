@@ -21,6 +21,7 @@ import UInt256.Safety.BitwiseContract
 import UInt256.Safety.ScalarResultContract
 import UInt256.Safety.MultiplyMethodContract
 import UInt256.Safety.DivisionKernels
+import UInt256.Safety.ReciprocalKernel
 import UInt256.Safety.Calling
 import UInt256.Safety.OutputAccess
 import UInt256.Safety.ShiftMethodContract
