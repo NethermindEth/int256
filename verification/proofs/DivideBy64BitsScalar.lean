@@ -167,19 +167,21 @@ theorem unshifted_input (x0 x1 x2 x3 y : BitVec 64) (nz : y ≠ 0)
     show (BitVec.ofNat 32 0 &&& 63#32).toNat % 64 = 0 by decide]
   exact unshifted_words x0 x1 x2 x3
 
-/-- With a shift, the five limbs are the dividend shifted left, the bits shifted out on top. -/
+/-- With a shift, the five limbs are the dividend shifted left, the bits shifted out on top. The count `64`
+    is spelled as the walk spells it, a literal rather than `64#32`, so the leaf's steps match it syntactically. -/
 theorem shifted_input (x0 x1 x2 x3 y : BitVec 64) (nz : y ≠ 0)
     (shifted : ¬ (BitVec.ofNat 32 (CIL.leadingZeros y)).toInt ≤ 0) :
-    (x3 >>> ((64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 256 +
+    (x3 >>> ((64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 256 +
         (x3 <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64) |||
-          x2 >>> ((64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 192 +
+          x2 >>> ((64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 192 +
         (x2 <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64) |||
-          x1 >>> ((64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 128 +
+          x1 >>> ((64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 128 +
         (x1 <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64) |||
-          x0 >>> ((64#32 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 64 +
+          x0 >>> ((64 - BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat * 2 ^ 64 +
         (x0 <<< ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64)).toNat =
       (words x0 x1 x2 x3).toNat * 2 ^ ((BitVec.ofNat 32 (CIL.leadingZeros y) &&& 63#32).toNat % 64) := by
   obtain ⟨lt, -, -⟩ := leadingZeros_norm y nz
+  rw [show (64 : BitVec 32) = 64#32 from rfl]
   have pos : 0 < CIL.leadingZeros y := by
     rcases Nat.eq_zero_or_pos (CIL.leadingZeros y) with h | h
     · rw [h] at shifted
@@ -222,7 +224,7 @@ theorem divide_leaf (x0 x1 x2 x3 y : BitVec 64) (nz : y ≠ 0) (r u3 u2 u1 u0 q3
 
 open Lean Elab Tactic in
 /-- Logs the main goal's tag and target, for a leaf the proof does not close. -/
-elab "div64_probe" : tactic => do
+elab "div64_probe" : tactic => withMainContext do
   let goal ← getMainGoal
   logInfo m!"{← goal.getTag}: {← instantiateMVars (← goal.getType)}"
 
@@ -231,7 +233,7 @@ open Lean Elab Tactic in
 elab "div64_hyps" : tactic => withMainContext do
   for d in ← getLCtx do
     let n := d.userName.toString
-    if n.startsWith "st" || n == "shifted" || n == "carry" then
+    if n == "st1" || n == "st2" || n == "st3" || n == "st4" then
       logInfo m!"{n} : {← instantiateMVars d.type}"
 
 set_option hygiene false in
