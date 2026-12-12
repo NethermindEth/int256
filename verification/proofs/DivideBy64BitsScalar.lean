@@ -244,6 +244,7 @@ set_option hygiene false in
     readbacks are first put in the walk's spelling of a remembered remainder, so they match syntactically;
     the dividend equation is elaborated first, so it fixes the limbs the steps are matched against. -/
 macro "div64_leaf" : tactic => `(tactic| (
+  with_reducible show Confined _ _ _ ∧ _
   have dpos := normalised_pos divisor nonzero
   try have st1 := udiv_digit _ _ _ _ dpos call_1.post.2
   try have st2 := udiv_digit _ _ _ _ dpos call_2.post.2
@@ -254,7 +255,8 @@ macro "div64_leaf" : tactic => `(tactic| (
   set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st3
   set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st4
   refine ⟨frameConfined, (), rfl, ?_, ?_⟩ <;> (try dsimp only) <;>
-    ((first | rw [frameReadback] | rw [frameReadback_1]); congr 1; unfold limbBytes; congr 1; rw [inputValue_words];
+    ((first | rw [frameReadback] | rw [frameReadback_1]); unfold limbBytes;
+      refine congrArg (fun v => Except.ok (numberBytes v 32)) ?_; rw [inputValue_words];
       set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod])
   · exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _ (by div64_input) (by div64_digit)
       (by div64_digit) (by div64_digit) (by div64_digit)).1
