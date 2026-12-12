@@ -229,31 +229,33 @@ elab "div64_probe" : tactic => do
 set_option hygiene false in
 /-- Closes one digit step of a leaf: a `UDivRem2By1` call's step, or a skipped digit. -/
 macro "div64_digit" : tactic => `(tactic| first
-  | assumption
-  | exact skip_digit _ _ _ dpos (by assumption)
-  | exact skip_digit' _ _ _ dpos (by assumption))
+  | with_reducible assumption
+  | with_reducible exact skip_digit _ _ _ dpos (by with_reducible assumption)
+  | with_reducible exact skip_digit' _ _ _ dpos (by with_reducible assumption))
 
 set_option hygiene false in
 /-- Closes the normalised-dividend equation of a leaf, for either shift branch. -/
 macro "div64_input" : tactic => `(tactic| first
-  | exact unshifted_input _ _ _ _ _ nonzero shifted
-  | exact shifted_input _ _ _ _ _ nonzero shifted)
+  | with_reducible exact unshifted_input _ _ _ _ _ nonzero shifted
+  | with_reducible exact shifted_input _ _ _ _ _ nonzero shifted)
 
 set_option hygiene false in
-/-- Closes a leaf: both readbacks are `divide_leaf`'s quotient and remainder. The dividend equation is
-    elaborated first, so it fixes the limbs the digit steps are then matched against. -/
+/-- Closes a leaf: both readbacks are `divide_leaf`'s quotient and remainder. The digit steps and the
+    readbacks are first put in the walk's spelling of a remembered remainder, so they match syntactically;
+    the dividend equation is elaborated first, so it fixes the limbs the steps are matched against. -/
 macro "div64_leaf" : tactic => `(tactic| (
   have dpos := normalised_pos divisor nonzero
   try have st1 := udiv_digit _ _ _ _ dpos call_1.post.2
   try have st2 := udiv_digit _ _ _ _ dpos call_2.post.2
   try have st3 := udiv_digit _ _ _ _ dpos call_3.post.2
   try have st4 := udiv_digit _ _ _ _ dpos call_4.post.2
-  try dsimp only at st1
-  try dsimp only at st2
-  try dsimp only at st3
-  try dsimp only at st4
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st1
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st2
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st3
+  set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod] at st4
   refine ⟨frameConfined, (), rfl, ?_, ?_⟩ <;> (try dsimp only) <;>
-    ((first | rw [frameReadback] | rw [frameReadback_1]); congr 1; unfold limbBytes; congr 1; rw [inputValue_words])
+    ((first | rw [frameReadback] | rw [frameReadback_1]); congr 1; unfold limbBytes; congr 1; rw [inputValue_words];
+      set_option simprocs false in try simp only [BitVec.toNat_ofNat, Nat.zero_mod])
   · exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _ (by div64_input) (by div64_digit)
       (by div64_digit) (by div64_digit) (by div64_digit)).1
   · exact (divide_leaf _ _ _ _ _ nonzero _ _ _ _ _ _ _ _ _ _ _ _ _ (by div64_input) (by div64_digit)
@@ -281,7 +283,7 @@ macro_rules | `(tactic| div64_tree) => `(tactic| first
   | (div64_probe; sorry))
 
 set_option maxRecDepth 65536 in
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 20000000 in
 theorem scalar_correctness : (divideBy64 Extracted.program).Holds Extracted.program 0 := by
   rintro ⟨x, divisor, q, remainder⟩ memory ⟨⟨valid, world⟩, nonzero, apart⟩
   dsimp only at nonzero apart
