@@ -229,12 +229,13 @@ elab "div64_probe" : tactic => withMainContext do
   logInfo m!"{← goal.getTag}: {← instantiateMVars (← goal.getType)}"
 
 open Lean Elab Tactic in
-/-- Logs the digit-step and shift hypotheses of the main goal. -/
+/-- Logs the digit-step hypotheses of the main goal and every hypothesis that tests a bitwise or. -/
 elab "div64_hyps" : tactic => withMainContext do
   for d in ← getLCtx do
     let n := d.userName.toString
-    if n == "st1" || n == "st2" || n == "st3" || n == "st4" then
-      logInfo m!"{n} : {← instantiateMVars d.type}"
+    let t ← instantiateMVars d.type
+    if n == "st1" || n == "st2" || n == "st3" || n == "st4" || (t.find? (·.isConstOf ``HOr.hOr)).isSome then
+      logInfo m!"{n} : {t}"
 
 set_option hygiene false in
 /-- Closes one digit step of a leaf: a `UDivRem2By1` call's step, or a skipped digit. The test of a skipped
